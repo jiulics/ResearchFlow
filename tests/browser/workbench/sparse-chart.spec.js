@@ -10,14 +10,18 @@ function sparseLog() {
 async function visiblePoints(chart) {
   const layer = chart.locator('canvas').first()
   await expect(layer).toBeVisible()
-  await expect.poll(() => layer.evaluate((canvas) => {
-    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
-    let blue = 0
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] > 40 && data[i + 2] > data[i] + 60) blue++
-    }
-    return blue
-  })).toBeGreaterThan(500)
+  await expect
+    .poll(() =>
+      layer.evaluate((canvas) => {
+        const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+        let blue = 0
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] > 40 && data[i + 2] > data[i] + 60) blue++
+        }
+        return blue
+      }),
+    )
+    .toBeGreaterThan(500)
 }
 
 test('稀疏记录成批绘制，光标与耗时仍对应实际原始行', async ({ page, app }) => {
@@ -47,11 +51,15 @@ test('稀疏记录成批绘制，光标与耗时仍对应实际原始行', async
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(app.chart.locator('.chart-marker')).toBeVisible()
-  await expect.poll(async () => {
-    const box = await app.chart.boundingBox()
-    const dot = await app.chart.locator('.chart-marker').boundingBox()
-    return dot.x > box.x && dot.x < box.x + box.width && dot.y > box.y && dot.y < box.y + box.height
-  }).toBe(true)
+  await expect
+    .poll(async () => {
+      const box = await app.chart.boundingBox()
+      const dot = await app.chart.locator('.chart-marker').boundingBox()
+      return (
+        dot.x > box.x && dot.x < box.x + box.width && dot.y > box.y && dot.y < box.y + box.height
+      )
+    })
+    .toBe(true)
 })
 
 test('实时曲线也显示孤立点，并能在换文件时切回短曲线', async ({ page }) => {

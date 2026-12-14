@@ -102,10 +102,12 @@ test('项目链接定位已配置服务器的本地训练记录，打开时无 S
     requests.push([request.method(), path])
     if (path === '/api/servers') {
       const profile = { username: 'demo', port: 22, host: '127.0.0.1' }
-      return route.fulfill({ json: [
-        { ...profile, id: 1, name: 'First' },
-        { ...profile, id: 2, name: 'Second' },
-      ] })
+      return route.fulfill({
+        json: [
+          { ...profile, id: 1, name: 'First' },
+          { ...profile, id: 2, name: 'Second' },
+        ],
+      })
     }
     return route.fulfill({ json: path.endsWith('/jobs') ? [job] : [] })
   })

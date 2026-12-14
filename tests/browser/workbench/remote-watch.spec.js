@@ -2,11 +2,21 @@ import { expect, test } from '@playwright/test'
 
 const sampled_at = '2026-01-01T00:00:00Z'
 const reading = {
-  sampled_at, state: 'observed', process_state: 'S', cpu: 136.2, threads: 5, rss: 3 * 2 ** 20,
-  gpus: [{ uuid: 'GPU-synthetic', used_mib: 544 }], log_status: 'ok',
+  sampled_at,
+  state: 'observed',
+  process_state: 'S',
+  cpu: 136.2,
+  threads: 5,
+  rss: 3 * 2 ** 20,
+  gpus: [{ uuid: 'GPU-synthetic', used_mib: 544 }],
+  log_status: 'ok',
 }
 const sample = {
-  sampled_at, cpu: 7, gpus: [], memory: { used: 4, total: 12 }, disk: { used: 2, total: 21 },
+  sampled_at,
+  cpu: 7,
+  gpus: [],
+  memory: { used: 4, total: 12 },
+  disk: { used: 2, total: 21 },
   network_seconds: 0.258,
   network: [
     { name: 'eth0', rx_bytes_per_second: 1024, tx_bytes_per_second: 0 },
@@ -27,7 +37,10 @@ async function install(page) {
     const ok = (json) => route.fulfill({ json })
     if (url === '/api/servers') {
       const profile = { name: 'Loopback', username: 'research', host: '127.0.0.1', port: 22 }
-      return ok([ { ...profile, id: 1 }, { ...profile, name: 'Second', id: 2 } ])
+      return ok([
+        { ...profile, id: 1 },
+        { ...profile, name: 'Second', id: 2 },
+      ])
     }
     if (url.endsWith('/sample')) return ok(sample)
     if (url.endsWith('/watches/7/samples')) return ok([record.latest])
@@ -43,7 +56,8 @@ async function install(page) {
       calls.removed++
       return route.fulfill({ status: 204 })
     }
-    if (url !== '/api/servers/1/watches/7/follow') throw new Error('Unexpected remote action ' + url)
+    if (url !== '/api/servers/1/watches/7/follow')
+      throw new Error('Unexpected remote action ' + url)
     calls.follow.push(request.postDataJSON())
     switch (calls.follow.length) {
       case 1:
@@ -51,7 +65,10 @@ async function install(page) {
         return route.fulfill({ status: 502, json: { detail: '合成断线' } })
       case 2:
         record = attached
-        return ok({ watch: record, chunk: { ...position, log: 'step 1\n', cursor: 14, more: true } })
+        return ok({
+          watch: record,
+          chunk: { ...position, log: 'step 1\n', cursor: 14, more: true },
+        })
       case 3:
         return ok({ watch: record, chunk: { ...position, log: '换新', reset_reason: 'rotated' } })
       default:
