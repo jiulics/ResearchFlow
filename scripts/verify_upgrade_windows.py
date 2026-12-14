@@ -15,7 +15,7 @@ EXECUTABLES = ("researchflow.exe", "researchflow-service.exe")
 
 
 def records(port: int, secret: str, version: str, seed: bool, runs: tuple[str, ...]) -> dict:
-    http_checks(port, secret, runs)
+    http_checks(port, secret, runs, current=not seed)
     headers = {"X-ResearchFlow-Session": secret, "Content-Type": "application/json"}
     opener = build_opener(ProxyHandler({}))
 

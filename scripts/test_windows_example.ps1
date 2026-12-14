@@ -39,7 +39,7 @@ function Assert-SampleStep($Stage, $View, $Expected, $Event = '') {
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 function New-SampleElement($Label, $Role, $Enabled) {
-    return @{ Cached = @{ Name = $Label; IsEnabled = $Enabled; ControlType = $Role } }
+    return @{ Cached = @{ Name = $Label; IsEnabled = $Enabled; IsOffscreen = $false; ControlType = $Role } }
 }
 $role = [System.Windows.Automation.ControlType]
 $fakeRoot = [pscustomobject]@{ Elements = @(
@@ -120,3 +120,5 @@ Assert-SampleStep ReportPreview $final ReportPreview
 $final.Images[0].Element.Current.BoundingRectangle.Height = 180
 Assert-SampleStep ReportPreview $final Verified
 Write-Host 'Synthetic sample navigation, document previews, plot size and numeric checks passed.'
+
+& (Join-Path $PSScriptRoot 'test_windows_webview_failure.ps1')

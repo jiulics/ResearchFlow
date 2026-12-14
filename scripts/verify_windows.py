@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
+from verify_assets_windows import verify_assets
 from verify_example_windows import verify_example
 from verify_webview_windows import runner_temp, verify_window
 from windows_test_profile import InstalledUser, install_directory
@@ -29,12 +30,17 @@ def read_ready(process: subprocess.Popen) -> tuple[int, str]:
     return int(tokens[1]), tokens[2]
 
 
-def http_checks(port: int, secret: str, expected_runs: tuple[str, ...] = ()) -> None:
+def http_checks(
+    port: int, secret: str, expected_runs: tuple[str, ...] = (), *, current: bool = True
+) -> None:
     url = f"http://127.0.0.1:{port}"
     opener = build_opener(ProxyHandler({}))
     with opener.open(url, timeout=10) as root:
-        if b'id="app"' not in root.read():
+        index = root.read()
+        if b'id="app"' not in index:
             raise RuntimeError("Missing packaged workbench")
+    if current:
+        verify_assets(port, index)
     for headers in ({}, {"X-ResearchFlow-Session": "invalid"}):
         try:
             with opener.open(Request(url + "/api/runs", headers=headers), timeout=10):

@@ -27,9 +27,11 @@ if ($application.Path -ne $installed.FullName -or $installed.Name -ne 'researchf
 }
 
 . (Join-Path $PSScriptRoot 'windows_process_chain.ps1')
+. (Join-Path $PSScriptRoot 'windows_webview_close.ps1')
 if ($Phase -eq 'Example') {
     if ($workspace.Name -notlike 'rf-install-*') { throw 'Expected a new disposable installation.' }
     . (Join-Path $PSScriptRoot 'windows_webview_nodes.ps1')
+    . (Join-Path $PSScriptRoot 'windows_webview_diagnostics.ps1')
     . (Join-Path $PSScriptRoot 'windows_webview_example.ps1')
 }
 Add-Type -AssemblyName UIAutomationClient
@@ -120,6 +122,10 @@ $stage = @{ Seed = 'Load'; Reopen = 'Pair'; Example = 'Workspace' }[$Phase]
 $deadline = if ($Phase -eq 'Example') { 220 } else { 155 }
 $clock = [System.Diagnostics.Stopwatch]::StartNew()
 $summary = 'Waiting for the native window'
+$failure = ''
+$stageSince = 0
+$diagnosed = $false
+$view = $null
 try {
     while ($clock.Elapsed.TotalSeconds -lt $deadline) {
         Start-Sleep -Milliseconds 250
@@ -129,7 +135,13 @@ try {
             if ($Phase -eq 'Example') {
                 $next = Step-ResearchFlowExample $view $stage
                 $summary = "$($view.Count) elements, $($view.Images.Count) images, $($view.Actions.Count) actions"
-                if ($next -eq $stage) { $summary += ", waiting for $($view.Pending)" }
+                if ($next -eq $stage) {
+                    $summary += ", waiting for $($view.Pending)"
+                    if (!$diagnosed -and $clock.Elapsed.TotalSeconds - $stageSince -ge 10) {
+                        Write-Host "WebView2 $stage stalled ($summary), $(Get-ResearchFlowExampleDiagnostic $view)"
+                        $diagnosed = $true
+                    }
+                }
             } else {
                 $summary = "$($view.Count) elements, $($view.Buttons.Count) enabled buttons"
                 $next = Step-ResearchFlowWindow $view $stage
@@ -137,6 +149,8 @@ try {
             if ($next -ne $stage) {
                 Write-Host "WebView2 $Phase $stage passed ($summary)"
                 $stage = $next
+                $stageSince = $clock.Elapsed.TotalSeconds
+                $diagnosed = $false
             }
             if ($stage -eq 'Verified') { break }
         } catch [System.Windows.Automation.ElementNotAvailableException] {
@@ -144,13 +158,19 @@ try {
             continue
         }
     }
-    if ($stage -ne 'Verified') { throw "WebView2 $Phase timed out in $stage ($summary)" }
-    $service = Get-ResearchFlowServiceProcess $application $installed.Directory.FullName $cache
-} finally {
-    if (!$application.HasExited -and !$application.CloseMainWindow()) {
-        throw 'The installed window did not accept a normal close.'
+    if ($stage -ne 'Verified') {
+        $failure = "WebView2 $Phase timed out in $stage ($summary)"
+        if ($Phase -eq 'Example' -and $null -ne $view) {
+            Write-Host "WebView2 $stage final snapshot: $(Get-ResearchFlowExampleDiagnostic $view)"
+        }
     }
+} catch {
+    if (!$failure) {
+        $failure = "WebView2 $Phase failed in $stage ($summary, $($_.Exception.GetType().Name))"
+    }
+} finally {
+    if ($failure) { [Console]::Error.WriteLine($failure) }
+    $cleanup = Close-ResearchFlowWindowSession $application $installed.Directory.FullName $cache
 }
-if (!$service.WaitForExit(25000)) {
-    throw 'The installed service remained alive after the main window closed.'
-}
+if ($cleanup) { [Console]::Error.WriteLine("WebView2 shutdown: $cleanup") }
+if ($failure -or $cleanup) { exit 1 }

@@ -2,6 +2,7 @@
 
 import hashlib
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 from contextlib import closing
@@ -107,6 +108,32 @@ class InstalledExampleTests(unittest.TestCase):
                 self.driver(self.target, user, "Example")
             self.assertEqual(invoke.call_args.args[0][-2:], ["-Phase", "Example"])
             process.terminate.assert_not_called()
+
+    def test_failed_driver_waits_for_normal_exit_without_echoing_its_command(self):
+        user = Mock()
+        user.launch.return_value = {
+            "cwd": self.root,
+            "env": {"TEMP": str(self.root), "WEBVIEW2_USER_DATA_FOLDER": "synthetic-customer"},
+        }
+        with (
+            patch.dict(windows.os.environ, {"SystemRoot": str(self.root)}),
+            patch.object(windows.subprocess, "Popen") as launch,
+            patch.object(windows.subprocess, "run") as invoke,
+        ):
+            process = launch.return_value.__enter__.return_value
+            process.pid = 321
+            process.wait.return_value = 0
+            process.poll.return_value = None
+            invoke.side_effect = subprocess.CalledProcessError(1, ["synthetic-customer"])
+            with self.assertRaisesRegex(RuntimeError, "driver exit 1") as result:
+                self.driver(self.target, user, "Example")
+            self.assertNotIn("synthetic-customer", str(result.exception))
+            process.wait.assert_called_once_with(timeout=40)
+            process.terminate.assert_not_called()
+            process.wait.side_effect = [subprocess.TimeoutExpired("test", 40), 1]
+            with self.assertRaisesRegex(RuntimeError, "driver exit 1.*grace period"):
+                self.driver(self.target, user, "Example")
+            process.terminate.assert_called_once()
 
     def test_only_the_hosted_path_invokes_automation(self):
         with patch.object(windows, "runner_temp", return_value=None):

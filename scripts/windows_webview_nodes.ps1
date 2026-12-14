@@ -5,6 +5,7 @@ function Get-ResearchFlowExampleView($Root) {
     foreach ($property in @(
         [System.Windows.Automation.AutomationElement]::NameProperty,
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.AutomationElement]::IsOffscreenProperty,
         [System.Windows.Automation.AutomationElement]::IsEnabledProperty
     )) { $cache.Add($property) }
     $cache.Push()
@@ -17,6 +18,7 @@ function Get-ResearchFlowExampleView($Root) {
         $cache.Pop()
     }
     $text = [System.Text.StringBuilder]::new()
+    $surface = [System.Text.StringBuilder]::new()
     $decimals = [System.Text.StringBuilder]::new()
     $actions = [System.Collections.Generic.List[object]]::new()
     $images = [System.Collections.Generic.List[object]]::new()
@@ -25,19 +27,20 @@ function Get-ResearchFlowExampleView($Root) {
         $label = [string]$current.Name -replace '\s+', ''
         if (!$label) { continue }
         [void]$text.Append($label)
+        if (!$current.IsOffscreen) { [void]$surface.Append($label) }
         if ($label.Contains('0.')) { [void]$decimals.AppendLine($current.Name) }
         if ($current.ControlType -eq [System.Windows.Automation.ControlType]::Image) {
             $images.Add(@{ Element = $node; Label = $label })
         } elseif ($current.IsEnabled) {
             if ($current.ControlType -eq [System.Windows.Automation.ControlType]::Hyperlink) {
-                $actions.Add(@{ Element = $node; Label = $label; Kind = 'Link' })
+                $actions.Add(@{ Element = $node; Label = $label; Kind = 'Link'; Visible = !$current.IsOffscreen })
             } elseif ($current.ControlType -eq [System.Windows.Automation.ControlType]::Button) {
                 $actions.Add(@{ Element = $node; Label = $label; Kind = 'Button' })
             }
         }
     }
     return @{
-        Text = $text.ToString(); Decimals = $decimals.ToString()
+        Text = $text.ToString(); Surface = $surface.ToString(); Decimals = $decimals.ToString()
         Actions = $actions; Images = $images; Count = $nodes.Count; Pending = 'editor state'
     }
 }

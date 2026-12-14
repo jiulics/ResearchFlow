@@ -110,6 +110,7 @@ def exercise(target: Path, user: InstalledUser, phase: str) -> None:
     shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     context = user.launch(accessibility=True)
     print(f"Native WebView2 {phase}: installed executable, system-only PATH.", flush=True)
+    failure = ""
     with subprocess.Popen([str(executable)], **context) as process:
         try:
             subprocess.run(
@@ -133,12 +134,23 @@ def exercise(target: Path, user: InstalledUser, phase: str) -> None:
                 check=True,
                 timeout=300 if phase == "Example" else 230,
             )
-            if process.wait(timeout=40):
-                raise RuntimeError("The normal desktop session did not exit cleanly")
-        finally:
-            if process.poll() is None:
-                process.terminate()
-                process.wait(timeout=15)
+        except subprocess.CalledProcessError as error:
+            failure = f"Native WebView2 {phase} failed (driver exit {error.returncode})"
+        except (subprocess.TimeoutExpired, OSError) as error:
+            failure = f"Native WebView2 {phase} driver failed ({type(error).__name__})"
+
+        # Do not kill the shell while it is still waiting for its sidecar to finish.
+        try:
+            code = process.wait(timeout=40)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            process.wait(timeout=15)
+            problem = failure or f"Native WebView2 {phase} failed"
+            raise RuntimeError(f"{problem}, desktop did not exit after the grace period") from None
+        if failure:
+            raise RuntimeError(failure)
+        if code:
+            raise RuntimeError("The normal desktop session did not exit cleanly")
     if phase == "Example" and any(Path(context["env"]["TEMP"]).glob("researchflow-example-*")):
         raise RuntimeError("The closed WebView left a temporary example workspace on disk")
 
