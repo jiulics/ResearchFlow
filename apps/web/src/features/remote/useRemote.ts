@@ -1,4 +1,4 @@
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import { ref, computed, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { json, request, errorText } from '../../api/http'
 import { send } from '../shared'
@@ -126,26 +126,41 @@ export function useRemote() {
     }
   })
   onBeforeUnmount(() => window.clearInterval(timer))
-  onMounted(() =>
-    execute(async () => {
-      servers.value = await json<Profile[]>('/servers')
-      const { server, job } = route.query
-      const linked = servers.value.find((s) => String(s.id) === server)
-      await select(linked?.id || servers.value[0]?.id || 0)
-      if (server && !linked) {
-        error.value = '链接中的服务器配置已移除，请核对当前服务器。'
-      } else if (linked && typeof job === 'string') {
-        if (!jobs.value.some((item) => item.id === job)) {
-          error.value = '此服务器没有对应的本地任务记录。'
-          return
-        }
-        focusedJob.value = job
-        await nextTick()
-        const entry = document.getElementById('job-' + job)
-        entry?.focus({ preventScroll: true })
-        entry?.scrollIntoView({ block: 'center' })
+  async function openLink(location: string) {
+    const { server, job } = route.query
+    creating.value = false
+    const profiles = await json<Profile[]>('/servers')
+    if (location !== route.fullPath) return
+    servers.value = profiles
+    const linked = profiles.find((s) => String(s.id) === server)
+    await select(linked?.id || profiles[0]?.id || 0)
+    if (location !== route.fullPath) return
+    if (server && !linked) {
+      error.value = '链接中的服务器配置已移除，请核对当前服务器。'
+    } else if (linked && typeof job === 'string') {
+      if (!jobs.value.some((item) => item.id === job)) {
+        error.value = '此服务器没有对应的本地任务记录。'
+        return
       }
-    }),
+      focusedJob.value = job
+      await nextTick()
+      const entry = document.getElementById('job-' + job)
+      entry?.focus({ preventScroll: true })
+      entry?.scrollIntoView({ block: 'center' })
+    }
+  }
+  // A new search result can arrive during a pending action. Follow only the latest location.
+  let opened: string | undefined
+  watch(
+    [() => route.fullPath, busy],
+    ([location, working]) => {
+      if (route.name !== 'servers' || opened === location) return
+      automatic.value = false
+      if (working) return
+      opened = location
+      void execute(() => openLink(location))
+    },
+    { immediate: true },
   )
   return {
     servers,

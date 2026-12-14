@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef, onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { History, Save, X } from '@lucide/vue'
 import { errorText, json } from '../../api/http'
 import type { Run } from '../../types/experiment'
@@ -11,6 +11,7 @@ import PlotVersion from './PlotVersion.vue'
 const props = defineProps<{ plot: Plot; runs: Run[]; ready: boolean }>()
 const emit = defineEmits<{ restore: [config: Plot] }>()
 const route = useRoute()
+const router = useRouter()
 const modal = ref<HTMLDialogElement>()
 const title = ref('')
 const history = shallowRef<Version[]>([])
@@ -66,6 +67,11 @@ function restore() {
   emit('restore', selected.value.config)
   modal.value?.close()
 }
+function clearLink() {
+  if (route.path === '/plots' && route.query.saved)
+    void router.replace({ query: { ...route.query, saved: undefined } })
+}
+
 function linked() {
   const id = Number(route.query.saved)
   if (id) open(id)
@@ -83,6 +89,7 @@ watch(() => route.query.saved, linked)
     class="plot-history"
     ref="modal"
     aria-label="保存与版本"
+    @close="clearLink"
     @cancel="busy && $event.preventDefault()"
   >
     <div class="modal-head">

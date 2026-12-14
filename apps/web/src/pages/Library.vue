@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { Plus, Upload, Download, RefreshCw, X, Highlighter } from '@lucide/vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { provideLibrary } from '../components/papers/catalog'
 import { selectedTags } from '../utils/paperFilters'
 import { usePaperFilters } from '../composables/usePaperFilters'
@@ -18,6 +18,7 @@ import PaperSearch from '../components/papers/PaperSearch.vue'
 import PaperList from '../components/papers/PaperList.vue'
 
 const route = useRoute()
+const router = useRouter()
 const { filters, view, project, folder, tag, deleted, navigate, apply } = usePaperFilters()
 const db = provideLibrary(filters)
 const editor = ref<Paper | null>()
@@ -69,6 +70,11 @@ async function edit(id: number) {
   } finally {
     busy.value = false
   }
+}
+
+function closeDetails() {
+  details.value = undefined
+  if (route.query.paper) void router.replace({ query: { ...route.query, paper: undefined } })
 }
 
 function saved(summary: string) {
@@ -172,5 +178,5 @@ watch(
     @imported="message = $event"
     @close="importing = false"
   />
-  <PaperFiles v-if="details" :key="details" :id="details" @close="details = undefined" />
+  <PaperFiles v-if="details" :key="details" :id="details" @close="closeDetails" />
 </template>

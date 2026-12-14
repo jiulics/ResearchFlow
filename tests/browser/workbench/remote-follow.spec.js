@@ -96,6 +96,11 @@ test('核对远端提交快照并查看回传来源', async ({ page }) => {
 
 test('项目链接定位已配置服务器的本地训练记录，打开时无 SSH 请求', async ({ page }) => {
   const requests = []
+  const other = { ...job, id: '9876', name: 'Second synthetic fit' }
+  await page.route('**/api/projects/search', (route) => {
+    const server_id = route.request().postDataJSON().q === 'First' ? 1 : 2
+    return route.fulfill({ json: { items: [{ ...other, kind: 'jobs', server_id }] } })
+  })
   await page.route('**/api/servers**', async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
@@ -109,7 +114,7 @@ test('项目链接定位已配置服务器的本地训练记录，打开时无 S
         ],
       })
     }
-    return route.fulfill({ json: path.endsWith('/jobs') ? [job] : [] })
+    return route.fulfill({ json: path.endsWith('/jobs') ? [job, other] : [] })
   })
   await page.goto('/#/servers?server=2&job=' + job.id)
   await expect(page.getByLabel('当前服务器')).toHaveValue('2')
@@ -121,4 +126,16 @@ test('项目链接定位已配置服务器的本地训练记录，打开时无 S
     ['GET', '/api/servers/2/jobs'],
     ['GET', '/api/servers/2/samples'],
   ])
+  for (const [query, id] of [
+    ['Second', '2'],
+    ['First', '1'],
+  ]) {
+    await page.keyboard.press('Control+k')
+    await page.getByLabel('搜索工作区').fill(query)
+    await page.getByRole('option', { name: new RegExp(other.name) }).click()
+    await expect(page.getByLabel('当前服务器')).toHaveValue(id)
+    await expect(selected).toContainText(other.name)
+    await expect(selected).toBeInViewport()
+  }
+  expect(requests.every(([method]) => method === 'GET')).toBe(true)
 })

@@ -95,7 +95,7 @@ function addServer() {
           </div>
         </section>
         <MetricsPanel :key="'metrics-' + active.id" :data="data" :history="history" />
-        <WatchPanel :key="'observe-' + active.id" :server-id="active.id" />
+        <WatchPanel :key="'observe-' + active.id + $route.fullPath" :server-id="active.id" />
         <TrainingForm
           :jobs="jobs"
           :profile="active"
@@ -104,7 +104,7 @@ function addServer() {
           @submit="submit"
         />
         <JobList
-          :key="active.id"
+          :key="'jobs-' + active.id + $route.fullPath"
           :server-id="active.id"
           :focused-job="focusedJob"
           :jobs="jobs"

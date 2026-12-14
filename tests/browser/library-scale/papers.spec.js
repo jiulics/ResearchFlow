@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { globalSearch } from './finder.js'
 
 import {
   openOutsideFirstPage,
@@ -106,7 +107,8 @@ test('1,200 synthetic CSL entries, duplicates and search', async ({ page, reques
     latency.push(await search(page, 'visual cohort-03', 60))
     latency.push(await search(page, 'Even', 600))
   }
-  console.log(JSON.stringify({ first, repeat, ready, latency }))
+  const finder = await globalSearch(page)
+  console.log(JSON.stringify({ first, repeat, ready, latency, finder }))
   expect(first.bytes).toBeLessThan(100)
   expect(repeat.bytes).toBeLessThan(100)
   for (const sample of ready) {

@@ -7,13 +7,14 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from ..store import database
-from . import project_reading, project_resources, project_views
+from . import project_reading, project_resources, project_search, project_views
 from .links import associate, ids, now, require, update
 
 router = APIRouter(prefix="/api/projects", tags=["Projects"])
 router.include_router(project_reading.router)
 router.include_router(project_resources.router)
 router.include_router(project_views.router)
+router.include_router(project_search.router)
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 Key = Annotated[int, Field(ge=1, le=2**53 - 1)]
 
