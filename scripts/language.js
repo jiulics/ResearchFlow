@@ -26,7 +26,7 @@ const english = {
   '.workbench h2': 'Compare runs',
   '.sample': 'Synthetic',
   '[data-source]': 'Trace',
-  '#workflow-title': 'Keep papers, runs and reports in one project',
+  '#workflow-title': 'Trace your sources from paper to report',
   '.steps article:nth-child(1) h3': 'Organize your research',
   '.steps article:nth-child(1) p':
     'Group PDFs and runs by project. Filter papers by tag, run local English and Chinese OCR on scans and keep annotations linked to page numbers.',

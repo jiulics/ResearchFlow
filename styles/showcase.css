@@ -1,0 +1,157 @@
+.showcase {
+  display: grid;
+  grid-template-columns: minmax(290px, 1fr) minmax(0, 1.9fr);
+  align-items: center;
+  gap: clamp(28px, 4vw, 66px);
+  margin-top: 40px;
+}
+.showcase .steps {
+  grid-template-columns: 1fr;
+  margin: 0;
+  gap: 0;
+}
+.showcase article {
+  position: relative;
+  padding: 24px 8px 24px 44px;
+  border: 0;
+  border-bottom: 1px solid var(--edge);
+}
+.showcase .icon {
+  width: 23px;
+  height: 23px;
+  position: absolute;
+  left: 3px;
+  top: 27px;
+  color: var(--body);
+}
+.showcase h3 {
+  margin-right: 28px;
+}
+.showcase h3 button {
+  text-align: left;
+}
+.showcase h3 button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.showcase article.current {
+  border-color: var(--blue);
+  box-shadow: 0 1px var(--blue);
+}
+.showcase .current :is(.icon, h3),
+.showcase .current::before {
+  color: var(--blue);
+}
+.showcase .steps p {
+  font-size: 15px;
+  line-height: 1.72;
+}
+#product-view {
+  margin: 0;
+  position: relative;
+}
+#product-view a {
+  display: block;
+  cursor: zoom-in;
+  border: 1px solid #dfe6f1;
+  box-shadow: 0 14px 36px -14px #37538336;
+  border-radius: 12px;
+}
+#product-view img {
+  border-radius: 12px;
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #f5f8fe;
+}
+#product-view a span {
+  position: absolute;
+  bottom: -5px;
+  right: 0;
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: #edf2ff;
+  color: var(--blue);
+  font-size: 13px;
+}
+#product-view a:is(:hover, :focus-visible) span {
+  background: var(--blue);
+  color: white;
+}
+#product-view figcaption {
+  margin-top: 18px;
+  margin-right: 96px;
+  color: var(--body);
+  font-size: 13px;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.sample-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 20px;
+  margin-top: 18px;
+  color: var(--body);
+  font-size: 15px;
+}
+.sample-files a {
+  color: var(--blue);
+  font-weight: 600;
+  padding-block: 12px;
+}
+.sample-files a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 960px) {
+  .showcase {
+    grid-template-columns: 1fr;
+    margin-top: 28px;
+    gap: 22px;
+  }
+  .showcase .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-items: stretch;
+  }
+  .showcase article {
+    display: contents;
+  }
+  .showcase article::before,
+  .showcase .steps .icon,
+  .showcase article:not(.current) p {
+    display: none;
+  }
+  .showcase h3 {
+    position: relative;
+    margin: 0;
+    display: flex;
+    font-size: clamp(13px, 2.6vw, 17px);
+    border-bottom: 2px solid var(--edge);
+  }
+  .showcase .current h3 {
+    border-color: var(--blue);
+  }
+  .showcase h3 button {
+    width: 100%;
+    text-align: center;
+    padding: 12px 6px;
+    text-wrap: balance;
+  }
+  .showcase .steps p {
+    grid-area: 2 / 1 / 3 / -1;
+    padding-top: 14px;
+    text-wrap: pretty;
+  }
+  #product-view figcaption {
+    font-size: 12px;
+    margin-top: 12px;
+    margin-right: 75px;
+  }
+  #product-view a span {
+    bottom: -2px;
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+}
