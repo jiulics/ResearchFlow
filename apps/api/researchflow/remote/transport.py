@@ -8,9 +8,13 @@ import asyncssh
 from fastapi import HTTPException
 
 
+def trusted_hosts() -> Path:
+    return Path.home() / ".ssh" / "known_hosts"
+
+
 @asynccontextmanager
 async def session(profile: dict):
-    known_hosts = Path.home() / ".ssh" / "known_hosts"
+    known_hosts = trusted_hosts()
     if not known_hosts.is_file():
         raise HTTPException(412, "请先在 OpenSSH 中核实主机指纹并保存到 known_hosts")
     try:

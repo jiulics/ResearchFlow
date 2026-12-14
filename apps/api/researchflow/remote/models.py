@@ -26,6 +26,7 @@ class Training(BaseModel):
     template: Literal["python", "yolo"]
     entry: str = ""
     executable: str = ""
+    git_commit: str = Field(default="", pattern=r"^(?:[0-9a-fA-F]{7,64})?$")
     arguments: list[str] = Field(default_factory=list, max_length=100)
 
     def argv(self, files: list[str]) -> list[str]:

@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from pydantic import ValidationError
 
-from . import history, monitor, results, store, sync, training, transport
+from . import follow, history, monitor, results, store, sync, training, transport, verify
 from .models import Confirmation, Server, Training, uploads
 
 router = APIRouter(prefix="/api/servers", tags=["Linux servers"])
@@ -105,6 +105,16 @@ async def log(key: int, job_id: str) -> dict:
 @router.post("/{key}/jobs/{job_id}/results", status_code=201)
 async def collect(key: int, job_id: str, body: results.Artifact) -> dict:
     return await results.collect(store.server(key), _own_job(key, job_id), body)
+
+
+@router.post("/{key}/jobs/{job_id}/follow")
+async def updates(key: int, job_id: str, body: follow.Position) -> dict:
+    return await follow.follow(_own_job(key, job_id), body)
+
+
+@router.post("/{key}/jobs/{job_id}/verify")
+async def verify_files(key: int, job_id: str) -> dict:
+    return await verify.verify(store.server(key), _own_job(key, job_id))
 
 
 @router.post("/{key}/jobs/{job_id}/{action}")

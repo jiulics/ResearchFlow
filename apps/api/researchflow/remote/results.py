@@ -9,7 +9,7 @@ from ..importers import format_name, parse_log
 from ..middleware import MAX_CSV_BYTES
 from ..parser import MAX_SAFE_INT
 from ..store import add_run
-from . import transport
+from . import provenance, transport
 from .models import ALLOWED_NAME
 from .store import records
 
@@ -49,9 +49,8 @@ async def collect(profile: dict, job: dict, body: Artifact) -> dict:
         "evaluation": body.evaluation,
     }
     with records() as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS remote_results(
-            run_id INTEGER PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
-            job_id TEXT REFERENCES training_jobs(id),relative_path TEXT NOT NULL)""")
         item = add_run(db, metadata, data, parsed)
         db.execute("INSERT INTO remote_results VALUES(?,?,?)", (item["id"], job["id"], body.path))
+        details = provenance.metadata(job, body.path)
+        db.execute("INSERT INTO run_meta VALUES(?,?)", (item["id"], details.model_dump_json()))
         return item

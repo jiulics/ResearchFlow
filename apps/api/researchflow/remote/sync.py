@@ -85,7 +85,8 @@ def preview(key: int, plan: Manifest) -> dict:
         specs = {d: GitIgnoreSpec.from_lines(text.splitlines()) for d, text in plan.rules.items()}
     except ValueError as exc:
         raise HTTPException(422, "无法解析 .gitignore 规则") from exc
-    output = {"upload": [], "reuse": [], "excluded": []}
+    output = {"upload": [], "reuse": [], "excluded": [], "modified": [], "added": []}
+    baseline = previous["files"] if previous else {}
     for path, digest in sorted(plan.files.items()):
         if not allowed(path) or _ignored(path, specs):
             output["excluded"].append(path)
@@ -93,6 +94,8 @@ def preview(key: int, plan: Manifest) -> dict:
             output["reuse"].append(path)
         else:
             output["upload"].append(path)
+            output["modified" if path in baseline else "added"].append(path)
+    output["removed"] = sorted(set(baseline) - set(output["reuse"]) - set(output["upload"]))
     return output
 
 

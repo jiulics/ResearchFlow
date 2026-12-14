@@ -9,7 +9,7 @@ from uuid import uuid4
 import asyncssh
 from fastapi import HTTPException
 
-from . import store, transport
+from . import provenance, store, transport
 from .models import Training
 from .sync import Bundle, allowed, stage
 
@@ -59,6 +59,7 @@ async def launch(
     argv: list[str],
     files: Bundle,
     retry_of: str | None = None,
+    git_commit: str = "",
 ) -> dict:
     check = await conn.run(
         "systemctl --user show --property=Version >/dev/null && command -v systemd-run", timeout=8
@@ -79,6 +80,7 @@ async def launch(
         "files": files.hashes(),
         "retry_of": retry_of,
     }
+    item["context"] = await provenance.snapshot(conn, item["files"], git_commit)
     store.insert(item)
     try:
         result = await conn.run(launch_command(item), timeout=15)
@@ -97,7 +99,9 @@ async def submit(server_id: int, body: Training, files: Bundle) -> dict:
     argv = body.argv(names)
     profile = store.server(server_id)
     async with transport.session(profile) as conn:
-        return await launch(conn, server_id, body.name, body.template, argv, files)
+        return await launch(
+            conn, server_id, body.name, body.template, argv, files, git_commit=body.git_commit
+        )
 
 
 async def inspect(conn, job: dict) -> dict:
@@ -152,6 +156,7 @@ async def retry(conn, job: dict) -> dict:
         job["argv"],
         Bundle(data, {}, ""),
         job["id"],
+        git_commit=job["context"].get("git_commit", ""),
     )
 
 

@@ -23,6 +23,12 @@ SCHEMA = [
     """CREATE TABLE IF NOT EXISTS training_events(
        job_id TEXT REFERENCES training_jobs(id), state TEXT NOT NULL, message TEXT NOT NULL,
        created_at TEXT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS training_context(
+       job_id TEXT PRIMARY KEY REFERENCES training_jobs(id) ON DELETE CASCADE,
+       data TEXT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS remote_results(
+       run_id INTEGER PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+       job_id TEXT REFERENCES training_jobs(id), relative_path TEXT NOT NULL)""",
 ]
 
 
@@ -72,6 +78,16 @@ def _job(db: Connection, key: str) -> dict:
     row = dict(record)
     row["files"] = json.loads(row["files"])
     row["argv"] = json.loads(row["argv"])
+    context = db.execute("SELECT data FROM training_context WHERE job_id=?", (key,)).fetchone()
+    row["context"] = json.loads(context[0]) if context else {}
+    row["results"] = [
+        dict(r)
+        for r in db.execute(
+            """SELECT run_id,relative_path,sha256 FROM remote_results
+               JOIN runs ON runs.id=run_id WHERE job_id=? ORDER BY run_id DESC""",
+            (key,),
+        )
+    ]
     row["events"] = [
         dict(r)
         for r in db.execute(
@@ -112,11 +128,16 @@ def insert(item: dict) -> None:
             },
         )
         db.execute("INSERT INTO training_events VALUES(?,'preparing','',?)", (item["id"], now()))
+        db.execute(
+            "INSERT INTO training_context VALUES(?,?)", (item["id"], json.dumps(item["context"]))
+        )
 
 
 def transition(key: str, state: str, message: str = "") -> dict:
     with records() as db:
         current = _job(db, key)
+        if current["state"] in {"succeeded", "failed", "stopped"}:
+            return current
         if current["state"] != state or current["message"] != message:
             db.execute("INSERT INTO training_events VALUES(?,?,?,?)", (key, state, message, now()))
             update(
