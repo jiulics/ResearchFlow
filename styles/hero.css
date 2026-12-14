@@ -60,7 +60,7 @@ h1 {
   margin: 20px 0 23px;
   font-weight: 750;
 }
-h1 span {
+h1 span:last-child {
   color: var(--blue);
 }
 .lead {

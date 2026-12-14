@@ -1,6 +1,7 @@
 import { $, $$ } from './dom.js'
 import { metrics, runs } from './samples.js'
 import { showSource } from './source.js'
+import { local } from './language.js'
 
 const plot = $('.canvas')
 const epoch = $('#epoch')
@@ -94,14 +95,20 @@ function showPoint() {
   })
   positionTooltip(pos)
   $('#source-file').textContent = runs[selected].name + '/results.csv'
-  $('#source-line').textContent = `第 ${index + 2} 行`
+  $('#source-line').textContent = local(`第 ${index + 2} 行`, `Row ${index + 2}`)
   epoch.setAttribute(
     'aria-valuetext',
-    `第 ${epoch.value} 轮，${metrics[column - 1]}，Augment ${values[0]}，Baseline ${values[1]}`,
+    local(
+      `第 ${epoch.value} 轮，${metrics[column - 1]}，Augment ${values[0]}，Baseline ${values[1]}`,
+      `Epoch ${epoch.value}, ${metrics[column - 1]}, Augment ${values[0]}, Baseline ${values[1]}`,
+    ),
   )
   $('[data-source]').setAttribute(
     'aria-label',
-    `查看来源，${runs[selected].name}，第 ${index + 2} 行`,
+    local(
+      `查看来源，${runs[selected].name}，第 ${index + 2} 行`,
+      `Trace ${runs[selected].name}, row ${index + 2}`,
+    ),
   )
 }
 

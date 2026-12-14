@@ -1,5 +1,8 @@
 import { $, $$ } from './dom.js'
 import './dialogs.js'
+import { drawPlot } from './chart.js'
+import { enableLanguages, local } from './language.js'
+import { renderLibrary } from './library.js'
 
 function menu(open) {
   $('.menu').setAttribute('aria-expanded', String(open))
@@ -55,20 +58,27 @@ activeSection()
 const copyButton = $('#copy')
 const commands = $('#commands')
 let resetLabel
+function restoreCopy() {
+  copyButton.textContent = local('复制命令', 'Copy commands')
+}
+enableLanguages(() => {
+  restoreCopy()
+  renderLibrary()
+  drawPlot()
+  activeSection()
+})
 copyButton.addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(commands.textContent)
-    copyButton.textContent = '已复制'
+    copyButton.textContent = local('已复制', 'Copied')
   } catch {
     const selection = window.getSelection()
     const range = document.createRange()
     range.selectNodeContents(commands)
     selection.removeAllRanges()
     selection.addRange(range)
-    copyButton.textContent = '已选中，请复制'
+    copyButton.textContent = local('已选中，请复制', 'Selected · copy manually')
   }
   clearTimeout(resetLabel)
-  resetLabel = setTimeout(() => {
-    copyButton.textContent = '复制命令'
-  }, 2400)
+  resetLabel = setTimeout(restoreCopy, 2400)
 })

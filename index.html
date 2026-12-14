@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#ffffff" />
     <meta
       name="description"
-      content="用研流 ResearchFlow 对比 YOLO 训练曲线，点击指标追溯 results.csv 原始记录。把训练日志与数据集、训练种子和评估设置保存在本机。"
+      content="研流 ResearchFlow 将文献、阅读笔记与实验保存在本机。对比 YOLO 训练曲线，点击指标追溯 results.csv 原始记录。"
     />
     <title>研流 ResearchFlow · 实验对比与结果溯源</title>
     <meta property="og:title" content="研流 ResearchFlow · 每个实验结果，都能追到原始记录" />
@@ -25,6 +25,8 @@
     <link rel="stylesheet" href="./styles/dialogs.css" />
     <link rel="stylesheet" href="./styles/tablet.css" />
     <link rel="stylesheet" href="./styles/mobile.css" />
+    <link rel="stylesheet" href="./styles/library.css" />
+    <link rel="stylesheet" href="./styles/language.css" />
     <script type="module" src="./scripts/main.js"></script>
   </head>
   <body>
@@ -36,9 +38,11 @@
         >
         <nav id="navigation" aria-label="主导航">
           <a href="#intro" aria-current="location">产品概览</a>
+          <a href="#library">文献精读</a>
           <a href="#workflow">工作流程</a>
           <a href="#start">本地使用</a>
         </nav>
+        <button id="language" type="button" lang="en" aria-label="Switch to English">EN</button>
         <a
           class="github"
           href="https://github.com/jiulics/ResearchFlow"
@@ -64,8 +68,8 @@
         <svg class="waves" aria-hidden="true" viewBox="0 0 1440 450" preserveAspectRatio="none"></svg>
         <div class="wrap hero-layout">
           <div class="copy">
-            <p class="kicker">本地优先的科研实验工作台</p>
-            <h1 id="headline">每个实验结果，<br />都能追到<span>原始记录</span></h1>
+            <p class="kicker">本地优先的科研工作台</p>
+            <h1 id="headline"><span>每个实验结果，</span><br /><span>都能追到</span><span>原始记录</span></h1>
             <p class="lead">
               导入 YOLO 训练日志，对比两次实验的指标曲线。<br />点选数据，核对原始 CSV 中的行号、列名和数值。
             </p>
@@ -137,27 +141,26 @@
         </div>
       </section>
 
+      <section class="wrap workflow" id="library" aria-labelledby="library-title"></section>
+
       <section class="wrap workflow" id="workflow" aria-labelledby="workflow-title">
         <p class="eyebrow" lang="en">Workflow</p>
-        <h2 id="workflow-title">从训练日志到可核对的结果</h2>
+        <h2 id="workflow-title">让论文、实验和报告留在同一个项目里</h2>
         <div class="steps">
           <article>
             <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#layers" /></svg>
-            <h3>导入实验记录</h3>
-            <p>
-              用本地工作台读取 YOLO 的
-              <code>results.csv</code>，为每次实验记录数据集、训练种子和评估设置。
-            </p>
+            <h3>整理文献和笔记</h3>
+            <p>按项目整理 PDF 和实验，用标签筛选文献。扫描页可在本机做中英文 OCR，摘录和批注保留页码。</p>
           </article>
           <article>
             <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#plot" /></svg>
-            <h3>对比训练曲线</h3>
-            <p>把两次实验放到同一张图上，切换指标，按相同的训练轮次核对两个数值。</p>
+            <h3>跟踪训练，核对指标</h3>
+            <p>配置 SSH 后只读查看服务器状态。导入训练日志，对齐两次实验的轮次，导出带原始行列和 SHA-256 的对比表。</p>
           </article>
           <article>
             <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#target" /></svg>
-            <h3>追溯指标来源</h3>
-            <p>定位到原始文件中的行和列，用 SHA-256 校验文件内容，再导出对比表格。</p>
+            <h3>带着依据写报告</h3>
+            <p>在本机检索论文和实验记录。翻译与 AI 生成需要自配模型，所选内容会发送到配置的服务，请先核对数据权限。</p>
           </article>
         </div>
       </section>
@@ -166,11 +169,8 @@
         <div class="wrap setup">
           <div>
             <p class="eyebrow" lang="en">Quick start</p>
-            <h2 id="start-title">用自己的训练日志试一试</h2>
-            <p>
-              在 Windows 上启动研流，导入第一份
-              <code>results.csv</code>。下次打开工作台，实验记录和原始文件快照都在本机。
-            </p>
+            <h2 id="start-title">在 Windows 上从源码启动</h2>
+            <p>准备 Git、Node.js、uv 和 WebView2，在 PowerShell 中运行示例命令。首次运行需联网安装依赖。</p>
             <a href="https://github.com/jiulics/ResearchFlow/blob/main/docs/guides/quickstart.md" class="text-link"
               >查看安装与使用指南<svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#external" /></svg
             ></a>
@@ -195,44 +195,5 @@ cd ResearchFlow
       >
       <a href="#intro">返回顶部 ↑</a>
     </footer>
-    <dialog id="example" aria-label="合成实验示例">
-      <div id="stage"></div>
-      <div class="tips">拖动曲线上的竖线，选择实验名称，再点「查看来源」核对原始行。也可以用方向键调整训练轮次。</div>
-    </dialog>
-    <dialog id="source" aria-labelledby="source-title">
-      <div class="topbar">
-        <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#target" /></svg>
-        <h2 id="source-title">指标来源</h2>
-        <span class="sample">合成示例</span>
-        <button class="square" data-close aria-label="关闭指标来源">
-          <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#close" /></svg>
-        </button>
-      </div>
-      <div class="details">
-        <p class="result"></p>
-        <dl>
-          <dt>文件</dt>
-          <dd id="origin"></dd>
-          <dt>位置</dt>
-          <dd id="location"></dd>
-          <dt>指标列</dt>
-          <dd id="column"></dd>
-          <dt>数据集</dt>
-          <dd>Orchard-demo · 验证集</dd>
-          <dt>训练种子</dt>
-          <dd>42</dd>
-          <dt>评估设置</dt>
-          <dd>目标检测 · 输入尺寸 640 × 640</dd>
-          <dt>SHA-256</dt>
-          <dd id="hash"></dd>
-        </dl>
-        <div class="snippet" tabindex="0" role="region" aria-label="合成 CSV 原始行">
-          <code id="line"></code>
-        </div>
-        <a class="button primary" id="save"
-          ><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#download" /></svg>下载 CSV</a
-        >
-      </div>
-    </dialog>
   </body>
 </html>
