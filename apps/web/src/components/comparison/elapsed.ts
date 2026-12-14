@@ -16,7 +16,17 @@ export type Timing = {
 type Result = { problem?: string; timing?: Timing }
 
 function seconds(raw: number, unit: TimeUnit) {
-  return unit === 'ms' ? raw / 1000 : raw * { s: 1, min: 60, h: 3600 }[unit]
+  if (unit === 's') return raw
+  if (Number.isSafeInteger(raw))
+    return unit === 'ms' ? raw / 1000 : raw * (unit === 'min' ? 60 : 3600)
+  // Rescale the shortest decimal representation before rounding once to seconds.
+  // A blanket epsilon would accidentally include observations beyond the budget.
+  const [decimal, exponent = '0'] = String(raw).split('e')
+  const [whole, fraction = ''] = decimal.split('.')
+  const multiplier = unit === 'ms' ? 1n : unit === 'min' ? 60n : 3600n
+  const coefficient = BigInt(whole + fraction) * multiplier
+  const shift = Number(exponent) - fraction.length - (unit === 'ms' ? 3 : 0)
+  return Number(coefficient + 'e' + shift)
 }
 
 function timeline(run: Detail, unit?: TimeUnit) {

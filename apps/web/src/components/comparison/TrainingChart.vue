@@ -1,27 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { init, use, type ECharts } from 'echarts/core'
-import { LineChart } from 'echarts/charts'
-import {
-  GridComponent,
-  MarkLineComponent,
-  MarkPointComponent,
-  TooltipComponent,
-} from 'echarts/components'
-import { SVGRenderer } from 'echarts/renderers'
+import { computed, onMounted, ref, watch } from 'vue'
+import { use, type ECharts } from 'echarts/core'
+import { LineChart, ScatterChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent } from 'echarts/components'
+import { useCurveSurface } from './curveSurface'
 import type { Detail } from '../../types/experiment'
 import { series } from './series'
-import type { Timing } from './elapsed'
+import { pointLayer } from './isolated'
+import { useCursor } from './cursor'
+import { priorIndex, type Timing } from './elapsed'
 import { usePreferences } from '../../stores/preferences'
 
-use([
-  LineChart,
-  GridComponent,
-  MarkLineComponent,
-  MarkPointComponent,
-  TooltipComponent,
-  SVGRenderer,
-])
+use([LineChart, ScatterChart, GridComponent, TooltipComponent])
 const props = defineProps<{
   runs: Detail[]
   metric: string
@@ -34,8 +24,8 @@ const emit = defineEmits<{ pick: [position: number] }>()
 const container = ref<HTMLDivElement>()
 const prefs = usePreferences()
 const colors = computed(() => (prefs.dark ? ['#92b0ff', '#54d3bb'] : ['#2855eb', '#078779']))
-let chart: ECharts | undefined
-let observer: ResizeObserver | undefined
+const { cursor, measure } = useCursor(props)
+const surface = useCurveSurface(container, bind, measure)
 
 const lines = computed(() =>
   props.runs.map((run, index) =>
@@ -43,35 +33,17 @@ const lines = computed(() =>
   ),
 )
 
-function cursor() {
-  return {
-    silent: true,
-    symbol: 'none',
-    label: { show: false },
-    lineStyle: { color: '#7688aa', type: 'dashed', width: 1.4 },
-    data: [{ xAxis: props.position }],
-  }
-}
-
-function selectedPoint(index: number) {
-  const line = lines.value[index]
-  const data = [...line.isolated]
-  const point = props.markers[index]
-  if (point) data.push({ coord: point, symbolSize: 11 })
-  return {
-    silent: true,
-    label: { show: false },
-    symbol: line.symbol,
-    itemStyle: {
-      color: colors.value[index],
-      borderWidth: 2,
-      borderColor: prefs.dark ? '#17243a' : '#fff',
-    },
-    data,
-  }
+function layers() {
+  const curves = lines.value.map(({ isolated, ...line }) => line)
+  const points = lines.value.flatMap(({ isolated, id, symbol }, i) =>
+    isolated.length ? [pointLayer(isolated, id, colors.value[i], symbol)] : [],
+  )
+  return [...curves, ...points]
 }
 
 function draw() {
+  const chart = surface(lines.value.reduce((n, line) => n + line.isolated.length, 0))
+  if (!chart) return
   const low = props.timing?.domain[0] ?? props.positions[0]
   const high = props.timing?.domain[1] ?? props.positions.at(-1)!
   const labels = {
@@ -79,7 +51,7 @@ function draw() {
     fontFamily: 'Segoe UI, sans-serif',
     hideOverlap: true,
   }
-  chart?.setOption(
+  chart.setOption(
     {
       animation: false,
       color: colors.value,
@@ -114,52 +86,31 @@ function draw() {
         axisLabel: labels,
         splitLine: { lineStyle: { type: 'dashed', color: prefs.dark ? '#344763' : '#dbe3ef' } },
       },
-      series: lines.value.map(({ isolated, ...line }, i) => ({
-        ...line,
-        markPoint: selectedPoint(i),
-        markLine: i ? undefined : cursor(),
-      })),
+      series: layers(),
     },
     { notMerge: true },
   )
+  measure(chart)
 }
 
-onMounted(() => {
-  const el = container.value!
-  chart = init(el, undefined, { renderer: 'svg' })
-  draw()
-  observer = new ResizeObserver(() => chart?.resize())
-  observer.observe(el)
+function bind(chart: ECharts) {
   chart.getZr().on('click', (event) => {
     const pixel = [event.offsetX, event.offsetY]
-    if (!chart?.containPixel('grid', pixel)) return
+    if (!chart.containPixel('grid', pixel)) return
     const [value] = chart.convertFromPixel('grid', pixel)
-    const closest = props.positions.reduce((best, n) =>
-      Math.abs(n - value) < Math.abs(best - value) ? n : best,
-    )
-    emit('pick', closest)
+    const index = Math.max(0, priorIndex(props.positions, value))
+    const left = props.positions[index]
+    const right = props.positions[index + 1]
+    emit('pick', right !== undefined && right - value < value - left ? right : left)
   })
-})
+}
+onMounted(draw)
 watch([lines, colors], draw)
-watch([() => props.position, () => props.markers], () =>
-  chart?.setOption({
-    series: lines.value.map((line, i) => ({
-      id: line.id,
-      markPoint: selectedPoint(i),
-      markLine: i ? undefined : cursor(),
-    })),
-  }),
-)
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  chart?.dispose()
-})
 </script>
 
 <template>
   <div
     id="chart"
-    ref="container"
     role="img"
     :aria-label="
       metric +
@@ -167,5 +118,41 @@ onBeforeUnmount(() => {
         ? ' 训练曲线，横轴为累计耗时（秒）。'
         : ' 训练曲线。可用下方轮次控件查看各点数值和来源。')
     "
-  ></div>
+  >
+    <div class="curve-surface" ref="container"></div>
+    <template v-if="cursor">
+      <i class="chart-cursor" aria-hidden="true" :style="cursor.line" />
+      <i
+        v-for="{ left, top, index } in cursor.points"
+        :key="index"
+        class="chart-marker"
+        aria-hidden="true"
+        :style="{ left, top, background: colors[index], borderRadius: index ? '1px' : '50%' }"
+      />
+    </template>
+  </div>
 </template>
+
+<style scoped>
+#chart {
+  position: relative;
+}
+.curve-surface {
+  position: absolute;
+  inset: 0;
+}
+.chart-cursor,
+.chart-marker {
+  position: absolute;
+  pointer-events: none;
+}
+.chart-cursor {
+  border-left: 1.5px dashed #7688aa;
+}
+.chart-marker {
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--surface);
+}
+</style>

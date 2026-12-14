@@ -12,6 +12,17 @@ FLAT = b"epoch,time,loss\n0,0,3\n1,500,2\n2,500,\n3,1500,0\n"
 JSON = b'{"step":3,"time":0.1,"loss":9}\n{"step":4,"loss":1,"time":1.1}\n'
 
 
+def test_exact_decimal_budget_never_moves_to_a_neighboring_epoch(client):
+    upload(client, b"epoch,time,loss\n0,0,5\n1,0.13,3\n2,0.13000000000000003,2\n3,0.25,0\n")
+    upload(client, b"epoch,time,loss\n5,7800,1\n")
+    response = client.get(BASE + "&run_id=2&time_unit=min&time_unit=ms&budget_seconds=7.8")
+    assert response.status_code == 200
+    rows = list(csv.DictReader(StringIO(response.content.decode("utf-8-sig"))))
+    assert rows[1]["time_seconds"] == rows[4]["time_seconds"] == "7.8"
+    assert [r["epoch"] for r in rows if r["selected_at_budget"] == "1"] == ["1", "5"]
+    assert float(rows[2]["time_seconds"]) > 7.8
+
+
 def test_budget_retains_every_record_and_marks_only_the_latest_at_or_before(client):
     assert upload(client, FLAT).status_code == 201
     assert upload(client, JSON, filename="fit.jsonl").status_code == 201

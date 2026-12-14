@@ -24,6 +24,19 @@ function timed(times: (number | null)[]): Detail {
 }
 
 describe('Elapsed-time comparison', () => {
+  it('uses decimal conversion at exact budgets while excluding a later observation', () => {
+    const run = timed([0, 0.13, 0.13000000000000003, 0.25])
+    const metric = timed([7.8, 20])
+    const clock = align([run, metric], ['min', 's']).timing!
+    expect(clock.ticks[0]).toBe(7.8)
+    expect(clock.coordinates[0][1]).toBe(7.8)
+    expect(clock.coordinates[0][2]).toBeGreaterThan(7.8)
+    expect(reading(run.rows, clock.coordinates[0], 7.8)?.row.epoch).toBe(1)
+    expect(align([timed([0.13]), timed([7800])], ['min', 'ms']).timing?.ticks).toEqual([7.8])
+    expect(align([timed([5e-7])], ['h']).timing?.ticks).toEqual([0.0018])
+    expect(align([timed([Number.MIN_VALUE])], ['ms']).problem).toBeTruthy()
+  })
+
   it('requires explicit per-file units and overlaps only actual recorded intervals', () => {
     const runs = [timed([0, 400, 800]), timed([0.2, 1])]
     expect(align(runs, ['ms']).timing).toBeUndefined()

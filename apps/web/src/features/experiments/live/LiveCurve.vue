@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { init, use, type ECharts } from 'echarts/core'
-import { LineChart } from 'echarts/charts'
+import { computed, onMounted, ref, watch } from 'vue'
+import { use } from 'echarts/core'
+import { LineChart, ScatterChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
-import { SVGRenderer } from 'echarts/renderers'
+import { useCurveSurface } from '../../../components/comparison/curveSurface'
 import { usePreferences } from '../../../stores/preferences'
 import { displayValue } from '../../../utils/comparison'
+import { isolatedPoints, pointLayer } from '../../../components/comparison/isolated'
 import type { Row } from '../../../types/experiment'
 import type { CsvState } from './csv'
 
-use([LineChart, GridComponent, TooltipComponent, SVGRenderer])
+use([LineChart, ScatterChart, GridComponent, TooltipComponent])
 const props = defineProps<{ csv: CsvState }>()
 const prefs = usePreferences()
 const root = ref<HTMLDivElement>()
@@ -38,8 +39,7 @@ watch(
 watch(elapsed, (valid) => {
   if (!valid) axis.value = 'epoch'
 })
-let chart: ECharts | undefined
-let observer: ResizeObserver | undefined
+const surface = useCurveSurface(root)
 const x = (row: Row) => (axis.value === 'epoch' ? row.epoch : row.values.time!)
 function draw() {
   const data: [number, number | null][] = []
@@ -50,7 +50,8 @@ function draw() {
   }
   const labels = { color: prefs.dark ? '#bdd1ed' : '#526583', hideOverlap: true }
   const color = prefs.dark ? '#92b0ff' : '#2855eb'
-  chart?.setOption(
+  const isolated = data.length <= 50 ? [] : isolatedPoints(data)
+  surface(isolated.length)?.setOption(
     {
       animation: false,
       color: [color],
@@ -101,22 +102,14 @@ function draw() {
             },
           },
         },
+        ...(isolated.length ? [pointLayer(isolated, 'live', color, 'circle')] : []),
       ],
     },
     true,
   )
 }
-onMounted(() => {
-  chart = init(root.value!, undefined, { renderer: 'svg' })
-  draw()
-  observer = new ResizeObserver(() => chart?.resize())
-  observer.observe(root.value!)
-})
+onMounted(draw)
 watch([rows, metric, axis, () => prefs.dark], draw)
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  chart?.dispose()
-})
 </script>
 
 <template>
