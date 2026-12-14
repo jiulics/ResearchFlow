@@ -59,3 +59,26 @@ $test.ExitCode
 ## 保留的源码入口
 
 仓库根目录的 `.\start.cmd` 可用 Node.js、npm 与 uv 启动原有 pywebview 窗口。浏览器调试与 Playwright 仍走 `apps/desktop/launch.py --serve --temporary`，仅绑定本机，未采用 Tauri 私有会话机制。请勿将调试端口对外转发。单文件预览版与浏览器调试详见[开发与验收](development.md)。
+
+## 版本检查和签名更新
+
+**默认构建**。打开「设置 → 版本与更新」只读取本地版本。点击「检查更新」后才会请求 [GitHub 最新正式版接口](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)。将发布页网址复制到浏览器，手动下载 Windows x64 安装包。如果 GitHub 给出了文件摘要，可在设置中选择本地安装包计算并比对 SHA-256。工作台不会上传或执行选中的文件。没有摘要或文件超过 512 MiB 时，使用上文的 PowerShell 命令比对。摘要不一致时请勿安装。
+
+**可选签名构建**。仅对明确指定 `--signed-updates`、同时提供配套签名配置的构建开启 Rust 的 `signed-updates` 功能。更新器使用 [Tauri 的更新签名机制](https://v2.tauri.app/plugin/updater/)，与 Windows Authenticode 分开。缺失密钥时默认构建照常运行，显式请求签名时会在打包前终止，避免误发未签名的更新。
+
+| CI 环境变量 | 用途 |
+| --- | --- |
+| `RESEARCHFLOW_UPDATER_PUBLIC_KEY` | Tauri 公钥文件中的完整单行文本。构建时写入更新器配置，不能填文件路径。 |
+| `TAURI_SIGNING_PRIVATE_KEY` | 由受保护的发布任务注入 Tauri 私钥内容或受控临时路径。 |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 私钥口令，按密钥设置提供。 |
+
+仅在受信任的发布任务中传入密钥，禁止向拉取请求提供。当前普通 CI 不依赖上述配置。若要单独测试可选代码的编译，在生成 sidecar 后运行第一条命令即可，不需要私钥。第二条命令仅用于已配置签名的干净 Windows 发布运行器。
+
+```powershell
+cargo test --release --locked --features signed-updates --manifest-path apps/desktop/src-tauri/Cargo.toml
+uv run --managed-python --python 3.13 --project apps/api --locked --no-dev --group package scripts/build_windows.py --test-install --signed-updates
+```
+
+将 `dist/signed/` 中同一次构建的 `*-setup.exe`、`*.exe.sha256`、`*.exe.sig` 和 `latest.json` 一起附到对应的 GitHub Release。使用 `v主版本.次版本.补丁` 标签，版本和文件名须与生成的清单完全一致。只在签名和安装验收成功后发布这些文件。签名渠道依赖最新正式版的 `latest.json`，发布不带清单的正式版会使该渠道不可用。
+
+**签名版用户**。先保存工作并关闭工作台，在安装目录运行 `.\researchflow.exe --check-update`。该入口独立运行，不启动本地数据库服务。发现新版本会要求确认，默认选择取消。确认后仅接受本仓库对应版本的 Windows x64 安装包，Tauri 验证签名和签名绑定的版本号，通过后启动安装。安装完成后手动重开工作台。普通版本使用「设置」内的手动检查入口。

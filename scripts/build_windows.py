@@ -97,7 +97,7 @@ def main() -> None:
         verify_installation(installer)
     directory = ROOT / "dist"
     output = (directory / "signed" if public else directory) / installer.name
-    output.parent.mkdir(exist_ok=True)
+    output.parent.mkdir(exist_ok=True, parents=True)
     shutil.copyfile(installer, output)
     with output.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()

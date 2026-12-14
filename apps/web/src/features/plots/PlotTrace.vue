@@ -18,6 +18,7 @@ const rows = shallowRef<Observation[]>([])
 const current = computed(() => rows.value[index.value])
 const selected = computed(() => props.runs.find((r) => r.id === id.value))
 const failure = ref('')
+const missingStep = ref<number | null>(null)
 let active = 0
 
 function jump(epoch: number | null) {
@@ -29,9 +30,11 @@ function jump(epoch: number | null) {
     })
     index.value = nearest
   }
+  missingStep.value = typeof epoch === 'number' && epoch !== current.value?.epoch ? epoch : null
   target.value = current.value?.epoch
 }
 function move(offset: number) {
+  missingStep.value = null
   index.value += offset
   target.value = current.value?.epoch
 }
@@ -122,7 +125,10 @@ defineExpose({ open })
           <dt>平滑</dt>
           <dd>{{ plot.smoothing > 1 ? '向前滑动平均，窗口 ' + plot.smoothing : '关闭' }}</dd>
         </dl>
-        <p class="footnote">输入轮次可定位最近记录，处理值用于后续统计。</p>
+        <p v-if="missingStep != null" class="notice warning">
+          本实验未记录第 {{ missingStep }} 轮，已定位到最接近的第 {{ current.epoch }} 轮。
+        </p>
+        <p v-else class="footnote">输入轮次可定位最近记录，处理值用于后续统计。</p>
         <button class="btn primary" id="plot-source" @click="source">查看原始记录</button>
       </template>
       <p v-else>正在读取来源…</p>

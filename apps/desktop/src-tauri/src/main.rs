@@ -4,6 +4,8 @@ mod session;
 #[cfg(all(windows, feature = "signed-updates"))]
 mod updates;
 mod window;
+#[cfg(windows)]
+use windows_sys::Win32::UI::WindowsAndMessaging::MB_ICONERROR;
 
 fn main() {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
@@ -11,7 +13,7 @@ fn main() {
     if args.iter().any(|arg| arg == "--check-update") {
         #[cfg(feature = "signed-updates")]
         if updates::run().is_err() {
-            message("签名更新未完成，请检查网络及发布文件。", 0x10);
+            message("签名更新未完成，请检查网络及发布文件。", MB_ICONERROR);
             std::process::exit(1);
         }
         #[cfg(not(feature = "signed-updates"))]
@@ -32,7 +34,6 @@ fn main() {
     };
     #[cfg(windows)]
     if !smoke && code != 0 {
-        use windows_sys::Win32::UI::WindowsAndMessaging::MB_ICONERROR;
         message(
             "无法运行本地工作台。请检查 WebView2 和程序安装是否完整，重启后重试。",
             MB_ICONERROR,

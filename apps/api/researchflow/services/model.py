@@ -23,6 +23,10 @@ class ModelConfig(BaseModel):
     clear_key: bool = False
 
 
+def account(url: str) -> str:
+    return hashlib.sha256(f"{database_path()}:{url}".encode()).hexdigest()
+
+
 def config():
     with workspace() as db:
         row = db.execute("SELECT * FROM model_config WHERE id=1").fetchone()
@@ -77,12 +81,12 @@ def save(data: ModelConfig):
             422, "请使用 HTTPS 或本机模型地址，例如 http://127.0.0.1:11434/v1"
         ) from e
     old = config()
-    key_id = old["key_id"]
+    key_id = old["key_id"] if old["key_id"] == account(old["url"]) else ""
     if key_id and (data.clear_key or old["url"] != url):
         secret("delete", key_id)
         key_id = ""
     if data.key and not data.clear_key:
-        key_id = hashlib.sha256(f"{database_path()}:{url}".encode()).hexdigest()
+        key_id = account(url)
         secret("write", key_id, data.key)
     with workspace() as db:
         db.execute(
@@ -98,6 +102,8 @@ def complete(system: str, prompt: str, cfg: dict | None = None):
         raise HTTPException(409, "请先在设置中配置模型服务。")
     headers = {}
     if cfg["key_id"]:
+        if cfg["key_id"] != account(cfg["url"]):
+            raise HTTPException(409, "工作空间或模型地址已改变，请重新保存凭据。")
         token = secret("read", cfg["key_id"])
         if not token:
             raise HTTPException(409, "请重新保存此模型的密钥。")

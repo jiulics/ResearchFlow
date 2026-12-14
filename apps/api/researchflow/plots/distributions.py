@@ -61,7 +61,7 @@ def heatmap(ax, plot: Plot, data: Data):
     steps = data.traces[0].steps
     matrix = np.asarray([t.means for t in data.traces], dtype=float)
     gradient = LinearSegmentedColormap.from_list("runs", ["#e9effa", plot.palette[0]])
-    gradient.set_bad("#c9cdd3")
+    gradient = gradient.with_extremes(bad="#c9cdd3")
     # A cell is one observed step. Use its label rather than stretching gaps to zero.
     mesh = ax.pcolormesh(matrix, cmap=gradient, rasterized=matrix.size > 5000)
     ax.set_ylim(len(data.traces), 0)

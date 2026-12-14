@@ -26,7 +26,10 @@ watch(
       <WorkspaceTabs @menu="menu = !menu" />
       <main class="content-area" :class="{ bleed: route.meta.fullBleed }">
         <RouterView v-slot="{ Component }">
-          <component :is="Component" :key="route.path" />
+          <component
+            :is="Component"
+            :key="route.path + (route.name === 'reader' ? String(route.query.version || '') : '')"
+          />
         </RouterView>
       </main>
     </div>
