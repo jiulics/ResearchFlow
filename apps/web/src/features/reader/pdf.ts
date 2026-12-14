@@ -43,37 +43,7 @@ export async function outline(doc: PDFDocumentProxy) {
   await visit((await doc.getOutline()) || [])
   return entries
 }
-export async function ocr(
-  doc: PDFDocumentProxy,
-  number: number,
-  onProgress: (msg: string) => void,
-) {
-  const { createWorker } = await import('tesseract.js')
-  const url = location.origin + '/vendor/ocr/'
-  const page = await doc.getPage(number)
-  const canvas = document.createElement('canvas')
-  const { width, height } = page.getViewport({ scale: 1 })
-  const viewport = page.getViewport({ scale: Math.min(2.8, 3000 / Math.max(width, height)) })
-  canvas.width = viewport.width
-  canvas.height = viewport.height
-  await page.render({ canvas, viewport }).promise
-  const engine = await createWorker(['eng', 'chi_sim'], 1, {
-    workerPath: url + 'worker.min.js',
-    corePath: url + 'tesseract-core-lstm.wasm.js',
-    langPath: url,
-    logger: ({ status, progress }) =>
-      onProgress(
-        status === 'recognizing text'
-          ? '识别中 ' + Math.round(progress * 100) + '%'
-          : '载入本地语言包…',
-      ),
-  })
-  try {
-    return (await engine.recognize(canvas)).data.text.trim()
-  } finally {
-    await engine.terminate()
-  }
-}
+export { ocr } from './scan/engine'
 export function position([x, y, w, h]: number[]) {
   return { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' }
 }

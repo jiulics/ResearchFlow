@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 export { expect }
 
-export function paperFile(title, revision = 'v1') {
+export function paperFile(title, revision = 'v1', scans = 1) {
   const script = fileURLToPath(new URL('./sample_pdf.py', import.meta.url))
   const project = fileURLToPath(new URL('../../../apps/api', import.meta.url))
   const args = [
@@ -18,6 +18,7 @@ export function paperFile(title, revision = 'v1') {
     script,
     title,
     revision,
+    String(scans),
   ]
   return {
     name: `synthetic-${revision}.pdf`,

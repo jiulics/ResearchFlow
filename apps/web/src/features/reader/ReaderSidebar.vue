@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { citation } from './passageNote'
 import { type PDFDocumentProxy } from 'pdfjs-dist'
-import { ocr, type Entry, type Mark } from './pdf'
+import type { Entry, Mark } from './pdf'
 import { send } from '../shared'
-import { request, json, errorText } from '../../api/http'
+import { request, errorText } from '../../api/http'
 import type { Paper } from '../../types/library'
 import ReadingQuestions from './questions/ReadingQuestions.vue'
 import PaperSearch from './PaperSearch.vue'
 import AnnotationIndex from './AnnotationIndex.vue'
 import CopyAnnotation from './CopyAnnotation.vue'
 import TranslationPanel from './TranslationPanel.vue'
+import ScanBatch from './scan/ScanBatch.vue'
+import TextPanel from './text/TextPanel.vue'
 const props = defineProps<{
   paper: Paper
   version: number
@@ -26,8 +28,7 @@ const props = defineProps<{
 const emit = defineEmits<{ jump: [page: number, mark?: Mark]; refresh: []; add: [note: string] }>()
 const tab = ref('批注'),
   note = ref(''),
-  status = ref(''),
-  body = ref('')
+  status = ref('')
 const route = useRoute()
 watch(
   () => route.query.find,
@@ -44,45 +45,25 @@ watch(
   },
   { immediate: true },
 )
-const busy = ref(false)
 async function perform(fn: () => Promise<void>) {
-  busy.value = true
   status.value = ''
   try {
     await fn()
   } catch (e) {
     status.value = errorText(e)
-  } finally {
-    busy.value = false
   }
 }
-function pagePath() {
-  return props.base + '/pages/' + props.page
-}
-watch(
-  () => [tab.value, props.page],
-  () => {
-    status.value = ''
-    if (tab.value === '文字')
-      perform(async () => {
-        const path = pagePath()
-        body.value = ''
-        const text = await json<{ body: string }>(path)
-        if (pagePath() === path) body.value = text.body
-      })
-  },
-)
-function scan() {
-  return perform(async () => {
-    const path = pagePath()
-    const text = await ocr(props.doc, props.page, (msg) => {
-      status.value = msg
-    })
-    if (!text) throw new Error('没有识别到文字')
-    await send(path, { body: text }, 'PUT')
-    if (path === pagePath()) body.value = text
-    status.value = '本页 OCR 文字已保存'
-  })
+watch([tab, () => props.page], () => {
+  status.value = ''
+})
+
+// A background recognition can finish while a different panel is already showing this page.
+const refreshText = ref(false)
+async function sourceChanged(number: number) {
+  if (number !== props.page || !['翻译', '问答'].includes(tab.value)) return
+  refreshText.value = true
+  await nextTick()
+  refreshText.value = false
 }
 function edit(mark: Mark) {
   return perform(async () => {
@@ -124,13 +105,13 @@ defineExpose({
     </div>
     <ReadingQuestions
       v-show="tab === '问答'"
-      :visible="tab === '问答'"
+      :visible="tab === '问答' && !refreshText"
       v-bind="{ base, version, page, selection, paper: paper.id }"
       @locate="emit('jump', $event.page, $event)"
     />
     <TranslationPanel
       v-show="tab === '翻译'"
-      :visible="tab === '翻译'"
+      :visible="tab === '翻译' && !refreshText"
       @clear="emit('jump', page)"
       @locate="emit('jump', $event.page, $event)"
       v-bind="{
@@ -179,10 +160,17 @@ defineExpose({
         </button>
       </div>
     </template>
-    <template v-if="tab === '文字'">
-      <button class="btn" :disabled="busy" @click="scan">本地 OCR · 中英文</button>
-      <p class="rf-text-body">{{ body || '扫描页可通过 OCR 提取文字。' }}</p>
-    </template>
-    <small role="status">{{ status }}</small>
+    <TextPanel
+      v-show="tab === '文字'"
+      :visible="tab === '文字'"
+      v-bind="{ base, page, doc }"
+      @jump="emit('jump', $event)"
+      @changed="sourceChanged"
+    >
+      <template #batch="binding">
+        <ScanBatch v-bind="binding" :base="base" :doc="doc" @jump="emit('jump', $event)" />
+      </template>
+    </TextPanel>
+    <small v-if="status" role="status">{{ status }}</small>
   </aside>
 </template>
