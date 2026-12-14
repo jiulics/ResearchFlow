@@ -24,15 +24,20 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.13'
+      - name: Report source file sizes
+        run: python scripts/source_report.py
       - name: Test API and CSV provenance
         working-directory: apps/api
         run: |
           python -m pip install uv==0.11.24
-          uv run --locked ruff check researchflow tests ../desktop
+          uv run --locked ruff check --extend-select C901,I researchflow tests ../desktop ../../scripts
+          uv run --locked ruff format --check researchflow tests ../desktop ../../scripts
           uv run --locked pytest -q
       - name: Type-check and build workbench
         run: |
           npm --prefix apps/web ci
+          npm --prefix apps/web run format:check
+          apps/web/node_modules/.bin/prettier --check apps/site "tests/browser/**/*.js"
           npm --prefix apps/web run build
       - name: Check the static site and local workbench
         working-directory: tests/browser

@@ -1,0 +1,164 @@
+.comparison-title,
+.chart-head,
+.legend,
+.epoch-controls {
+  display: flex;
+  align-items: center;
+}
+.comparison {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.comparison-title,
+.chart-head {
+  justify-content: space-between;
+  gap: 15px;
+}
+.chart-panel,
+.metadata {
+  padding: 22px 25px;
+}
+.chart-head select {
+  max-width: 64%;
+}
+#chart {
+  width: 100%;
+  height: clamp(240px, 32vh, 350px);
+  cursor: crosshair;
+}
+.no-chart {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 78px 24px;
+}
+.no-chart p,
+.loading {
+  color: var(--body);
+  font-size: 15px;
+  line-height: 1.8;
+}
+.no-chart > .lucide {
+  color: var(--blue);
+  width: 32px;
+  height: 32px;
+}
+.legend {
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin-block: 10px 4px;
+  color: #293d5f;
+  font-size: 14px;
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.legend b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  max-width: 28ch;
+}
+.legend span:nth-child(2) .line {
+  color: var(--teal);
+  border-top-style: dashed;
+}
+.line {
+  display: inline-block;
+  flex: none;
+  width: 24px;
+  height: 3px;
+  border-top: 3px solid currentColor;
+  color: var(--blue);
+  position: relative;
+}
+.line::after {
+  content: '';
+  position: absolute;
+  top: -5.5px;
+  left: 8px;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.legend span:nth-child(2) .line::after {
+  border-radius: 1px;
+}
+.epoch-controls {
+  font-size: 14px;
+  color: var(--body);
+  font-weight: 600;
+  padding-top: 4px;
+  gap: 8px;
+  margin-top: 8px;
+}
+#epoch {
+  width: 83px;
+}
+.slider {
+  padding-inline: 0;
+  width: 100%;
+}
+.epoch-controls input[type='number'] {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--ink);
+}
+.epoch-controls .icon {
+  border: 1px solid var(--edge);
+  width: 32px;
+  height: 32px;
+}
+.chart-panel .footnote,
+.chart-panel .notice {
+  margin-top: 10px;
+}
+@media (max-width: 600px) {
+  .epoch-controls label {
+    font-size: 13px;
+  }
+  .epoch-controls #epoch {
+    padding-inline: 6px;
+    width: 65px;
+  }
+  .epoch-controls .icon {
+    border: none;
+    width: 26px;
+  }
+  .legend {
+    margin-top: 15px;
+    gap: 8px 15px;
+  }
+  .legend b {
+    max-width: 20ch;
+  }
+  .comparison {
+    gap: 12px;
+  }
+  .comparison h1 {
+    font-size: 23px;
+  }
+  .chart-panel,
+  .metadata {
+    padding: 14px;
+  }
+  .epoch-controls {
+    gap: 4px;
+  }
+  .chart-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .chart-head select {
+    max-width: 100%;
+    width: 100%;
+  }
+}

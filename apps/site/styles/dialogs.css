@@ -1,0 +1,76 @@
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  border: 0;
+  padding: 0;
+  max-width: 94vw;
+  max-height: 94dvh;
+  box-shadow: 0 30px 100px #101d354d;
+}
+dialog::backdrop {
+  background: #101d3580;
+  backdrop-filter: blur(4px);
+}
+#example {
+  width: 850px;
+}
+#example .chart {
+  height: clamp(240px, 42vh, 400px);
+}
+#preview .quit,
+#example .expand {
+  display: none;
+}
+.tips {
+  padding: 0 var(--pad, 22px) 20px;
+  font-size: 14px;
+}
+#source {
+  width: 555px;
+}
+.details {
+  padding: 23px;
+}
+.details .result {
+  font-weight: 650;
+  color: var(--blue);
+  font-size: 18px;
+}
+.details dl {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  margin-block: 20px;
+}
+dt {
+  color: var(--body);
+}
+dd {
+  overflow-wrap: anywhere;
+}
+#hash,
+#column {
+  font-family: var(--mono);
+}
+.snippet {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #11203b;
+  color: #eaf1ff;
+  white-space: pre-wrap;
+  line-height: 1.8;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.snippet mark {
+  color: #fff;
+  background: #2b5be0;
+}
+.details .button {
+  margin-top: 20px;
+  min-height: 43px;
+  font-size: 14px;
+}

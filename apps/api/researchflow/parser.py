@@ -3,6 +3,7 @@
 import csv
 import math
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from io import StringIO
 
@@ -33,7 +34,7 @@ def integer(text: str, field: str) -> int:
     return int(digits)
 
 
-def _records(content: bytes):
+def _records(content: bytes) -> Iterator[tuple[int, str, list[str]]]:
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as exc:

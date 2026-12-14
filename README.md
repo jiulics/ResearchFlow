@@ -2,24 +2,25 @@
 
 **每个实验结果，都能追到原始记录。**
 
-[体验中文交互示例](https://jiulics.github.io/ResearchFlow/) · [产品与架构](docs/design.md) · [本地 API](docs/api.md) · [开发与验收](docs/development.md)
+[在线体验](https://jiulics.github.io/ResearchFlow/) · [安装指南](docs/guides/quickstart.md) · [架构设计](docs/engineering/architecture.md) · [开发指南](docs/engineering/development.md)
 
-研流是一款面向研究生和算法工程师的本地实验工作台。导入 YOLO 的 `results.csv`，选择两次实验与一个共同指标，点击曲线核对某轮的数值，再从结果卡片回到原始 CSV 的行、列和 SHA-256。
+研流把 YOLO 训练日志整理成可交互的实验记录。选中两次训练，按同一轮次对比指标，点击数值就能看到它在原始 CSV 中的位置。
 
-![研流本地工作台，使用两份合成日志对比第 74 轮结果](docs/workbench.png)
+![研流工作台对比两份合成样例在第 74 轮的 mAP50-95](docs/assets/workbench.png)
 
-## 用两分钟核对一个数字
+## 从一条曲线核对一个数字
 
-1. 在[展示页](https://jiulics.github.io/ResearchFlow/)点击「体验示例」，选中 Augment、mAP50-95 和第 74 轮。
-2. 点击「查看来源」。合成样例 `0.7030` 来自第 75 行第 2 列。下载 CSV 可自行校验哈希。
-3. 打开本地工作台，在空库首页点击「载入合成示例」。也可以分别导入仓库里的 [Augment](examples/augment/results.csv) 和 [Baseline](examples/baseline/results.csv)。
-4. 选择同一轮次、同一指标，核对 Baseline 的 `0.5916`。点击「导出 CSV」，得到两条各含 100 轮的记录序列，每行都有实验信息、来源行列和文件哈希。
+打开[交互示例](https://jiulics.github.io/ResearchFlow/)，选择 **Augment** 和 **mAP50-95**。在第 74 轮，曲线上的 `0.7030` 对应 [results.csv 的第 75 行](examples/augment/results.csv#L75)。点击「查看来源」就能核对第 2 列、原始文本和文件哈希。
 
-两份数据均为演示生成，训练种子 42、Orchard-demo 和评估设置均为示例字段。数值不代表真实模型表现。公开网页只运行合成示例，分析个人日志请使用本地工作台。
+本地工作台可以把这个过程用在自己的实验上。
 
-## 运行本地工作台
+- **记录实验**　导入训练日志，把数据集、训练种子与评估设置保存在同一条记录中。
+- **对比指标**　切换共同指标，按 epoch 对齐曲线，区分零值、缺失值和未记录轮次。
+- **导出结果**　将选中的指标导出为 CSV，每行保留实验信息、来源行列与 SHA-256。
 
-源码运行需要 Git、Node.js 24 或经验证的 26、npm、uv 和 Python 3.12 或 3.13。uv 可管理 Python。Windows 桌面窗口还需要 Microsoft Edge WebView2 Runtime。首次安装依赖需要联网。
+## 在 Windows 上启动
+
+准备 Git、Node.js、uv 和 WebView2，在 PowerShell 中运行以下命令。
 
 ```powershell
 git clone https://github.com/jiulics/ResearchFlow.git
@@ -27,24 +28,19 @@ cd ResearchFlow
 .\start.cmd
 ```
 
-Windows 上也可以双击仓库根目录的 `start.cmd`。它会准备前端、启动只监听本机的服务并打开桌面窗口，关闭窗口后服务退出。当前桌面预览版使用 pywebview 与 WebView2，构建单文件 EXE 的步骤见[开发文档](docs/development.md)。
+下次启动双击 `start.cmd` 即可。也可以[在本机浏览器中运行](docs/guides/quickstart.md#在浏览器中运行)。
 
-若使用浏览器，在仓库根目录运行以下命令，打开 [http://127.0.0.1:8765](http://127.0.0.1:8765)，用 Ctrl+C 停止服务。
+## 项目结构
 
-```sh
-npm --prefix apps/web ci
-npm --prefix apps/web run build
-uv run --project apps/api --locked --no-dev apps/desktop/launch.py --serve --port 8765
-```
+| 目录 | 用途 |
+| --- | --- |
+| [apps/site](apps/site) | 产品网站和交互演示 |
+| [apps/web](apps/web) | Vue 3、TypeScript、ECharts 实验工作台 |
+| [apps/api](apps/api) | FastAPI 服务、CSV 解析和 SQLite 存储 |
+| [apps/desktop](apps/desktop) | Windows 窗口与本机服务生命周期 |
+| [examples](examples) | Augment 与 Baseline 两份合成日志 |
+| [tests/browser](tests/browser) | 展示页和工作台的 Playwright 测试 |
+| [scripts](scripts) | 构建与工程检查 |
+| [docs](docs) | 使用指南、产品路线与工程文档 |
 
-## 使用自己的数据
-
-- 上传不超过 10 MiB 的 UTF-8 CSV。允许 BOM、表头空格和空行。必须有唯一的非负整数 `epoch`，其余列为数值指标。
-- 导入时填写实验名，可补充数据集、训练种子和评估设置。两个文件的指标按列名匹配，比较按 epoch 对齐。数据集或评估设置不一致、未填全时会提示。
-- 空单元格、NaN、N/A、null 对应「缺失」，未出现的轮次显示「未记录」。曲线在缺失处断开。数值 0 和种子 0 均保留。
-- Windows 默认数据库为 `%LOCALAPPDATA%\ResearchFlow\researchflow.sqlite3`，内含导入时的文件快照和元数据。数据库未加密。备份前先退出程序。可用环境变量 `RESEARCHFLOW_DB` 指定绝对路径。
-- 删除实验会删除本地快照及关联记录，原始 CSV 不受影响。导出表格包含文件名和元数据，分享前请检查。
-
-## 项目范围
-
-公开基础版目前聚焦实验导入、对比、溯源和导出。Tauri 2 安装包、服务器只读监控、科研绘图模板、带来源的 AI 分析、文献检索和团队服务仍在规划中。当前工作台无需服务器或模型密钥。仓库尚未指定开源许可证，商业功能范围与定价也未确定。
+[产品路线](docs/product/roadmap.md) · [接口契约](docs/engineering/api.md) · [持续集成](https://github.com/jiulics/ResearchFlow/actions/workflows/check.yml)

@@ -1,0 +1,139 @@
+.welcome {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  gap: 5%;
+  align-items: center;
+  max-width: 1080px;
+  margin: clamp(14px, 9vh, 100px) auto;
+  padding: clamp(36px, 4.7vw, 66px);
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse 70% 110% at 98% 68%, #e2edff, transparent 96%), white;
+}
+.welcome h1 {
+  font-size: clamp(28px, 2.8vw, 38px);
+  margin: 15px 0 16px;
+}
+.welcome-copy > p:not(.overline) {
+  color: var(--body);
+  line-height: 1.9;
+  max-width: 26em;
+  font-size: 16px;
+}
+.welcome-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 27px 20px;
+}
+.welcome-buttons .btn {
+  min-height: 45px;
+}
+.overline,
+.welcome small,
+.preview-title,
+.preview-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.overline {
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 15px;
+}
+.welcome small {
+  line-height: 1.6;
+  align-items: flex-start;
+}
+.welcome small .lucide {
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+}
+.illustration {
+  position: relative;
+  min-width: 0;
+}
+.illustration::before {
+  content: '';
+  position: absolute;
+  inset: -70% -30%;
+  z-index: -1;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(#bccff34a 1px, transparent 1px),
+    linear-gradient(90deg, #bccff34a 1px, transparent 1px);
+  background-size: 30px 30px;
+  mask-image: linear-gradient(90deg, transparent, #000 43%);
+}
+.miniature {
+  border-radius: 14px;
+  padding: 21px;
+  border: 1px solid #dbe4f3;
+  background: white;
+  box-shadow:
+    0 15px 38px -14px #375a9e38,
+    0 0 0 5px #ffffff73;
+}
+.miniature > svg {
+  display: block;
+  margin: 12px auto;
+  width: 100%;
+}
+.preview-title {
+  font-size: 15px;
+  font-weight: 650;
+}
+.preview-file {
+  background: #f3f6fc;
+  color: var(--body);
+  font-size: 13px;
+  padding: 10px 11px;
+  border-radius: 7px;
+}
+.preview-file .lucide {
+  width: 16px;
+  height: 16px;
+}
+.preview-file .lucide:nth-of-type(2) {
+  margin: 0 4px;
+}
+.preview-file .lucide:nth-of-type(3) {
+  color: var(--blue);
+}
+@media (max-width: 840px) {
+  .welcome {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 590px;
+    margin-block: 12px;
+    padding: 42px;
+    gap: 34px;
+  }
+}
+@media (max-width: 600px) {
+  .welcome {
+    padding: 26px 19px;
+    gap: 24px;
+    margin-top: 0;
+  }
+  .welcome h1 {
+    margin-block: 12px;
+    font-size: clamp(23px, 6.6vw, 30px);
+  }
+  .welcome-copy > p:not(.overline) {
+    font-size: 15px;
+    line-height: 1.8;
+  }
+  .welcome-buttons {
+    margin-block: 20px 14px;
+    gap: 7px;
+  }
+  .miniature {
+    padding: 14px;
+  }
+  .preview-file {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+}

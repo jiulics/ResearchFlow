@@ -1,0 +1,13 @@
+{
+  "semi": false,
+  "singleQuote": true,
+  "printWidth": 100,
+  "trailingComma": "all",
+  "htmlWhitespaceSensitivity": "ignore",
+  "overrides": [
+    {
+      "files": "apps/site/index.html",
+      "options": { "htmlWhitespaceSensitivity": "css", "printWidth": 120 }
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+#preview {
+  min-width: 0;
+  scroll-margin-top: 24px;
+}
+.workbench,
+dialog {
+  background: white;
+  border-radius: 18px;
+  color: var(--ink);
+}
+#preview .workbench {
+  border: 1px solid #dbe4f4;
+  box-shadow:
+    0 24px 65px -22px #2b508f38,
+    0 8px 18px -10px #1a458c22,
+    0 0 0 6px #ffffff75;
+}
+.workbench {
+  --pad: clamp(18px, 2vw, 27px);
+}
+.topbar {
+  padding: 0 var(--pad, 23px);
+  height: 62px;
+  border-bottom: 1px solid #e6ecf5;
+  gap: 10px;
+}
+.topbar > .icon {
+  color: var(--blue);
+  stroke-width: 2.2;
+  width: 22px;
+  height: 22px;
+}
+.topbar h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.sample {
+  font-size: 12px;
+  line-height: 22px;
+  color: #4f6481;
+  background: #eef3fa;
+  padding: 0 8px;
+  border-radius: 5px;
+}
+.topbar .square {
+  margin-left: auto;
+  margin-right: -9px;
+}
+.tools {
+  padding: 20px var(--pad) 9px;
+  justify-content: space-between;
+  gap: 8px;
+}
+.runs {
+  gap: clamp(10px, 1.5vw, 21px);
+}
+.runs button {
+  font-size: 14px;
+  gap: 8px;
+  min-height: 34px;
+  color: var(--body);
+  font-weight: 500;
+}
+.runs button[aria-pressed='true'] {
+  font-weight: 650;
+  color: var(--ink);
+}
+.runs button:hover {
+  color: var(--blue);
+}
+.line {
+  display: block;
+  width: 21px;
+  border-top: 3px solid var(--blue);
+  position: relative;
+}
+.line.alt {
+  border-color: var(--teal);
+  border-top-style: dashed;
+}
+.line::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  position: absolute;
+  top: -5.5px;
+  left: calc(50% - 4px);
+  background: var(--blue);
+  border-radius: 50%;
+}
+.line.alt::after {
+  background: var(--teal);
+  border-radius: 1px;
+}
+.metric {
+  position: relative;
+}
+.metric select {
+  appearance: none;
+  padding: 8px 30px 8px 12px;
+  border: 1px solid #d9e2f0;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.metric select:hover {
+  background: #f5f8ff;
+}
+.metric .icon {
+  position: absolute;
+  right: 9px;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}

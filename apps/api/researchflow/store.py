@@ -3,12 +3,15 @@
 import json
 import os
 import sqlite3
+from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
+from typing import cast
 
 from .parser import ParsedCSV, original_fields
+from .schemas import Row, Run, RunInput, Source
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -55,7 +58,7 @@ def database_path() -> Path:
 
 
 @contextmanager
-def database():
+def database() -> Iterator[sqlite3.Connection]:
     path = database_path()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db:
@@ -68,26 +71,26 @@ def database():
             yield db
 
 
-def _summary(record: sqlite3.Row) -> dict:
+def _summary(record: sqlite3.Row) -> Run:
     run = dict(record)
     run["metrics"] = json.loads(run["metrics"])
-    return run
+    return cast(Run, run)
 
 
-def summaries(db: sqlite3.Connection) -> list[dict]:
+def summaries(db: sqlite3.Connection) -> list[Run]:
     return [
         _summary(record) for record in db.execute(f"SELECT {SUMMARY} FROM runs ORDER BY id DESC")
     ]
 
 
-def summary(db: sqlite3.Connection, run_id: int) -> dict:
+def summary(db: sqlite3.Connection, run_id: int) -> Run:
     record = db.execute(f"SELECT {SUMMARY} FROM runs WHERE id=?", (run_id,)).fetchone()
     if record is None:
         raise NotFound("没有找到该实验")
     return _summary(record)
 
 
-def add_run(db: sqlite3.Connection, metadata: dict, content: bytes, parsed: ParsedCSV) -> dict:
+def add_run(db: sqlite3.Connection, metadata: RunInput, content: bytes, parsed: ParsedCSV) -> Run:
     run_id = db.execute(
         """INSERT INTO runs (
            name,filename,sha256,dataset,seed,evaluation,created_at,row_count,metrics,raw_header,content
@@ -108,10 +111,10 @@ def add_run(db: sqlite3.Connection, metadata: dict, content: bytes, parsed: Pars
         "INSERT INTO observations (run_id,epoch,line,raw_row,readings) VALUES (?,?,?,?,?)",
         ((run_id, row.epoch, row.line, row.raw_row, json.dumps(row.values)) for row in parsed.rows),
     )
-    return summary(db, run_id)
+    return summary(db, cast(int, run_id))
 
 
-def observations(db: sqlite3.Connection, run: dict):
+def observations(db: sqlite3.Connection, run: Run) -> Iterator[Row]:
     rows = db.execute(
         "SELECT epoch,line,readings FROM observations WHERE run_id=? ORDER BY epoch", (run["id"],)
     )
@@ -123,7 +126,7 @@ def observations(db: sqlite3.Connection, run: dict):
         }
 
 
-def metric_position(db: sqlite3.Connection, run: dict, metric: str) -> tuple[int, str]:
+def metric_position(db: sqlite3.Connection, run: Run, metric: str) -> tuple[int, str]:
     if metric not in run["metrics"]:
         raise NotFound(f"实验 {run['name']} 没有该指标")
     header = db.execute("SELECT raw_header FROM runs WHERE id=?", (run["id"],)).fetchone()[0]
@@ -131,7 +134,7 @@ def metric_position(db: sqlite3.Connection, run: dict, metric: str) -> tuple[int
     return column, header
 
 
-def source(db: sqlite3.Connection, run_id: int, epoch: int, metric: str) -> dict:
+def source(db: sqlite3.Connection, run_id: int, epoch: int, metric: str) -> Source:
     run = summary(db, run_id)
     column, header = metric_position(db, run, metric)
     record = db.execute(

@@ -1,0 +1,128 @@
+:root {
+  color: #101d35;
+  background: #f5f7fc;
+  font-family: 'Segoe UI', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --ink: #101d35;
+  --body: #435773;
+  --muted: #596c86;
+  --blue: #2855eb;
+  --teal: #078779;
+  --edge: #dde5f1;
+  --mono: 'SFMono-Regular', Consolas, monospace;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+ul,
+h1,
+h2,
+h3,
+h4,
+p,
+button,
+input,
+pre,
+dl,
+dd,
+fieldset {
+  margin: 0;
+}
+code,
+pre {
+  font-family: var(--mono);
+}
+h1 {
+  font-size: 27px;
+  letter-spacing: -0.02em;
+}
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+  font-weight: 650;
+}
+small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.lucide {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.9;
+  flex: none;
+}
+.panel {
+  border: 1px solid var(--edge);
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 2px 6px #29427104;
+}
+.meta-grid dl,
+.record {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 9px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+dt {
+  color: var(--muted);
+}
+.footnote {
+  color: var(--muted);
+  line-height: 1.65;
+  font-size: 13px;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+.preview-title .lucide,
+h2 .lucide,
+.library-title .lucide,
+.modal-head > .lucide {
+  color: var(--blue);
+  width: 20px;
+  height: 20px;
+}
+.preview-title span,
+.sample {
+  display: inline-block;
+  color: #3354b2;
+  font-size: 12px;
+  font-weight: 500;
+  background: #e6edff;
+  padding: 2px 7px;
+  border-radius: 5px;
+  margin-left: 4px;
+}
+.footnote .lucide {
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+}
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 10px 14px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.error {
+  color: #a62837;
+  background: #fff0f1;
+}
+.warning {
+  color: #865006;
+  background: #fff5df;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
