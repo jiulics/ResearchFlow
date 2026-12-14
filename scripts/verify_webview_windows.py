@@ -2,12 +2,13 @@
 
 import hashlib
 import os
-import shutil
 import sqlite3
 import subprocess
 import sys
 from contextlib import closing
 from pathlib import Path
+
+from windows_test_profile import InstalledUser, install_directory
 
 ROOT = Path(__file__).resolve().parents[1]
 UIA = Path(__file__).resolve().with_name("windows_webview.ps1")
@@ -31,12 +32,15 @@ def runner_temp() -> Path | None:
     return temp.resolve(strict=True)
 
 
-def database_path(target: Path, runner: Path, seed: bool) -> Path:
+def window_user(
+    target: Path, runner: Path, seed: bool, migrated: InstalledUser | None
+) -> InstalledUser:
     install = target.parent
+    prefix = "rf-upgrade-" if migrated else "rf-install-"
     if (
         install.parent != runner
-        or not install.name.startswith("rf-install-")
-        or target.name != "ResearchFlow"
+        or not install.name.startswith(prefix)
+        or target != install_directory(install)
         or target.resolve(strict=True) != target
     ):
         raise RuntimeError("Unexpected native test installation folder")
@@ -44,59 +48,16 @@ def database_path(target: Path, runner: Path, seed: bool) -> Path:
         executable = target / name
         if executable.resolve(strict=True) != executable or not executable.is_file():
             raise RuntimeError("Installation executable is missing or redirected")
-    folder = install / "window-test"
-    if seed:
-        folder.mkdir()
-    database = folder / "synthetic.sqlite3"
+    user = migrated or InstalledUser(install / "窗口 用户")
+    existing = migrated is not None or not seed
     if (
-        folder.resolve(strict=True) != folder
-        or database.resolve() != database
-        or database.exists() == seed
-        or (not seed and not database.is_file())
+        user.home.parent != install
+        or user.database.resolve() != user.database
+        or user.database.exists() != existing
+        or (existing and not user.database.is_file())
     ):
-        raise RuntimeError("Expected a dedicated, unredirected UI test database")
-    return database
-
-
-def isolated_env(profile: Path, database: Path) -> dict[str, str]:
-    windows = Path(os.environ["SystemRoot"])
-    path = str(windows / "System32")
-    for name in ("python.exe", "uv.exe", "node.exe", "npm.cmd", "rustc.exe", "cargo.exe"):
-        if shutil.which(name, path=path):
-            raise RuntimeError(f"Development tool {name} present on isolated PATH")
-    profile.mkdir()
-    for name in ("tmp", "local", "roaming", "webview"):
-        (profile / name).mkdir()
-    keep = {
-        "OS",
-        "SYSTEMROOT",
-        "WINDIR",
-        "SYSTEMDRIVE",
-        "COMSPEC",
-        "PROGRAMDATA",
-        "PROGRAMFILES",
-        "PROGRAMFILES(X86)",
-        "PROGRAMW6432",
-        "COMMONPROGRAMFILES",
-        "COMMONPROGRAMFILES(X86)",
-        "NUMBER_OF_PROCESSORS",
-        "PROCESSOR_ARCHITECTURE",
-        "PATHEXT",
-        "USERNAME",
-        "USERDOMAIN",
-    }
-    return {
-        **{k: v for k, v in os.environ.items() if k.upper() in keep},
-        "PATH": path,
-        "USERPROFILE": str(profile),
-        "LOCALAPPDATA": str(profile / "local"),
-        "APPDATA": str(profile / "roaming"),
-        "TEMP": str(profile / "tmp"),
-        "TMP": str(profile / "tmp"),
-        "WEBVIEW2_USER_DATA_FOLDER": str(profile / "webview"),
-        "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": "--force-renderer-accessibility",
-        "RESEARCHFLOW_DB": str(database),
-    }
+        raise RuntimeError("Expected the dedicated, unredirected UI test database")
+    return user
 
 
 def read_back(database: Path) -> Snapshot:
@@ -119,13 +80,12 @@ def read_back(database: Path) -> Snapshot:
     return [row[:4] for row in rows]
 
 
-def exercise(target: Path, database: Path, phase: str) -> None:
+def exercise(target: Path, user: InstalledUser, phase: str) -> None:
     executable = target / "researchflow.exe"
     shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    profile = database.parent / phase
-    env = isolated_env(profile, database)
+    context = user.launch(accessibility=True)
     print(f"Native WebView2 {phase}: installed executable, system-only PATH.", flush=True)
-    with subprocess.Popen([str(executable)], cwd=profile, env=env) as process:
+    with subprocess.Popen([str(executable)], **context) as process:
         try:
             subprocess.run(
                 [
@@ -139,12 +99,14 @@ def exercise(target: Path, database: Path, phase: str) -> None:
                     str(process.pid),
                     "-Executable",
                     str(executable),
+                    "-WebViewFolder",
+                    context["env"]["WEBVIEW2_USER_DATA_FOLDER"],
                     "-Phase",
                     phase,
                 ],
-                cwd=profile,
+                cwd=target.parent,
                 check=True,
-                timeout=190,
+                timeout=230,
             )
             if process.wait(timeout=40):
                 raise RuntimeError("The normal desktop session did not exit cleanly")
@@ -154,14 +116,16 @@ def exercise(target: Path, database: Path, phase: str) -> None:
                 process.wait(timeout=15)
 
 
-def verify_window(target: Path, previous: Snapshot | None = None) -> Snapshot | None:
+def verify_window(
+    target: Path, previous: Snapshot | None = None, *, migrated: InstalledUser | None = None
+) -> Snapshot | None:
     runner = runner_temp()
     if runner is None:
         return None
-    database = database_path(target, runner, previous is None)
+    user = window_user(target, runner, previous is None, migrated)
     phase = "Seed" if previous is None else "Reopen"
-    exercise(target, database, phase)
-    current = read_back(database)
+    exercise(target, user, phase)
+    current = read_back(user.database)
     if previous is not None and current != previous:
         raise RuntimeError("Reopening the installed UI changed run IDs, hashes or creation times")
     print(f"Native WebView2 {phase} verified synthetic CSVs and persisted identities.", flush=True)

@@ -30,6 +30,11 @@ jobs:
             apps/desktop/src-tauri/target/release/.fingerprint
           key: windows-rust-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
           restore-keys: windows-rust-
+      - name: Check synthetic Windows profiles, process ownership and runtime paths
+        run: |
+          python -m unittest discover -s scripts -p 'test_windows_*.py'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell.exe -NoProfile -NonInteractive -File scripts/test_windows_process_chain.ps1
       - name: Build web assets
         run: |
           npm --prefix apps/web ci
@@ -57,7 +62,10 @@ jobs:
       - name: Check Edge compatibility when the runner supports unpacked extensions
         continue-on-error: true
         run: python scripts/verify_capture_windows.py msedge
-      - name: Check upgrade from the 0.2.0 release
+      - name: Upgrade 0.2.0 and 0.3.0 to the configured desktop release and reopen each profile
+        env:
+          RF_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          RF_VERIFY_INSTALLED_WEBVIEW: '1'
         run: python scripts/verify_upgrade_windows.py
       - name: Verify Rust formatting and optional updater
         working-directory: apps/desktop/src-tauri

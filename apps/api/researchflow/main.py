@@ -32,7 +32,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="ResearchFlow", version="0.3.0", lifespan=lifespan, docs_url=None, redoc_url=None
+        title="ResearchFlow", version="0.4.0", lifespan=lifespan, docs_url=None, redoc_url=None
     )
     app.state.examples = Sessions()
     app.state.transfers = Transfers()

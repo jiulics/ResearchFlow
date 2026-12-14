@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)][int]$ApplicationId,
     [Parameter(Mandatory)][string]$Executable,
+    [Parameter(Mandatory)][string]$WebViewFolder,
     [Parameter(Mandatory)][ValidateSet('Seed', 'Reopen')][string]$Phase
 )
 
@@ -17,12 +18,15 @@ $application = Get-Process -Id $ApplicationId -ErrorAction Stop
 $installed = Get-Item -LiteralPath $Executable
 $workspace = $installed.Directory.Parent
 $runner = (Get-Item -LiteralPath $env:RUNNER_TEMP).FullName
+$cache = (Get-Item -LiteralPath $WebViewFolder).FullName
 if ($application.Path -ne $installed.FullName -or $installed.Name -ne 'researchflow.exe' -or
-    $installed.Directory.Name -ne 'ResearchFlow' -or $workspace.Name -notlike 'rf-install-*' -or
+    $installed.Directory.Name -ne 'ResearchFlow' -or $workspace.Name -notmatch '^rf-(install|upgrade)-' -or
+    !$cache.StartsWith(($workspace.FullName + '\'), [StringComparison]::OrdinalIgnoreCase) -or
     $workspace.Parent.FullName -ne $runner) {
     throw 'Not the expected disposable installation process.'
 }
 
+. (Join-Path $PSScriptRoot 'windows_process_chain.ps1')
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $descendants = [System.Windows.Automation.TreeScope]::Descendants
@@ -128,8 +132,12 @@ try {
         }
     }
     if ($stage -ne 'Verified') { throw "WebView2 $Phase timed out in $stage ($summary)" }
+    $service = Get-ResearchFlowServiceProcess $application $installed.Directory.FullName $cache
 } finally {
     if (!$application.HasExited -and !$application.CloseMainWindow()) {
         throw 'The installed window did not accept a normal close.'
     }
+}
+if (!$service.WaitForExit(25000)) {
+    throw 'The installed service remained alive after the main window closed.'
 }

@@ -68,11 +68,17 @@ Get-ChildItem -Filter '*-setup.exe' | ForEach-Object {
 托管 Windows 工作流还会运行四组独立检查。
 
 - 通过冻结后的服务创建临时示例，打开 PDF、读取译文并导出带图表的 Word 文件。退出示例后核对个人库的记录数量。
-- 启用 `RF_VERIFY_INSTALLED_WEBVIEW=1`，通过 Windows UI Automation 操作安装后的实际窗口。应用进程的 PATH 仅包含 System32。修复后换用新的 WebView 资料目录重开同一工作库，直接核对原有实验、CSV 文本与哈希。
+- 启用 `RF_VERIFY_INSTALLED_WEBVIEW=1`，通过 Windows UI Automation 操作安装后的实际窗口。修复后换用新的 WebView2 资料目录重开同一工作库，直接核对原有实验、CSV 文本与哈希。
 - 在临时浏览器配置中加载 Chromium 和 Edge 扩展，完成注册、投递、重复收藏与注销。
-- 安装固定校验值的 0.2.0 发行包，写入合成资料，再升级当前版本并核对数据。
+- 分别从 0.2.0、0.3.0 升级到 `tauri.conf.json` 指定的版本。两份旧安装包分别核对固定的 SHA-256，新安装包核对同名校验文件。每条升级路径从独立临时目录开始，写入合成项目、论文和笔记。升级后在同一用户资料目录打开正常窗口，导入两次合成实验并查看原始记录。关窗后重新启动服务，逐项比对项目关联、题录、笔记和实验名称。
 
-这些检查使用托管的 Windows 运行器。个人电脑上的安全软件兼容性和组织策略需单独验证。
+### 独立运行环境
+
+安装、同版修复和跨版本升级均在仓库外的临时目录进行，安装路径和用户资料路径都含中文与空格。已安装的服务、隐藏窗口和正常窗口各自在空工作目录启动，仅继承必要的 Windows 系统变量。应用的 `PATH` 仅包含 `System32`。测试检查 Python、Node、Git、uv 和 Rust 等开发命令未出现在这条搜索路径中。应用不继承构建工具、仓库或 CI 配置，也不设置 `RESEARCHFLOW_DB`、`RESEARCHFLOW_WEB_DIR`。服务须在临时用户的默认 `%LOCALAPPDATA%\ResearchFlow\researchflow.sqlite3` 创建并重开数据库。
+
+正常窗口验收按窗口 PID 查找同目录的服务子进程，确认服务从随包的 `_internal` 加载 Python 运行库，并通过 [Get-NetTCPConnection](https://learn.microsoft.com/en-us/powershell/module/nettcpip/get-nettcpconnection) 核对监听地址及端口归属。验收时还检查两个进程的直接子进程，并在关窗后等待原服务进程退出。每次启动都指定新的 [WebView2 用户数据目录](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/webview2-idl?view=webview2-1.0.4258.31)，正常窗口须实际写入该目录。
+
+这套检查模拟普通用户启动已安装软件时的进程环境。托管运行器仍装有构建工具，测试控制端需要 Python 和 PowerShell。测试沿用运行器的 Windows 账户、权限、系统 WebView2 和安装登记。Tauri 通过 Windows 已知文件夹接口定位应用目录，仍可能在运行器账户的本地应用数据目录中创建目录。进程检查只覆盖验收时刻。全新系统、受限账户、组织策略和安全软件兼容性须另行验证。
 
 如需在已有安装目录手动复测临时会话，可执行以下命令，退出码 0 表示成功。
 

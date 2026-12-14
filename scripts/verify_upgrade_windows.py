@@ -1,51 +1,21 @@
-"""Install the pinned public baseline and upgrade it on a disposable Windows runner."""
+"""Upgrade two pinned public baselines on a disposable Windows runner."""
 
-import hashlib
 import json
-import os
-import shutil
 import subprocess
-import sys
 import tempfile
-import time
 from pathlib import Path
-from urllib.error import URLError
-from urllib.request import ProxyHandler, Request, build_opener, urlopen
+from urllib.request import ProxyHandler, Request, build_opener
 
+from verify_webview_windows import FIXTURES, runner_temp, verify_window
 from verify_windows import check_project, http_checks, read_ready, verify_shell
+from windows_test_profile import InstalledUser, install_directory
+from windows_upgrade_packages import BASELINES, Baseline, Installer, current_installer, digest
 
-BASE_URL = (
-    "https://github.com/jiulics/ResearchFlow/releases/download/v0.2.0/"
-    "ResearchFlow_0.2.0_x64-setup.exe"
-)
-BASE_SHA = "cdb31ba8f3da5e97c0392bc9a99d9c638f3c61cd6fa37dbd699625cf29f8d2cc"
-CURRENT = Path(__file__).resolve().parents[1] / "dist" / "ResearchFlow_0.3.0_x64-setup.exe"
 EXECUTABLES = ("researchflow.exe", "researchflow-service.exe")
 
 
-def digest(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def download(folder: Path) -> Path:
-    installer = folder / "baseline.exe"
-    for attempt in range(3):
-        try:
-            with urlopen(BASE_URL, timeout=120) as response, installer.open("wb") as stream:
-                shutil.copyfileobj(response, stream)
-            break
-        except (URLError, TimeoutError, ConnectionError):
-            if attempt == 2:
-                raise
-            time.sleep(5)
-    if digest(installer) != BASE_SHA:
-        raise RuntimeError("The downloaded v0.2.0 installer failed the pinned SHA-256 check")
-    return installer
-
-
-def records(port: int, secret: str, version: str, seed: bool) -> dict:
-    http_checks(port, secret)
+def records(port: int, secret: str, version: str, seed: bool, runs: tuple[str, ...]) -> dict:
+    http_checks(port, secret, runs)
     headers = {"X-ResearchFlow-Session": secret, "Content-Type": "application/json"}
     opener = build_opener(ProxyHandler({}))
 
@@ -84,80 +54,85 @@ def records(port: int, secret: str, version: str, seed: bool) -> dict:
     }
 
 
-def inspect_version(target: Path, db: Path, version: str, seed: bool) -> dict:
-    env = {**os.environ, "RESEARCHFLOW_DB": str(db)}
+def inspect_version(
+    target: Path, user: InstalledUser, version: str, seed: bool, runs: tuple[str, ...] = ()
+) -> dict:
     with subprocess.Popen(
         [str(target / "researchflow-service.exe"), "--desktop"],
-        env=env,
+        **user.launch(),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
     ) as process:
         try:
             port, secret = read_ready(process)
-            snapshot = records(port, secret, version, seed)
+            snapshot = records(port, secret, version, seed, runs)
         finally:
             process.stdin.close()
             try:
                 code = process.wait(timeout=30)
-            except TimeoutError:
+            except subprocess.TimeoutExpired:
                 process.kill()
                 raise
-    if code or not db.is_file():
+    if code or not user.database.is_file():
         raise RuntimeError("Installed service failed or the test database is missing")
-    verify_shell(target)
+    if not runs:
+        verify_shell(target, user)
     return snapshot
 
 
 def install(installer: Path, target: Path, upgrade: bool = False) -> None:
     flags = ["/S", "/UPDATE"] if upgrade else ["/S"]
     command = subprocess.list2cmdline([str(installer), *flags]) + f" /D={target}"
-    subprocess.run(command, check=True, timeout=420)
+    subprocess.run(command, cwd=target.parent, check=True, timeout=420)
 
 
 def uninstall(target: Path) -> None:
     command = subprocess.list2cmdline([str(target / "uninstall.exe"), "/S"]) + f" _?={target}"
-    subprocess.run(command, check=True, timeout=240)
+    subprocess.run(command, cwd=target.parent, check=True, timeout=240)
     if any((target / name).exists() for name in EXECUTABLES):
         raise RuntimeError("Executables remained after uninstalling the upgraded application")
 
 
-def verify(folder: Path) -> None:
-    target = folder / "ResearchFlow"
-    db = folder / "test-profile" / "ResearchFlow" / "researchflow.sqlite3"
-    if digest(CURRENT) != CURRENT.with_suffix(".exe.sha256").read_text("ascii").split()[0]:
-        raise RuntimeError("The v0.3.0 release installer failed its checksum")
-    old = download(folder)
+def verify(folder: Path, baseline: Baseline, current: Installer) -> None:
+    target = install_directory(folder.resolve(strict=True))
+    user = InstalledUser(target.parent / "跨版 用户")
+    old = baseline.fetch(folder)
+    print(f"Testing installed v{old.version} to v{current.version} upgrade.", flush=True)
     try:
-        install(old, target)
-        before = inspect_version(target, db, "0.2.0", True)
+        install(old.path, target)
+        before = inspect_version(target, user, old.version, True)
         hashes = {name: digest(target / name) for name in EXECUTABLES}
-        print("Pinned v0.2.0 installed and synthetic reference saved.", flush=True)
-        install(CURRENT, target, upgrade=True)
-        if not db.is_file() or any(digest(target / name) == hashes[name] for name in EXECUTABLES):
+        print(f"Pinned v{old.version} installed and synthetic reference saved.", flush=True)
+        install(current.path, target, upgrade=True)
+        if not user.database.is_file() or any(
+            digest(target / name) == hashes[name] for name in EXECUTABLES
+        ):
             raise RuntimeError("Upgrade lost the database or left an old executable")
-        after = inspect_version(target, db, "0.3.0", False)
+        after = inspect_version(target, user, current.version, False)
         if after != before:
             raise RuntimeError("Project or reference changed during the upgrade")
+        if verify_window(target, migrated=user) is None:
+            raise RuntimeError("Expected a normal window session in the upgraded profile")
+        if inspect_version(target, user, current.version, False, FIXTURES) != before:
+            raise RuntimeError("The upgraded window changed the original synthetic library")
     finally:
         if (target / "uninstall.exe").is_file():
             uninstall(target)
         else:
             raise RuntimeError("No uninstaller found in the isolated test installation")
-    if not db.is_file():
+    if not user.database.is_file():
         raise RuntimeError("Uninstall removed the synthetic database")
-    print("Windows v0.2.0 to v0.3.0 upgrade, data preservation and uninstallation passed.")
+    print(f"Windows v{old.version} to v{current.version} upgrade, data and uninstall passed.")
 
 
 def main() -> None:
-    if (
-        sys.platform != "win32"
-        or os.getenv("GITHUB_ACTIONS") != "true"
-        or os.getenv("RF_RUNNER_ENVIRONMENT") != "github-hosted"
-        or os.getenv("RUNNER_OS") != "Windows"
-    ):
-        raise SystemExit("Only run on a clean GitHub-hosted Windows runner")
-    with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"], prefix="rf-upgrade-") as tmp:
-        verify(Path(tmp))
+    runner = runner_temp()
+    if runner is None:
+        raise SystemExit("Enable installed WebView checks on a GitHub-hosted Windows runner")
+    current = current_installer()
+    for baseline in BASELINES:
+        with tempfile.TemporaryDirectory(dir=runner, prefix="rf-upgrade-研流 ") as tmp:
+            verify(Path(tmp), baseline, current)
 
 
 if __name__ == "__main__":
