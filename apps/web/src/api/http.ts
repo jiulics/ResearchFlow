@@ -2,6 +2,15 @@ import { exampleId } from './workspaceMode'
 
 type ValidationMessage = { msg: string }
 
+export class HttpError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 export async function request(path: string, options?: RequestInit): Promise<Response> {
   const headers = new Headers(options?.headers)
   if (exampleId) headers.set('X-ResearchFlow-Example', exampleId)
@@ -13,8 +22,12 @@ export async function request(path: string, options?: RequestInit): Promise<Resp
   if (!response.ok) {
     const { detail } = await response.json().catch(() => ({}))
     if (Array.isArray(detail))
-      throw new Error(detail.map((item: ValidationMessage) => item.msg).join('。'))
-    throw new Error(
+      throw new HttpError(
+        response.status,
+        detail.map((item: ValidationMessage) => item.msg).join('。'),
+      )
+    throw new HttpError(
+      response.status,
       typeof detail === 'string'
         ? detail
         : `本地服务返回错误（${response.status}），请刷新后重试。`,

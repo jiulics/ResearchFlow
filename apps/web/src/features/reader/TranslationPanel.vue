@@ -20,6 +20,8 @@ const {
   draft,
   result,
   message,
+  offline,
+  poll,
   format,
   active,
   job,
@@ -89,7 +91,7 @@ watch(
         {{ rows.length ? '续译全文' : '翻译全文' }}
       </button>
     </div>
-    <div v-if="active && job" class="rf-actions">
+    <div v-if="active && job && !offline" class="rf-actions">
       <progress :value="job.current" :max="job.total" />
       {{ job.current }} / {{ job.total }}
       <button class="btn" @click="control(job.state === 'paused' ? 'resume' : 'pause')">
@@ -100,6 +102,7 @@ watch(
     <small v-if="!ready && !message" role="status">正在读取已保存译文…</small>
     <button v-if="!ready && message" class="text-button" @click="reload">重新读取译文</button>
     <p v-if="busy || message" role="status">{{ busy ? '正在翻译…' : message }}</p>
+    <button v-if="offline" class="btn" @click="poll">重新获取进度</button>
     <small v-if="controls.unavailable" role="alert">
       浏览器无法暂存，请在离开阅读器前保存校订。
     </small>

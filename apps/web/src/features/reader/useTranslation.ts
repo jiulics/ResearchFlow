@@ -1,18 +1,10 @@
-import { tabStorage } from '../../api/workspaceMode'
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, watch } from 'vue'
+import { useTranslationJob } from './useTranslationJob'
 import { json, errorText } from '../../api/http'
 import { download, send, defaultModel } from '../shared'
 import type { Citation } from './passageNote'
 import type { TranslationRow } from './correctionCache'
 import { useCorrection } from './useCorrection'
-type Job = {
-  id: string
-  current: number
-  total: number
-  state: string
-  message: string
-  result?: { empty: number[] }
-}
 export type ReaderContext = {
   visible: boolean
   paperId: number
@@ -32,9 +24,7 @@ export function useTranslation(props: ReaderContext) {
   const result = ref(''),
     message = ref(''),
     format = ref('paired')
-  const active = ref(false),
-    job = ref<Job>(),
-    busy = ref(false)
+  const busy = ref(false)
   const current = computed(() =>
     rows.value.find((row) => row.page === props.page && row.language === language.value),
   )
@@ -42,7 +32,6 @@ export function useTranslation(props: ReaderContext) {
   const endpoint = computed(
     () => key.value + '&editing=true' + (project.value ? '&project_id=' + project.value : ''),
   )
-  let timer: number | undefined
   const ready = ref(false)
   let generation = 0
   async function load() {
@@ -58,6 +47,7 @@ export function useTranslation(props: ReaderContext) {
       if (request === generation && endpoint.value === url) throw error
     }
   }
+  const { active, job, status, offline, track, control, poll } = useTranslationJob(key, load)
   const { draft, controls } = useCorrection(props.base, current, project, load)
 
   async function safe(fn: () => Promise<void>) {
@@ -66,7 +56,6 @@ export function useTranslation(props: ReaderContext) {
       await fn()
     } catch (e) {
       message.value = errorText(e)
-      active.value = false
     }
   }
   function reload() {
@@ -79,45 +68,25 @@ export function useTranslation(props: ReaderContext) {
     key,
     (url) =>
       safe(async () => {
-        cfg.value = await json('/model')
-        if (key.value !== url) return
-        const pending = tabStorage.getItem(url)
-        if (pending) await poll(pending)
+        const settings = await json<ReturnType<typeof defaultModel>>('/model')
+        if (key.value === url) cfg.value = settings
       }),
     { immediate: true },
   )
   watch(
     () => props.visible,
     (visible) => {
-      if (visible && rows.value.length) void safe(load)
+      if (visible && ready.value) void safe(load)
     },
   )
+  let selectionVersion = 0
   watch(
-    () => [props.selection, props.page, language.value],
+    () => [props.selection, props.page, endpoint.value],
     () => {
+      selectionVersion++
       result.value = ''
     },
   )
-  onBeforeUnmount(() => clearTimeout(timer))
-  async function poll(id: string) {
-    const last = job.value?.current
-    job.value = await json<Job>('/work/' + id)
-    const j = job.value
-    active.value = !['done', 'failed', 'cancelled'].includes(j.state)
-    if (last !== j.current || !active.value) await load()
-    if (active.value) timer = window.setTimeout(() => safe(() => poll(id)), 850)
-    else {
-      tabStorage.removeItem(key.value)
-      message.value =
-        j.state === 'failed'
-          ? j.message
-          : j.state === 'cancelled'
-            ? '任务已取消'
-            : j.result?.empty.length
-              ? '扫描页需先识别文字，第 ' + j.result.empty.join('、') + ' 页'
-              : '翻译完成'
-    }
-  }
   function begin(mode: string) {
     return safe(async () => {
       if (
@@ -127,6 +96,9 @@ export function useTranslation(props: ReaderContext) {
       )
         return
       busy.value = true
+      status.value = ''
+      const selection = selectionVersion
+      const owner = key.value
       try {
         const data = await send<{ id: string; translated: string }>(props.base + '/translate', {
           project_id: project.value,
@@ -137,18 +109,13 @@ export function useTranslation(props: ReaderContext) {
           refresh: mode === 'page' || (mode === 'paragraphs' && !!current.value),
           paragraphs: mode === 'paragraphs',
         })
-        if (data.id) {
-          tabStorage.setItem(key.value, data.id)
-          await poll(data.id)
-        } else result.value = data.translated
+        if (data.id) track(owner, data.id)
+        else if (selection === selectionVersion) result.value = data.translated
+      } catch (error) {
+        if (mode !== 'selection' || selection === selectionVersion) throw error
       } finally {
         busy.value = false
       }
-    })
-  }
-  function control(action: string) {
-    return safe(async () => {
-      await send('/work/' + job.value!.id + '/' + action, {})
     })
   }
   function exportFile() {
@@ -170,7 +137,9 @@ export function useTranslation(props: ReaderContext) {
     rows,
     draft,
     result,
-    message,
+    message: computed(() => message.value || status.value),
+    offline,
+    poll,
     format,
     active,
     job,
