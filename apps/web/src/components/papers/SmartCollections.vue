@@ -67,7 +67,7 @@ async function remove(item: Collection) {
         class="icon"
         aria-label="保存当前筛选"
         title="保存当前筛选"
-        :disabled="filters.view === 'trash'"
+        :disabled="filters.view === 'trash' || db.loading || !!db.error"
         @click="editing = true"
       >
         <Plus />
@@ -75,7 +75,12 @@ async function remove(item: Collection) {
     </h3>
     <div class="collection-links">
       <div v-for="item in views" :key="item.id" class="category-link">
-        <button :title="item.name" :aria-pressed="active === item.id" @click="apply(item.filters)">
+        <button
+          :title="item.name"
+          :aria-pressed="active === item.id"
+          :disabled="db.loading || !!db.error"
+          @click="apply(item.filters)"
+        >
           <Bookmark />
           <span>{{ item.name }}</span>
         </button>

@@ -85,7 +85,23 @@ test('combine paper filters and preserve the same result set in collections, exp
     expect(saved.filters.tags).toEqual(tags.slice(0, 2))
     await button('清空条件').click()
     accepted.push(await seed(50))
-    await page.reload()
+    // The saved collection can arrive before the linked folders, projects and tags.
+    let resumeTags
+    const delayed = new Promise((resolve) => {
+      resumeTags = resolve
+    })
+    await page.route('**/api/tags', async (route) => {
+      await delayed
+      await route.continue()
+    })
+    try {
+      await page.reload()
+      await expect(button(name)).toBeDisabled()
+    } finally {
+      resumeTags()
+    }
+    await expect(button(name)).toBeEnabled()
+    await page.unroute('**/api/tags')
     await button(name).click()
     await expect(button(name)).toHaveAttribute('aria-pressed', 'true')
     await expect(locator('#paper-search')).toHaveValue(suffix + ' visual')
