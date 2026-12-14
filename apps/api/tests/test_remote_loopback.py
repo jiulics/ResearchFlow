@@ -29,11 +29,12 @@ class SyntheticCommands:
         if args[0] == "systemd-run":
             self.startups += 1
             self.directory = next(a.split("=", 2)[2] for a in args if "WorkingDirectory=" in a)
-        elif args[:2] == ["python3", "-c"]:
-            process.stdout.write(json.dumps({"python": "3.12", "system": "Linux"}))
+        elif args == ["/usr/bin/uname", "-srm"]:
+            process.stdout.write("Linux 6.8.0 x86_64\n")
         elif args[:3] == ["systemctl", "--user", "show"]:
             process.stdout.write(f"LoadState=loaded\nWorkingDirectory={self.directory}\n")
             process.stdout.write("ActiveState=active\n")
+            process.stdout.write("ExecStart={ path=/usr/bin/python3 ; argv[]=test ; }\n")
             if self.done:
                 process.stdout.write("SubState=exited\nExecMainStatus=0\n")
         else:
@@ -81,7 +82,12 @@ def test_verify_host_and_snapshot(client, peer):
     folder = peer.root / "ResearchFlow" / "jobs" / job["id"]
     assert (folder / "fit.py").read_bytes() == SCRIPT
     assert job["files"]["fit.py"] == sha256(SCRIPT).hexdigest()
-    assert job["context"]["environment"] == {"system": "Linux", "python": "3.12"}
+    assert job["context"]["environment"] == {
+        "system": "Linux",
+        "kernel": "6.8.0",
+        "machine": "x86_64",
+    }
+    assert job["context"]["launch"]["requested"] == "python3"
     assert job["context"]["git_commit"] == "a500a11"
     csv = b"epoch,loss\n0,0.2\n1,0.1\n"
     (folder / "metrics.csv").write_bytes(csv)

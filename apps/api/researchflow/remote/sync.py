@@ -104,6 +104,7 @@ class Bundle:
     contents: dict[str, bytes]
     reused: dict[str, str]
     source: str
+    base_job_id: str | None = None
 
     def hashes(self) -> dict[str, str]:
         return {**self.reused, **{p: sha256(b).hexdigest() for p, b in self.contents.items()}}
@@ -128,7 +129,12 @@ def verified_uploads(key: int, plan: Manifest, files: list[UploadFile]) -> Bundl
         ):
             raise HTTPException(409, "文件内容已改变，请重新预览后确认")
         contents[path] = content
-    return Bundle(contents, reused, previous["directory"] if previous else "")
+    return Bundle(
+        contents,
+        reused,
+        previous["directory"] if previous else "",
+        plan.base_id if reused else None,
+    )
 
 
 async def stage(conn, sftp, directory: str, bundle: Bundle) -> None:

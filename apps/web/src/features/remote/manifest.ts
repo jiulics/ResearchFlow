@@ -9,7 +9,13 @@ type Selection = {
   modified: string[]
   removed: string[]
 }
-export type Preview = Selection & { files: File[]; manifest: string; size: number; ignored: number }
+export type Preview = Selection & {
+  files: File[]
+  manifest: string
+  size: number
+  ignored: number
+  baseJobId?: string
+}
 const code = /\.(py|yaml|yml|cfg|txt|toml|json)$/
 const blocked =
   /(^|\/)(?:[.]|data\/|datasets?\/|weights\/|runs\/|secrets\/|outputs?\/|node_modules\/|checkpoints\/|venv\/)/i
@@ -38,6 +44,7 @@ export async function prepare(serverId: number, input: File[], base?: string): P
   return {
     ...result,
     files: uploads,
+    baseJobId: result.reuse.length ? base : undefined,
     manifest,
     size: uploads.reduce((total, f) => total + f.size, 0),
     ignored: input.length - candidates.size + result.excluded.length,

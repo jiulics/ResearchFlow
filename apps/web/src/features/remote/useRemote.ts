@@ -7,6 +7,7 @@ import { clearReminders, observe } from './reminders/session'
 import { useReminders } from './reminders/useReminders'
 import { useSampling } from './resources/useSampling'
 import { saveLimits } from './resources/limits'
+import { confirmCuda } from './launch/cuda'
 import { endpoint, type Profile, type Job, type Sample, type Action } from './types'
 
 export function useRemote() {
@@ -87,7 +88,11 @@ export function useRemote() {
     if (
       action === 'retry' &&
       !window.confirm(
-        '确认在 ' + target + ' 新目录中重试「' + label + '」？将复用上次的文件和参数。',
+        [
+          '确认在 ' + target + ' 新目录中重试「' + label + '」？将复用上次的文件和参数。',
+          '程序和参数 ' + JSON.stringify(job.argv),
+          confirmCuda(job.context?.launch?.cuda_visible_devices ?? null, job.argv.slice(3)),
+        ].join('\n\n'),
       )
     )
       return

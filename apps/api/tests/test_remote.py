@@ -149,6 +149,10 @@ def test_incremental_manifest(client, host):
     assert r.status_code == 201, r.text
     second = r.json()
     assert second["directory"] != first["directory"]
+    assert second["context"]["code_source"] == {
+        "base_job_id": first["id"],
+        "reused_paths": ["train.py"],
+    }
     assert host.files[second["directory"] + "/train.py"] == b"# sample script"
     assert host.files[second["directory"] + "/src/model.py"] == b"model"
     host.files[first["directory"] + "/train.py"] = b"changed"

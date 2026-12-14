@@ -23,4 +23,6 @@ unset SSH_AUTH_SOCK SSH_AGENT_PID SSH_ASKPASS DISPLAY
 eval "$(ssh-agent -a "$scratch/agent.sock" -s)" >/dev/null
 trap 'ssh-agent -k >/dev/null' EXIT
 export RF_TEST_SSH_HOME="$scratch"
+# A different interpreter path than the SSH login. No packages or GPU are needed.
+/usr/bin/python3 -I -B -m venv --without-pip --copies "$scratch/fit-env"
 "$python" -m pytest -q -s --basetemp "$scratch/pytest" apps/api/tests/linux_training_runner.py

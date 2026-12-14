@@ -71,6 +71,8 @@ def archive(client, url: str, job: dict, file: Path, version: Version, rows: int
     details = client.get("/api/experiment-details").json()[str(run["id"])]
     assert details["code_version"] == "sha256:" + job["context"]["code_sha256"]
     fields = details["parameters"]
+    assert fields["requested_executable"] == fields["unit_executable"] == job["argv"][0]
+    assert fields["cuda_visible_devices"] == "[2,0]"
     assert fields["artifact"] == file.name and fields["job_id"] == job["id"]
     assert fields["snapshot_bytes"] == len(version.data)
     assert fields["observed_at"] == version.receipt["observed_at"]

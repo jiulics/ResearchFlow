@@ -2,6 +2,8 @@
 import { ref, computed, watch } from 'vue'
 import CodePicker from './CodePicker.vue'
 import TrainingDraft from './TrainingDraft.vue'
+import CudaPicker from './launch/CudaPicker.vue'
+import { confirmCuda, planCuda } from './launch/cuda'
 import type { Template } from './trainingDraft'
 import type { Preview } from './manifest'
 import { Play } from '@lucide/vue'
@@ -15,6 +17,13 @@ const commit = ref('')
 const files = ref<File[]>([])
 const entry = ref('')
 const args = ref('')
+const cuda = ref(planCuda('inherit', ''))
+const parameters = computed(() =>
+  args.value
+    .split(/\r?\n/)
+    .map((arg) => arg.trim())
+    .filter(Boolean),
+)
 const warning = ref('')
 
 const working = ref(false)
@@ -36,18 +45,16 @@ function select(chosen: File[], plan?: Preview) {
   entry.value = scripts.value[0] ?? ''
 }
 function submit() {
+  if (cuda.value.error) return
   const form = new FormData()
-  const parameters = args.value
-    .split(/\r?\n/)
-    .map((a) => a.trim())
-    .filter(Boolean)
   const config = {
     name: name.value,
     template: template.value,
     entry: entry.value,
     executable: executable.value,
     git_commit: commit.value,
-    arguments: parameters,
+    arguments: parameters.value,
+    cuda_visible_devices: cuda.value.devices,
   }
   warning.value = ''
   if (files.value.reduce((sum, file) => sum + file.size, 0) > 10 * 1024 * 1024) {
@@ -63,8 +70,12 @@ function submit() {
   const summary = [
     '确认在 ' + target + ' 的独立目录启动训练「' + name.value + '」？',
     '代码快照 ' + list,
+    ...(preview.value?.baseJobId
+      ? ['从任务 ' + preview.value.baseJobId + ' 复用 ' + preview.value.reuse.length + ' 个文件']
+      : []),
     ...(commit.value ? ['填写的 Git 提交号 ' + commit.value] : []),
-    '程序和参数 ' + JSON.stringify([...command, ...parameters]),
+    '程序和参数 ' + JSON.stringify([...command, ...parameters.value]),
+    confirmCuda(cuda.value.devices, parameters.value),
     '请确认文件和参数不含密钥或私人数据。',
   ]
   if (!window.confirm(summary.join('\n\n'))) return
@@ -132,13 +143,14 @@ function submit() {
           "
         ></textarea>
       </label>
+      <CudaPicker v-model="cuda" :args="parameters" />
       <p class="footnote">
         确认后上传至 ~/ResearchFlow/jobs 下的新目录，使用 systemd
         用户服务执行。参数会记入本地任务历史，请勿填写凭据。停止训练后保留远端文件。
       </p>
       <p class="notice error" v-if="warning">{{ warning }}</p>
       <div>
-        <button class="btn primary" :disabled="busy || working">
+        <button class="btn primary" :disabled="busy || working || !!cuda.error">
           <Play />
           核对并提交
         </button>

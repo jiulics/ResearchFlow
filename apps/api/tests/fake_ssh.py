@@ -52,7 +52,9 @@ class FakeHost:
         self.calls.append(command)
         output = ""
         status = 0
-        if command.startswith(("python3 -c", "python3 -I -B -S -c")):
+        if command == "/usr/bin/uname -srm":
+            output = "Linux 6.10.0 x86_64\n"
+        elif command.startswith("python3 -I -B -S -c"):
             output = json.dumps(
                 {
                     "cpu": 17.2,

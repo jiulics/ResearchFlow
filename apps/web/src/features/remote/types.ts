@@ -1,3 +1,5 @@
+import type { CudaDevices } from './launch/cuda'
+
 export type Profile = { id: number; name: string; host: string; username: string; port: number }
 export type Usage = { used: number | null; total: number | null; free?: number | null }
 export type Card = Usage & {
@@ -42,6 +44,12 @@ export type Job = {
     code_sha256?: string | null
     git_commit?: string
     environment?: Record<string, string>
+    launch?: {
+      requested: string
+      unit_executable: string | null
+      cuda_visible_devices: CudaDevices
+    }
+    code_source?: { base_job_id: string | null; reused_paths: string[] }
   }
   results?: JobResult[]
   message: string

@@ -206,6 +206,8 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 
 ## 服务器与远程训练
 
+[训练启动记录](training-context.md)说明 `cuda_visible_devices` 的继承、隐藏和指定顺序语义，以及任务如何保存启动程序、主机信息和代码复用来源。
+
 [外部进程与网络采样](monitor-api.md)列出按 PID 接入、核对身份、续读日志与移除本地观察记录的接口。
 
 | 方法 | 路径 | 参数与结果 |

@@ -133,6 +133,17 @@ def insert(item: dict) -> None:
         )
 
 
+def bind_executable(key: str, requested: str, path: str) -> None:
+    """Only the first matching unit observation can fill an unbound launch receipt."""
+    with records() as db:
+        db.execute(
+            """UPDATE training_context SET data=json_set(data,'$.launch.unit_executable',?)
+               WHERE job_id=? AND json_extract(data,'$.launch.requested')=?
+               AND json_type(data,'$.launch.unit_executable')='null'""",
+            (path, key, requested),
+        )
+
+
 def transition(key: str, state: str, message: str = "") -> dict:
     with records() as db:
         current = _job(db, key)

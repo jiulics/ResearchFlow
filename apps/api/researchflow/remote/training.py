@@ -35,6 +35,10 @@ async def _working_directory(sftp, key: str) -> str:
 
 def launch_command(job: dict) -> str:
     directory = job["directory"]
+    devices = job.get("context", {}).get("launch", {}).get("cuda_visible_devices")
+    environment = []
+    if devices is not None:
+        environment.append("--setenv=CUDA_VISIBLE_DEVICES=" + ",".join(map(str, devices)))
     return shlex.join(
         [
             "systemd-run",
@@ -45,6 +49,7 @@ def launch_command(job: dict) -> str:
             "--property=WorkingDirectory=" + directory,
             "--property=StandardOutput=append:" + directory + "/training.log",
             "--property=StandardError=inherit",
+            *environment,
             "--",
             *job["argv"],
         ]
@@ -54,12 +59,10 @@ def launch_command(job: dict) -> str:
 async def launch(
     conn,
     server_id: int,
-    name: str,
-    template: str,
+    request: Training,
     argv: list[str],
     files: Bundle,
     retry_of: str | None = None,
-    git_commit: str = "",
 ) -> dict:
     check = await conn.run(
         "systemctl --user show --property=Version >/dev/null && command -v systemd-run", timeout=8
@@ -72,15 +75,15 @@ async def launch(
         await stage(conn, sftp, directory, files)
     item = {
         "id": key,
-        "name": name,
+        "name": request.name,
         "server_id": server_id,
         "directory": directory,
-        "template": template,
+        "template": request.template,
         "argv": argv,
         "files": files.hashes(),
         "retry_of": retry_of,
     }
-    item["context"] = await provenance.snapshot(conn, item["files"], git_commit)
+    item["context"] = await provenance.snapshot(conn, item, request, files)
     store.insert(item)
     try:
         result = await conn.run(launch_command(item), timeout=15)
@@ -99,19 +102,21 @@ async def submit(server_id: int, body: Training, files: Bundle) -> dict:
     argv = body.argv(names)
     profile = store.server(server_id)
     async with transport.session(profile) as conn:
-        return await launch(
-            conn, server_id, body.name, body.template, argv, files, git_commit=body.git_commit
-        )
+        return await launch(conn, server_id, body, argv, files)
 
 
 async def inspect(conn, job: dict) -> dict:
+    requested = provenance.pending_executable(job)
+    fields_needed = "LoadState,ActiveState,SubState,WorkingDirectory,ExecMainStatus,Result"
+    if requested:
+        fields_needed += ",ExecStart"
     command = shlex.join(
         [
             "systemctl",
             "--user",
             "show",
             unit(job),
-            "--property=LoadState,ActiveState,SubState,WorkingDirectory,ExecMainStatus,Result",
+            "--property=" + fields_needed,
         ]
     )
     info = await conn.run(command, timeout=8)
@@ -120,6 +125,8 @@ async def inspect(conn, job: dict) -> dict:
         return store.transition(job["id"], "unknown", "远端没有可核对的服务记录")
     if fields.get("WorkingDirectory") != job["directory"]:
         raise HTTPException(409, "远程工作目录与任务记录不一致，已取消操作")
+    if requested and (path := provenance.unit_path(requested, fields.get("ExecStart", ""))):
+        store.bind_executable(job["id"], requested, path)
     state = fields.get("ActiveState")
     if state == "failed" or fields.get("Result", "success") != "success":
         return store.transition(
@@ -137,6 +144,7 @@ async def inspect(conn, job: dict) -> dict:
 async def retry(conn, job: dict) -> dict:
     if job["state"] not in TERMINAL:
         raise HTTPException(409, "只有已结束的训练可以重试")
+    request = Training.replay(job)
     data = {}
     async with conn.start_sftp_client() as sftp:
         for name, digest in job["files"].items():
@@ -151,12 +159,10 @@ async def retry(conn, job: dict) -> dict:
     return await launch(
         conn,
         job["server_id"],
-        job["name"],
-        job["template"],
+        request,
         job["argv"],
         Bundle(data, {}, ""),
         job["id"],
-        git_commit=job["context"].get("git_commit", ""),
     )
 
 

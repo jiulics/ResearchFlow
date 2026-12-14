@@ -83,6 +83,9 @@ def test_resume_and_archive_prior_version_while_disconnected(client, job):
         assert params["snapshot_bytes"] == len(data)
         assert params["artifact"] == PATH and params["job_id"] == second["job"]["id"]
         assert params["snapshot_sha256"] == run["sha256"]
+        assert params["requested_executable"] == "python3"
+        assert params["unit_executable"] == "/usr/bin/python3"
+        assert params["cuda_visible_devices"] is None
     source = client.get(f"/api/runs/{run['id']}/source?epoch=2&metric=loss").json()
     assert (source["line"], source["column"], source["value"]) == (5, 2, None)
     assert source["sha256"] == sha256(observed).hexdigest()
