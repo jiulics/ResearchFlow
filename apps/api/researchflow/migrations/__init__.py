@@ -11,9 +11,9 @@ from alembic.operations import Operations
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 
-from . import experiments, library, snapshots, v4, v5, v6
+from . import experiments, library, snapshots, v4, v5, v6, v7
 
-CURRENT = 6
+CURRENT = 7
 LOCK = RLock()
 
 
@@ -38,6 +38,8 @@ def _upgrade(path: Path, version: int) -> None:
                 v5.upgrade(conn.connection.driver_connection)
             if version < 6:
                 v6.upgrade(conn.connection.driver_connection)
+            if version < 7:
+                v7.upgrade(conn.connection.driver_connection)
             snapshots.inspect(conn.connection.driver_connection)
             conn.exec_driver_sql(f"PRAGMA user_version={CURRENT}")
             conn.commit()

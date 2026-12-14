@@ -96,6 +96,16 @@ function remove(p: PaperRow) {
             {{ statusLabel[p.status] }}
             {{ p.page_count ? '· ' + p.page + ' / ' + p.page_count + ' 页' : '' }}
           </small>
+          <a
+            v-if="!trash && p.pdf_urls?.length"
+            :href="p.pdf_urls[0]"
+            :title="p.pdf_urls[0]"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-button"
+          >
+            原文 PDF ↗
+          </a>
           <span class="badge" v-for="tag in rowTags(p)" :key="tag.id">
             <i class="color-dot" :style="{ backgroundColor: tag.color }"></i>
             {{ tag.name }}

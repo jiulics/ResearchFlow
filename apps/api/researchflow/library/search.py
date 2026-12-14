@@ -10,6 +10,7 @@ from ..store import database
 from .filter_sql import INBOX, count_matches, matching_ids, selection
 from .listing import JOINS
 from .organize import Filters
+from .pdf_links import attach_pdf_links
 
 router = APIRouter(prefix="/search")
 PAGE_SIZE = 50
@@ -56,7 +57,7 @@ def _summaries(db: Connection, ids: list[int]) -> list[dict]:
             "favorite": bool(row["favorite"]),
             "tag_ids": json.loads(row["tag_ids"]),
         }
-    return [records[key] for key in ids]
+    return attach_pdf_links(db, [records[key] for key in ids])
 
 
 def _page(db: Connection, body: Page) -> tuple[int, int, list[int]]:

@@ -17,6 +17,7 @@ DROP TABLE project_plots;
 DROP TABLE reading_positions;
 DROP TABLE annotation_tags;
 DROP TABLE annotation_origins;
+DROP TABLE paper_pdf_links;
 PRAGMA user_version=5;
 """
 

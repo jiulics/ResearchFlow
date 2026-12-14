@@ -73,7 +73,7 @@ export async function openPopup(browser, id, url) {
     return result.result.value
   }
   await until(
-    () => evaluate("document.querySelector('button')?.disabled === false"),
+    () => evaluate("document.querySelector('#send')?.disabled === false"),
     'The review form was not ready',
   )
   return evaluate

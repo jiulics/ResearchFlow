@@ -5,24 +5,66 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>收藏到研流</title>
     <link rel="stylesheet" href="./popup.css" />
+    <link rel="stylesheet" href="./connection.css" />
     <script type="module" src="./popup.js"></script>
   </head>
   <body>
-    <header>
-      <strong>ResearchFlow</strong>
-      <span>文献收藏</span>
-    </header>
+    <details id="help">
+      <summary aria-label="连接浏览器与研流">
+        <svg width="26" height="26" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <rect width="40" height="40" rx="11" fill="#2855eb" />
+          <path
+            d="M8 24C16 24 14 11 22 11H32M8 31H12C20 31 19 18 27 18H32"
+            stroke="white"
+            stroke-width="3.4"
+            stroke-linecap="round"
+          />
+          <circle cx="10" cy="12.5" r="2.5" fill="#a6e9ff" />
+        </svg>
+        <strong>ResearchFlow</strong>
+        <span>文献收藏</span>
+        <span id="connection" role="status" data-state="checking">检测连接…</span>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="m3 6 5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+      </summary>
+      <section class="setup">
+        <strong>连接本机研流</strong>
+        <p>在研流安装目录打开 PowerShell，粘贴下方命令并回车，然后点「重新检测」。</p>
+        <details>
+          <summary>同时连接 Chrome 和 Edge</summary>
+          <label>
+            另一浏览器的扩展 ID
+            <input id="other-id" spellcheck="false" placeholder="32 位小写字母，选填" />
+          </label>
+          <small>重新注册会替换旧列表。两个 ID 不同时，请在上方补全另一个 ID。</small>
+        </details>
+        <code tabindex="0" id="command"></code>
+        <div>
+          <button id="copy" type="button">复制连接命令</button>
+          <button id="check" type="button">重新检测</button>
+        </div>
+        <p id="feedback" role="status"></p>
+      </section>
+    </details>
     <form id="review">
       <label>
         标题
-        <textarea name="title" rows="2" required maxlength="500"></textarea>
+        <small id="title-count"></small>
+        <textarea
+          name="title"
+          rows="2"
+          required
+          maxlength="500"
+          aria-describedby="title-count"
+        ></textarea>
       </label>
       <label>
         作者
-        <small>每行一位，保留署名顺序</small>
+        <small>每行一位，按署名顺序排列</small>
         <textarea name="authors" rows="2"></textarea>
       </label>
-      <div class="pair">
+      <div class="pair venue">
         <label>
           期刊或会议
           <input name="journal" />
@@ -32,29 +74,37 @@
           <input name="year" type="number" min="1000" max="9999" />
         </label>
       </div>
-      <label>
-        DOI
-        <input name="doi" spellcheck="false" />
-      </label>
-      <label>
-        arXiv 编号
-        <input name="arxiv_id" spellcheck="false" />
-      </label>
+      <div class="pair">
+        <label>
+          DOI
+          <input name="doi" spellcheck="false" />
+        </label>
+        <label>
+          arXiv 编号
+          <input name="arxiv_id" spellcheck="false" />
+        </label>
+      </div>
       <label>
         来源网址
         <input name="url" type="url" pattern="https?://.+" spellcheck="false" />
       </label>
-      <label>
-        摘要
-        <textarea name="abstract" rows="3"></textarea>
-      </label>
+      <section hidden id="original" aria-label="原文 PDF">
+        <div>
+          <label>
+            <input name="pdf_url" type="checkbox" />
+            同时保存 PDF 链接
+          </label>
+          <a id="pdf-link" target="_blank" rel="noopener noreferrer">新标签打开 PDF ↗</a>
+        </div>
+        <p id="pdf-address" dir="ltr"></p>
+        <small id="pdf-note"></small>
+      </section>
+      <details id="description">
+        <summary>摘要</summary>
+        <textarea aria-label="摘要" name="abstract" rows="3"></textarea>
+      </details>
       <p id="status" role="status">正在读取当前页面…</p>
-      <button type="submit" disabled>确认发送到本机收件箱</button>
+      <button id="send" type="submit" disabled>确认发送到本机收件箱</button>
     </form>
-    <details id="help">
-      <summary>连接浏览器与研流</summary>
-      <p>进入研流安装目录，在 PowerShell 中运行下面的命令。只需为此扩展 ID 注册一次。</p>
-      <code id="command"></code>
-    </details>
   </body>
 </html>

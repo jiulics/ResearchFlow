@@ -15,6 +15,7 @@ export type PaperRow = Pick<
   | 'journal'
   | 'doi'
   | 'arxiv_id'
+  | 'pdf_urls'
   | 'favorite'
   | 'status'
   | 'page'

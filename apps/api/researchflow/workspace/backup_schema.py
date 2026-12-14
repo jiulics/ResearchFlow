@@ -11,6 +11,7 @@ from ..migrations import CURRENT, library
 
 EXPERIMENTS = {"runs", "observations", "sqlite_sequence"}
 LIBRARY = EXPERIMENTS | set(library.TABLES) | {f"{a}_{b}s" for a, b in library.LINKS}
+V7_TABLES = {"paper_pdf_links"}
 V6_TABLES = {
     "external_watches",
     "external_samples",
@@ -80,6 +81,8 @@ def required_tables(version: int, tables: set[str]) -> set[str]:
         return EXPERIMENTS
     if version <= 3:
         return LIBRARY
+    if version < 7:
+        tables = tables - V7_TABLES
     if version < 6:
         tables = tables - V6_TABLES
     return tables - V5_TABLES if version == 4 else tables

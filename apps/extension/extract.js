@@ -25,9 +25,9 @@ export function readPaper(root = document, href = location.href) {
   ]
   const doi = identifiers.map((value) => value.match(/10\.\d{4,9}\/[^\s?#]+/i)?.[0]).find(Boolean)
   const arxiv = [
+    isArxiv ? page.pathname : '',
     ...all('citation_arxiv_id', 'arxiv_id'),
     ...all('dc.identifier', 'dcterms.identifier'),
-    isArxiv ? page.pathname : '',
   ]
     .map(
       (value) =>
@@ -52,6 +52,73 @@ export function readPaper(root = document, href = location.href) {
     first('citation_abstract', 'dc.description', 'dcterms.abstract') ||
     (isArxiv && text('blockquote.abstract').replace(/^abstract:\s*/i, '')) ||
     first('og:description', 'description')
+  // Keep identifiers that select a specific paper. Do not guess a signed URL without its key.
+  function clean(url, pdf) {
+    if (pdf && (!['http:', 'https:'].includes(url.protocol) || url.username || url.password))
+      return ''
+    const host = url.hostname.replace(/\.$/, '')
+    if (
+      pdf &&
+      (!/^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+$/.test(host) ||
+        /\.(localhost|local|internal|lan|home\.arpa)$/.test(host) ||
+        !['', '80', '443'].includes(url.port))
+    )
+      return ''
+    const kept = new URLSearchParams()
+    for (const [key, value] of url.searchParams) {
+      if (/^(utm_|fbclid$|gclid$)/i.test(key)) continue
+      const field =
+        /^(id|article|articleid|article_id|arnumber|paperid|paper_id|doi|arxiv_id|pii|pmcid|pmid|pid|record|recordid|documentid|sequence|version|volume|issue|format|type|download|pdf)$/i
+      if (field.test(key) && /^[a-z0-9._:()/+-]{1,240}$/i.test(value) && !value.includes('//')) {
+        kept.append(key, value)
+      } else if (pdf) return ''
+    }
+    if (pdf && url.pathname === '/' && !kept.size) return ''
+    return url.origin + url.pathname + (kept.size ? '?' + kept : '')
+  }
+
+  function candidate(value) {
+    if (!value?.trim() || /^\s*#/.test(value)) return ''
+    try {
+      return clean(new URL(value, root.baseURI || page.href), true)
+    } catch {
+      return ''
+    }
+  }
+
+  function original() {
+    for (const value of all('citation_pdf_url')) {
+      const url = candidate(value)
+      if (url) return url
+    }
+    if (isArxiv && arxiv) return 'https://arxiv.org/pdf/' + arxiv
+    if (root.contentType === 'application/pdf' || /\.pdf$/i.test(page.pathname))
+      return clean(page, true)
+    const links = new Set()
+    for (const item of root.querySelectorAll('link[rel~="alternate"][href], a[href]')) {
+      if (item.closest?.('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]'))
+        continue
+      if (item.tagName === 'A' && item.checkVisibility?.({ visibilityProperty: true }) === false)
+        continue
+      const label = (
+        item.getAttribute('aria-label') ||
+        item.getAttribute('title') ||
+        item.textContent ||
+        ''
+      ).trim()
+      const mime = (item.getAttribute('type') || '').toLowerCase()
+      if (/supplement|appendix|supporting|附件|补充|附录/i.test(label)) continue
+      const explicit =
+        /^(?:(?:view|download|open|read|full[ -]?text|全文|查看|下载|阅读|原文)\s*){0,2}pdf(?:\s*[(（].*?[)）])?$/i
+      if (mime !== 'application/pdf' && !(item.tagName === 'A' && explicit.test(label))) continue
+      const link = candidate(item.getAttribute('href'))
+      if (link && link !== clean(page, false)) links.add(link)
+    }
+    if (links.size === 1) return [...links][0]
+    return arxiv ? 'https://arxiv.org/pdf/' + arxiv : ''
+  }
+
+  const pdf = original()
   return {
     title,
     authors: all('citation_author', 'dc.creator', 'dcterms.creator', 'author'),
@@ -60,7 +127,7 @@ export function readPaper(root = document, href = location.href) {
     doi: doi || '',
     arxiv_id: arxiv || '',
     abstract,
-    // Do not copy URL credentials, query parameters or fragments into the inbox.
-    url: page.origin + page.pathname,
+    url: clean(page, false),
+    ...(pdf ? { pdf_url: pdf } : {}),
   }
 }

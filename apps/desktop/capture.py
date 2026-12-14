@@ -68,7 +68,15 @@ def normalize(payload: dict) -> dict:
         raise ValueError("Expected paper metadata")
     metadata = payload.get("metadata", {})
     fields = {**metadata, **payload}
-    result = {"metadata": metadata, **text_fields(fields)}
+    result = {"metadata": dict(metadata), **text_fields(fields)}
+    if "pdf_url" in result:
+        if not getattr(sys, "frozen", False):
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
+        from researchflow.library.pdf_links import public_pdf_url
+
+        result["metadata"].pop("pdf_url", None)
+        if url := public_pdf_url(result.pop("pdf_url")):
+            result["pdf_url"] = url
     authors = fields.get("authors", [])
     if isinstance(authors, str):
         authors = [authors]
@@ -93,7 +101,10 @@ def receive(source: BinaryIO) -> dict:
     data = source.read(size)
     if len(data) != size:
         raise ValueError("Incomplete native message")
-    return normalize(json.loads(data.decode("utf-8")))
+    message = json.loads(data.decode("utf-8"))
+    if message == {"action": "status"}:
+        return message
+    return normalize(message)
 
 
 def exchange(origin: str, source: BinaryIO, output: BinaryIO) -> None:
@@ -101,9 +112,12 @@ def exchange(origin: str, source: BinaryIO, output: BinaryIO) -> None:
         if not authorized(origin):
             raise PermissionError
         record = receive(source)
-        identity = uuid4().hex
-        atomic_json(inbox() / f"{identity}.json", record)
-        reply = {"ok": True, "id": identity}
+        if record == {"action": "status"}:
+            reply = {"ok": True, "status": "ready", "pdf_links": True}
+        else:
+            identity = uuid4().hex
+            atomic_json(inbox() / f"{identity}.json", record)
+            reply = {"ok": True, "id": identity}
     except (OSError, ValueError, RecursionError, KeyError, AttributeError):
         reply = {"ok": False, "error": "请检查扩展授权、文献信息和收件目录。"}
     data = json.dumps(reply, ensure_ascii=False).encode("utf-8")

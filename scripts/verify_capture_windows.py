@@ -49,6 +49,27 @@ def unpack_extension(folder: Path) -> Path:
     return unpacked
 
 
+def check_fields(item: dict, queued: dict, url: str) -> None:
+    expected = {
+        "title": "Synthetic 合成测试",
+        "authors": ["First Synthetic", "Second Synthetic"],
+        "journal": "Demo Conference",
+        "year": 2024,
+        "doi": "10.1234/demo.123",
+        "arxiv_id": "2401.00001v2",
+        "url": url,
+        "abstract": "Synthetic abstract.",
+    }
+    pdf = "https://journal.example.org/stamp?arnumber=73&format=pdf"
+    if queued.get("pdf_url") != pdf or item.get("pdf_urls") != [pdf]:
+        raise RuntimeError("Public PDF link was lost or duplicated")
+    if item["versions"] or item["notes"]:
+        raise RuntimeError("Link capture must not create PDF versions or modify notes")
+    for key, value in expected.items():
+        if item[key] != value or queued[key] != value:
+            raise RuntimeError(f"Queue or database changed field {key}")
+
+
 def verify_database(env: dict[str, str], url: str) -> None:
     database = Path(env["RESEARCHFLOW_DB"])
     inbox = database.parent / "inbox"
@@ -75,19 +96,7 @@ def verify_database(env: dict[str, str], url: str) -> None:
                     raise RuntimeError("Capture import did not deduplicate the two messages")
             (paper,) = query("papers")
             item = query(f"papers/{paper['id']}")
-            expected = {
-                "title": "Synthetic 合成测试",
-                "authors": ["First Synthetic", "Second Synthetic"],
-                "journal": "Demo Conference",
-                "year": 2024,
-                "doi": "10.1234/demo.123",
-                "arxiv_id": "2401.00001v2",
-                "url": url,
-                "abstract": "Synthetic abstract.",
-            }
-            for key, value in expected.items():
-                if item[key] != value or records[0][key] != value:
-                    raise RuntimeError(f"Queue or database changed field {key}")
+            check_fields(item, records[0], url)
         finally:
             process.stdin.close()
             try:

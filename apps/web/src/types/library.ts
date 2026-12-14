@@ -30,6 +30,7 @@ export type Paper = {
   journal: string
   doi: string
   url: string
+  pdf_urls: string[]
   arxiv_id: string
   abstract: string
   notes: string

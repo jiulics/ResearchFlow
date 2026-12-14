@@ -71,6 +71,19 @@ onMounted(() => {
       >
         {{ paper.url }}
       </a>
+      <section v-if="paper.pdf_urls?.length" class="stack">
+        <strong>原文 PDF 链接</strong>
+        <a
+          v-for="link in paper.pdf_urls"
+          :key="link"
+          :href="link"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="footnote"
+        >
+          {{ link }} ↗
+        </a>
+      </section>
       <details v-if="paper.abstract">
         <summary>摘要</summary>
         <p>{{ paper.abstract }}</p>

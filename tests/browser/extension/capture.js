@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { openPopup, until } from './popup.js'
+import { exercisePopup } from './popup-model.js'
 
 const [folder, directory, channel, mode] = process.argv.slice(2)
 assert.ok(['chromium', 'msedge'].includes(channel))
@@ -16,6 +17,7 @@ if (mode !== 'preview') {
 }
 const extension = resolve(folder)
 const manifest = JSON.parse(await readFile(join(extension, 'manifest.json'), 'utf8'))
+const pdf = 'https://journal.example.org/stamp?arnumber=73&format=pdf'
 const synthetic = `<!doctype html><meta charset="utf-8"><title>Fallback</title>
 <meta name="citation_title" content="Synthetic 合成测试">
 <meta name="citation_author" content="First Synthetic">
@@ -24,6 +26,7 @@ const synthetic = `<!doctype html><meta charset="utf-8"><title>Fallback</title>
 <meta name="citation_publication_date" content="2024/12/01">
 <meta name="citation_doi" content="https://doi.org/10.1234/demo.123">
 <meta name="citation_arxiv_id" content="arXiv:2401.00001v2">
+<meta name="citation_pdf_url" content="${pdf}&utm_source=demo#page=3">
 <meta name="citation_abstract" content="Synthetic abstract.">`
 const server = createServer((_, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
@@ -61,7 +64,16 @@ try {
   }, 'Unpacked extension was not enabled')
   assert.equal(item.version, manifest.version)
   const evaluate = await openPopup(root, item.id, fullURL)
-  const data = await evaluate("Object.fromEntries(new FormData(document.querySelector('form')))")
+  const fields = "Object.fromEntries(new FormData(document.querySelector('#review')))"
+  assert.equal((await evaluate(fields)).pdf_url, undefined)
+  assert.equal(await evaluate("document.querySelector('#pdf-link').href"), pdf)
+  assert.equal(await evaluate("document.querySelector('#pdf-link').target"), '_blank')
+  assert.equal(
+    await evaluate("document.querySelector('#command').textContent.endsWith(chrome.runtime.id)"),
+    true,
+  )
+  await evaluate("document.querySelector('[name=pdf_url]').click()")
+  const data = await evaluate(fields)
   assert.deepEqual(data, {
     title: 'Synthetic 合成测试',
     authors: 'First Synthetic\nSecond Synthetic',
@@ -70,15 +82,20 @@ try {
     doi: '10.1234/demo.123',
     arxiv_id: '2401.00001v2',
     abstract: 'Synthetic abstract.',
+    pdf_url: pdf,
     url,
   })
-  if (mode !== 'preview') {
-    await evaluate("document.querySelector('button').click()")
+  if (mode === 'preview') {
+    await exercisePopup(browser, extension)
+  } else {
+    const state = await evaluate("document.querySelector('#connection').dataset.state")
+    assert.equal(state, mode === 'registered' ? 'ready' : 'offline')
+    await evaluate("document.querySelector('#send').click()")
     if (mode === 'registered') {
       const status = await until(
         () =>
-          evaluate(`document.querySelector('button').textContent.includes('已发送')
-        ? 'sent' : (!document.querySelector('button').disabled && document.querySelector('#status').textContent)`),
+          evaluate(`document.querySelector('#send').textContent.includes('已发送')
+        ? 'sent' : (!document.querySelector('#send').disabled && document.querySelector('#status').textContent)`),
         'Native host timed out',
       )
       assert.equal(status, 'sent')

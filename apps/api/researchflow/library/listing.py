@@ -5,6 +5,7 @@ from sqlite3 import Connection
 
 from ..store import NotFound
 from .keywords import keyword_predicate
+from .pdf_links import attach_pdf_links
 
 MEMBERSHIPS = ("project", "folder", "tag", "run")
 JOINS = """FROM papers p LEFT JOIN paper_merges own ON own.keep_id=p.id
@@ -54,7 +55,7 @@ def _hydrate(db: Connection, records: list[dict]) -> list[dict]:
             paper[name].append(item)
             if name == "versions" and item["id"] == paper["version_id"]:
                 paper.update({key: item[key] for key in ("page_count", "filename", "sha256")})
-    return records
+    return attach_pdf_links(db, records)
 
 
 def get_paper(db: Connection, paper_id: int) -> dict:
