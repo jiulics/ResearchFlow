@@ -15,6 +15,27 @@
 }
 .passage.active {
   border-color: var(--blue);
+  box-shadow: inset 3px 0 var(--blue);
+}
+.passage-note,
+.passage-note span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+.passage-note {
+  padding-top: 8px;
+  border-top: 1px solid var(--edge);
+}
+.passage-note svg {
+  width: 16px;
+  height: 16px;
+}
+.passage-note a {
+  color: var(--blue);
+  margin-left: auto;
 }
 .passage strong {
   font-size: 13px;

@@ -1,6 +1,7 @@
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { json, errorText } from '../../api/http'
 import { download, send, defaultModel } from '../shared'
+import type { Citation } from './passageNote'
 type Row = {
   page: number
   translated: string
@@ -17,6 +18,8 @@ type Job = {
   result?: { empty: number[] }
 }
 export type ReaderContext = {
+  paperId: number
+  reference?: Citation
   projectIds: number[]
   base: string
   page: number
@@ -27,7 +30,7 @@ export type ReaderContext = {
 export function useTranslation(props: ReaderContext) {
   const project = ref<number | null>(null)
   const cfg = ref(defaultModel()),
-    language = ref('中文'),
+    language = ref(props.reference?.language || '中文'),
     rows = ref<Row[]>([])
   const draft = ref(''),
     result = ref(''),

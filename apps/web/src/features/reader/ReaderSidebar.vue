@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { citation } from './passageNote'
 import { type PDFDocumentProxy } from 'pdfjs-dist'
 import { ocr, type Entry, type Mark } from './pdf'
 import { send } from '../shared'
@@ -25,6 +27,15 @@ const tab = ref('批注'),
   query = ref(''),
   status = ref(''),
   body = ref('')
+const route = useRoute()
+const reference = computed(() => citation(route.query, props.version, props.page))
+watch(
+  reference,
+  (value) => {
+    if (value) tab.value = '翻译'
+  },
+  { immediate: true },
+)
 const matches = ref<{ page: number; snippet: string }[]>([])
 const busy = ref(false)
 async function perform(fn: () => Promise<void>) {
@@ -113,8 +124,18 @@ defineExpose({
     <TranslationPanel
       v-show="tab === '翻译'"
       :visible="tab === '翻译'"
+      @clear="emit('jump', page)"
       @locate="emit('jump', $event.page, $event)"
-      v-bind="{ projectIds: paper.project_ids, base, page, pages: doc.numPages, selection, title }"
+      v-bind="{
+        paperId: paper.id,
+        projectIds: paper.project_ids,
+        base,
+        page,
+        pages: doc.numPages,
+        selection,
+        title,
+        reference,
+      }"
     />
     <AnnotationIndex
       v-if="tab === '批注'"

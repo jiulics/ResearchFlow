@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { languages } from './passageNote'
 import ParallelReading from './ParallelReading.vue'
 import type { Mark } from './pdf'
 import { issues } from './parallel'
@@ -7,8 +8,8 @@ import GlossaryEditor from './GlossaryEditor.vue'
 import { Languages, Download } from '@lucide/vue'
 import { useTranslation, type ReaderContext } from './useTranslation'
 const props = defineProps<ReaderContext & { visible: boolean }>()
-const emit = defineEmits<{ locate: [mark: Mark] }>()
-const parallel = ref(false)
+const emit = defineEmits<{ locate: [mark: Mark]; clear: [] }>()
+const parallel = ref(!!props.reference)
 const {
   project,
   cfg,
@@ -27,6 +28,14 @@ const {
   save,
   exportFile,
 } = useTranslation(props)
+watch(
+  () => props.reference,
+  (reference) => {
+    if (!reference) return
+    parallel.value = true
+    if (!active.value && !busy.value) language.value = reference.language
+  },
+)
 </script>
 <template>
   <div class="rf-stack">
@@ -45,7 +54,7 @@ const {
     />
     <div class="rf-actions">
       <select v-model="language" :disabled="busy || active" aria-label="目标语言">
-        <option v-for="item in ['中文', '英文', '日文', '德文', '法文']" :key="item">
+        <option v-for="item in languages" :key="item">
           {{ item }}
         </option>
       </select>
@@ -95,8 +104,12 @@ const {
       :page="page"
       :busy="active || busy"
       :enabled="cfg.configured"
+      :reference="reference"
+      :note="{ paperId, title, project, language }"
+      :dirty="draft !== current?.translated"
       @edit="parallel = false"
       @translate="begin('paragraphs')"
+      @clear="emit('clear')"
       @locate="emit('locate', $event)"
     />
     <template v-else-if="current && !parallel">
