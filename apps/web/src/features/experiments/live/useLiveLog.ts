@@ -1,5 +1,6 @@
 import { ref, shallowRef, onBeforeUnmount } from 'vue'
 import { readSnapshot, type Snapshot } from './source'
+import type { Candidate, Reader } from './discovery'
 
 type FilePicker = (options: {
   multiple: boolean
@@ -8,7 +9,8 @@ type FilePicker = (options: {
 
 export function useLiveLog() {
   const picker = (window as Window & { showOpenFilePicker?: FilePicker }).showOpenFilePicker
-  const handle = shallowRef<FileSystemFileHandle>()
+  const handle = shallowRef<Reader>()
+  const path = ref('')
   const log = shallowRef<Snapshot>()
   const busy = ref(false)
   const paused = ref(false)
@@ -23,6 +25,7 @@ export function useLiveLog() {
     busy.value = true
     try {
       const input = file ?? (await handle.value!.getFile())
+      if (current !== generation) return
       const state = await readSnapshot(log.value, input, force || ++polls % 15 === 0)
       if (current !== generation) return
       log.value = state
@@ -45,6 +48,23 @@ export function useLiveLog() {
     busy.value = false
   }
 
+  function reset() {
+    stopReading()
+    polls = 0
+    path.value = ''
+    failure.value = ''
+    handle.value = undefined
+    log.value = undefined
+    paused.value = false
+  }
+
+  function track(item: Candidate) {
+    reset()
+    path.value = item.path
+    if ('reader' in item) handle.value = item.reader
+    return update(true, 'file' in item ? item.file : undefined)
+  }
+
   function pause() {
     paused.value = !paused.value
     if (paused.value) stopReading()
@@ -53,17 +73,18 @@ export function useLiveLog() {
 
   async function choose() {
     if (!picker) return manual.value?.click()
+    const current = generation
     try {
       const [selected] = await picker.call(window, {
         multiple: false,
         types: [{ description: 'CSV 训练日志', accept: { 'text/csv': ['.csv'] } }],
       })
-      stopReading()
-      log.value = undefined
-      paused.value = false
+      if (current !== generation) return
+      reset()
       handle.value = selected
       await update(true)
     } catch (e) {
+      if (current !== generation) return
       if (e instanceof DOMException && e.name === 'AbortError') return
       failure.value = '自动读取未获授权，可以选择「手动刷新文件」。'
     }
@@ -73,7 +94,8 @@ export function useLiveLog() {
     const file = manual.value?.files?.[0]
     if (!file) return
     manual.value!.value = ''
-    stopReading()
+    if (path.value) reset()
+    else stopReading()
     handle.value = undefined
     paused.value = false
     update(true, file)
@@ -87,6 +109,9 @@ export function useLiveLog() {
     stopReading()
   })
   return {
+    path,
+    reset,
+    track,
     automatic: !!picker,
     handle,
     log,

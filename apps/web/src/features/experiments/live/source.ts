@@ -10,6 +10,7 @@ export type Snapshot = {
   changedAt: string
 }
 
+export const maxLogBytes = 10 * 1024 * 1024
 const sample = 1024
 
 async function matches(old: Blob, file: File, start: number, end: number) {
@@ -35,7 +36,7 @@ export async function readSnapshot(
   verify = false,
 ): Promise<Snapshot> {
   if (!/\.csv$/i.test(file.name)) throw new Error('请选择含 epoch 列的 CSV 训练日志')
-  if (file.size > 10 * 1024 * 1024) throw new Error('单份训练日志上限为 10 MiB')
+  if (file.size > maxLogBytes) throw new Error('单份训练日志上限为 10 MiB')
   const old = previous?.name === file.name ? previous : undefined
   if (!verify && old?.modified === file.lastModified && old.data.size === file.size) return old
   const base = old && (await samePrefix(old.data, file, verify)) ? old : undefined

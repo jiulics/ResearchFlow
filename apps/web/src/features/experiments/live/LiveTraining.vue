@@ -6,12 +6,27 @@ import type { Snapshot } from './source'
 import { useLiveLog } from './useLiveLog'
 import SaveSnapshot from './SaveSnapshot.vue'
 import LiveCurve from './LiveCurve.vue'
+import DirectoryPicker from './DirectoryPicker.vue'
 import './live.css'
 const emit = defineEmits<{ close: []; imported: [run: Run] }>()
 const dialog = ref<HTMLDialogElement>()
 const snapshot = shallowRef<Snapshot>()
-const { automatic, handle, paused, busy, log, manual, failure, choose, update, pause, pickManual } =
-  useLiveLog()
+const {
+  automatic,
+  handle,
+  paused,
+  busy,
+  log,
+  manual,
+  failure,
+  choose,
+  update,
+  pause,
+  pickManual,
+  path,
+  track,
+  reset,
+} = useLiveLog()
 const status = computed(() => {
   if (failure.value) return '读取异常'
   if (!handle.value) return log.value ? '手动刷新' : '等待选择'
@@ -21,7 +36,9 @@ const valid = computed(() =>
   log.value?.csv.rows.some((r) => Object.values(r.values).some((v) => v !== null)),
 )
 async function prepare() {
-  if (handle.value && !paused.value) await update(true)
+  const selected = handle.value
+  if (selected && !paused.value) await update(true)
+  if (selected !== handle.value) return
   if (!failure.value && valid.value) snapshot.value = log.value
 }
 function done(run: Run) {
@@ -42,11 +59,13 @@ onMounted(() => dialog.value?.showModal())
       <button class="icon" aria-label="关闭实时曲线" @click="dialog?.close()"><X /></button>
     </div>
     <div class="live-body">
-      <div class="live-tools">
-        <button v-if="automatic" class="btn" id="live-choose" @click="choose">
-          <FileUp />
-          {{ handle ? '更换日志' : '选择 CSV' }}
-        </button>
+      <DirectoryPicker :active="path" @select="track" @reset="reset">
+        <template #single>
+          <button v-if="automatic" class="btn" id="live-choose" @click="choose">
+            <FileUp />
+            {{ handle ? '更换日志' : '选择 CSV' }}
+          </button>
+        </template>
         <button class="text-button" id="live-manual" @click="manual?.click()">手动刷新文件</button>
         <input hidden type="file" accept=".csv" ref="manual" id="live-file" @change="pickManual" />
         <template v-if="handle">
@@ -64,11 +83,11 @@ onMounted(() => dialog.value?.showModal())
             <RefreshCw />
           </button>
         </template>
-      </div>
+      </DirectoryPicker>
       <p v-if="failure" role="alert" class="notice error">{{ failure }}</p>
       <template v-if="log">
         <div class="live-file-info">
-          <strong>{{ log.name }}</strong>
+          <strong>{{ path || log.name }}</strong>
           <small id="live-progress">{{ log.update }} · {{ log.changedAt }}</small>
         </div>
         <div class="live-figure" v-if="log.csv.rows.length">
@@ -100,12 +119,12 @@ onMounted(() => dialog.value?.showModal())
           </button>
         </div>
       </template>
-      <div v-else class="live-empty">
+      <div v-else-if="!path" class="live-empty">
         <FileClock />
-        <h3>跟踪一份正在写入的 CSV</h3>
+        <h3>从训练目录或一份 CSV 开始</h3>
         <p>
-          选择含 epoch 和数值指标的训练日志，例如 results.csv。每行以换行符结束，支持 UTF-8
-          文件，最大 10 MiB。
+          选择训练目录查找各次实验的 results.csv、metrics.csv，或直接选择日志。表头需含 epoch
+          和数值指标，每行以换行符结束。支持 UTF-8 文件，最大 10 MiB。
         </p>
         <small>
           {{
@@ -119,6 +138,7 @@ onMounted(() => dialog.value?.showModal())
     <SaveSnapshot
       v-if="snapshot"
       :snapshot="snapshot"
+      :display-path="path"
       @close="snapshot = undefined"
       @imported="done"
     />

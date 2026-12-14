@@ -5,7 +5,7 @@ import type { Run } from '../../../types/experiment'
 import EditorDialog from '../../../components/dialogs/EditorDialog.vue'
 import { freeze, type Snapshot } from './source'
 
-const props = defineProps<{ snapshot: Snapshot }>()
+const props = defineProps<{ snapshot: Snapshot; displayPath?: string }>()
 const emit = defineEmits<{ close: []; imported: [run: Run] }>()
 const name = ref(props.snapshot.name.replace(/\.csv$/i, '') + ' · ' + props.snapshot.changedAt)
 const dataset = ref('')
@@ -25,8 +25,9 @@ async function save() {
 </script>
 <template>
   <EditorDialog title="导入训练快照" :save="save" submit="确认导入" @close="emit('close')">
-    <p class="footnote">
-      {{ snapshot.name }} · {{ snapshot.csv.rows.length }} 条记录 · {{ snapshot.offset }} 字节
+    <p class="footnote snapshot-info">
+      {{ displayPath || snapshot.name }} · {{ snapshot.csv.rows.length }} 条记录 ·
+      {{ snapshot.offset }} 字节
       <template v-if="snapshot.csv.pending.length">。正在写入的末行留待下次导入。</template>
     </p>
     <label>
@@ -55,3 +56,9 @@ async function save() {
     </label>
   </EditorDialog>
 </template>
+
+<style scoped>
+.snapshot-info {
+  overflow-wrap: anywhere;
+}
+</style>
