@@ -33,7 +33,7 @@ watch(
 )
 
 function checkDraft(event: MouseEvent) {
-  if (props.dirty && !confirm('本页还有未保存的校订。要放弃这些校订并打开笔记吗？')) {
+  if (props.dirty && !confirm('本页还有未保存的校订。现在打开笔记吗？')) {
     event.preventDefault()
   }
 }

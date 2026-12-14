@@ -13,6 +13,7 @@ const props = defineProps<{
   page: number
   source: string
   busy: boolean
+  readOnly: boolean
   enabled: boolean
   note: NoteContext
   dirty: boolean
@@ -144,6 +145,7 @@ function revise(i: number, event: Event) {
               <textarea
                 :value="pairs[i]"
                 :disabled="busy"
+                :readonly="readOnly"
                 :aria-label="'校订第 ' + (i + 1) + ' 段'"
                 rows="3"
                 @input="revise(i, $event)"

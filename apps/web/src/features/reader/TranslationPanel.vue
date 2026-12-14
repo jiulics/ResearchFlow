@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { isExample } from '../../api/workspaceMode'
 import { languages } from './passageNote'
 import ParallelReading from './ParallelReading.vue'
 import type { Mark } from './pdf'
 import { issues } from './parallel'
 import GlossaryEditor from './GlossaryEditor.vue'
+import CorrectionActions from './CorrectionActions.vue'
 import { Languages, Download } from '@lucide/vue'
 import { useTranslation, type ReaderContext } from './useTranslation'
-const props = defineProps<ReaderContext & { visible: boolean }>()
+const props = defineProps<ReaderContext>()
 const emit = defineEmits<{ locate: [mark: Mark]; clear: [] }>()
 const parallel = ref(!!props.reference)
 const {
@@ -26,9 +27,12 @@ const {
   current,
   begin,
   control,
-  save,
+  controls,
+  ready,
+  reload,
   exportFile,
 } = useTranslation(props)
+const canTranslate = computed(() => ready.value && cfg.value.configured && !controls.saving)
 watch(
   () => props.reference,
   (reference) => {
@@ -53,6 +57,7 @@ watch(
       :ids="projectIds"
       :disabled="active || busy"
       v-model="project"
+      @saved="reload"
     />
     <div class="rf-actions">
       <select v-model="language" :disabled="busy || active" aria-label="目标语言">
@@ -70,7 +75,7 @@ watch(
       <button
         v-if="!parallel"
         class="btn primary"
-        :disabled="busy || active || !cfg.configured"
+        :disabled="busy || active || !canTranslate"
         @click="begin('page')"
       >
         {{ current ? '重译本页' : '翻译本页' }}
@@ -78,7 +83,7 @@ watch(
       <button
         v-if="!parallel"
         class="btn"
-        :disabled="busy || active || !cfg.configured"
+        :disabled="busy || active || !canTranslate"
         @click="begin('all')"
       >
         {{ rows.length ? '续译全文' : '翻译全文' }}
@@ -92,7 +97,15 @@ watch(
       </button>
       <button class="btn" @click="control('cancel')">取消</button>
     </div>
-    <p role="status">{{ busy ? '正在翻译…' : message }}</p>
+    <small v-if="!ready && !message" role="status">正在读取已保存译文…</small>
+    <button v-if="!ready && message" class="text-button" @click="reload">重新读取译文</button>
+    <p v-if="busy || message" role="status">{{ busy ? '正在翻译…' : message }}</p>
+    <small v-if="controls.unavailable" role="alert">
+      浏览器无法暂存，请在离开阅读器前保存校订。
+    </small>
+    <small v-else-if="controls.message && !controls.failure" role="status">
+      {{ controls.message }}
+    </small>
     <blockquote v-if="result">{{ result }}</blockquote>
     <div class="mark-switch" role="group" aria-label="译文显示">
       <button :aria-pressed="!parallel" @click="parallel = false">整页校订</button>
@@ -105,10 +118,11 @@ watch(
       :base="base"
       :page="page"
       :busy="active || busy"
-      :enabled="cfg.configured"
+      :read-only="controls.locked"
+      :enabled="canTranslate"
       :reference="reference"
       :note="{ paperId, title, project, language }"
-      :dirty="draft !== current?.translated"
+      :dirty="controls.dirty"
       @edit="parallel = false"
       @translate="begin('paragraphs')"
       @clear="emit('clear')"
@@ -116,20 +130,22 @@ watch(
     />
     <template v-else-if="current && !parallel">
       <small>第 {{ page }} 页 · {{ language }}译文</small>
-      <textarea v-model="draft" rows="16" aria-label="校订译文" />
+      <textarea
+        v-model="draft"
+        :rows="controls.conflict ? 5 : 16"
+        aria-label="校订译文"
+        :readonly="controls.locked"
+      />
       <small v-if="issues(current.original, draft).length" class="notice warning">
         原文和译文中的数字、引用或公式标记有差异，请核对原文。
       </small>
     </template>
-    <template v-if="current">
-      <button
-        class="btn"
-        :disabled="active || busy || !draft.trim() || draft === current.translated"
-        @click="save"
-      >
-        保存校订
-      </button>
-    </template>
+    <CorrectionActions
+      v-if="current"
+      :controls="controls"
+      :source-changed="current.source_changed"
+      :disabled="active || busy"
+    />
     <div v-if="rows.length" class="rf-actions">
       <select v-model="format" aria-label="导出文件类型">
         <option value="paired">原文与译文 PDF</option>

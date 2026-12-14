@@ -1,6 +1,6 @@
 # 研流本地接口
 
-这份契约对应 ResearchFlow 0.3.0。参数类型与必填项可从当前服务的 `GET /openapi.json` 查看，也可以直接调用 [FastAPI 应用](../../apps/api/researchflow/main.py) 的 `app.openapi()`。手工验收可从[实验示例](../guides/experiments.md)或[科研绘图](../guides/plotting.md)开始。
+这份契约对应 ResearchFlow 0.4.0。参数类型与必填项可从当前服务的 `GET /openapi.json` 查看，也可以直接调用 [FastAPI 应用](../../apps/api/researchflow/main.py) 的 `app.openapi()`。手工验收可从[实验示例](../guides/experiments.md)或[科研绘图](../guides/plotting.md)开始。
 
 ## 请求约定
 
@@ -169,8 +169,8 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | GET | `/api/reading/{paper_id}/{version_id}/paragraphs/{page}` | 返回阅读顺序、栏位、段落原文和定位矩形，OCR 纯文本不带矩形 |
 | GET | `/api/reading/{paper_id}/{version_id}/search` | 查询 `q`，返回匹配页码及片段 |
 | POST | `/api/reading/{paper_id}/{version_id}/translate` | 提交 `page`，可选 `language, project_id, refresh`。有 `selection` 时直接返回 `translated`，否则返回任务，`all_pages=true` 请求全文，`paragraphs=true` 逐段翻译 |
-| GET | `/api/reading/{paper_id}/{version_id}/translations` | 查询 `language`，每页取最近更新的译文 |
-| PUT | `/api/reading/{paper_id}/{version_id}/translations/{page}` | 提交 `fingerprint, translated, language` 校订对应译文 |
+| GET | `/api/reading/{paper_id}/{version_id}/translations` | 查询 `language`，每页取最近更新的译文。校订时加 `editing=true` 和可选 `project_id`，逐页返回草稿作用域 `context_id`、当前校验值 `revision` 和 OCR 原文变化标记 `source_changed` |
+| PUT | `/api/reading/{paper_id}/{version_id}/translations/{page}` | 提交 `fingerprint, translated, language`。阅读器同时提交与查询一致的 `project_id` 和 `expected_revision`（上次读取的 `revision`），原文、译文或翻译设置变化时返回 409，保留工作库现有内容。省略校验值兼容旧客户端 |
 | GET | `/api/reading/{paper_id}/{version_id}/export` | 查询 `language` 和必填的 `format`，支持 `paired`（对照 PDF）、`pdf`、`md`、`txt` |
 | GET | `/api/work/{job_id}` | 返回 `id, state, current, total, message, result` |
 | GET | `/api/work/{job_id}/events` | `text/event-stream`，约每半秒发送一条任务状态，终态后结束 |

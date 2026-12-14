@@ -3,13 +3,8 @@ import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { json, errorText } from '../../api/http'
 import { download, send, defaultModel } from '../shared'
 import type { Citation } from './passageNote'
-type Row = {
-  page: number
-  translated: string
-  original: string
-  language: string
-  fingerprint: string
-}
+import type { TranslationRow } from './correctionCache'
+import { useCorrection } from './useCorrection'
 type Job = {
   id: string
   current: number
@@ -19,6 +14,7 @@ type Job = {
   result?: { empty: number[] }
 }
 export type ReaderContext = {
+  visible: boolean
   paperId: number
   reference?: Citation
   projectIds: number[]
@@ -29,12 +25,11 @@ export type ReaderContext = {
   title: string
 }
 export function useTranslation(props: ReaderContext) {
-  const project = ref<number | null>(null)
+  const project = ref<number | null>(props.projectIds.length === 1 ? props.projectIds[0] : null)
   const cfg = ref(defaultModel()),
     language = ref(props.reference?.language || '中文'),
-    rows = ref<Row[]>([])
-  const draft = ref(''),
-    result = ref(''),
+    rows = ref<TranslationRow[]>([])
+  const result = ref(''),
     message = ref(''),
     format = ref('paired')
   const active = ref(false),
@@ -44,12 +39,27 @@ export function useTranslation(props: ReaderContext) {
     rows.value.find((row) => row.page === props.page && row.language === language.value),
   )
   const key = computed(() => props.base + '/translations?language=' + language.value)
+  const endpoint = computed(
+    () => key.value + '&editing=true' + (project.value ? '&project_id=' + project.value : ''),
+  )
   let timer: number | undefined
+  const ready = ref(false)
+  let generation = 0
   async function load() {
-    const url = key.value
-    const data = await json<Row[]>(url)
-    if (key.value === url) rows.value = data
+    const url = endpoint.value
+    const request = ++generation
+    try {
+      const data = await json<TranslationRow[]>(url)
+      if (request === generation && endpoint.value === url) {
+        rows.value = data
+        ready.value = true
+      }
+    } catch (error) {
+      if (request === generation && endpoint.value === url) throw error
+    }
   }
+  const { draft, controls } = useCorrection(props.base, current, project, load)
+
   async function safe(fn: () => Promise<void>) {
     message.value = ''
     try {
@@ -59,20 +69,29 @@ export function useTranslation(props: ReaderContext) {
       active.value = false
     }
   }
+  function reload() {
+    ready.value = false
+    rows.value = []
+    return safe(load)
+  }
+  watch(endpoint, reload, { immediate: true })
   watch(
     key,
-    () =>
+    (url) =>
       safe(async () => {
         cfg.value = await json('/model')
-        await load()
-        const pending = tabStorage.getItem(key.value)
+        if (key.value !== url) return
+        const pending = tabStorage.getItem(url)
         if (pending) await poll(pending)
       }),
     { immediate: true },
   )
-  watch(current, (row) => {
-    draft.value = row?.translated || ''
-  })
+  watch(
+    () => props.visible,
+    (visible) => {
+      if (visible && rows.value.length) void safe(load)
+    },
+  )
   watch(
     () => [props.selection, props.page, language.value],
     () => {
@@ -132,17 +151,6 @@ export function useTranslation(props: ReaderContext) {
       await send('/work/' + job.value!.id + '/' + action, {})
     })
   }
-  function save() {
-    return safe(async () => {
-      await send(
-        props.base + '/translations/' + props.page,
-        { ...current.value, translated: draft.value },
-        'PUT',
-      )
-      await load()
-      message.value = '已保存校订'
-    })
-  }
   function exportFile() {
     return safe(() =>
       download(
@@ -170,7 +178,9 @@ export function useTranslation(props: ReaderContext) {
     current,
     begin,
     control,
-    save,
+    controls,
+    ready,
+    reload,
     exportFile,
   }
 }

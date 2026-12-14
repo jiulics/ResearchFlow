@@ -4,6 +4,7 @@ import { json, errorText } from '../../api/http'
 import type { Project } from '../../types/library'
 import { send } from '../shared'
 const props = defineProps<{ ids: number[]; disabled: boolean }>()
+const emit = defineEmits<{ saved: [] }>()
 const project = defineModel<number | null>({ required: true })
 const options = ref<Project[]>([]),
   body = ref(''),
@@ -11,25 +12,31 @@ const options = ref<Project[]>([]),
 onMounted(async () => {
   try {
     options.value = (await json<Project[]>('/projects')).filter((p) => props.ids.includes(p.id))
-    if (options.value.length === 1) project.value = options.value[0].id
   } catch (e) {
     message.value = errorText(e)
   }
 })
-watch(project, async (id) => {
-  body.value = ''
-  message.value = ''
-  if (!id) return
-  try {
-    const data = await json<{ body: string }>('/glossaries/' + id)
-    if (project.value === id) body.value = data.body
-  } catch (e) {
-    message.value = errorText(e)
-  }
-})
+watch(
+  project,
+  async (id) => {
+    body.value = ''
+    message.value = ''
+    if (!id) return
+    try {
+      const data = await json<{ body: string }>('/glossaries/' + id)
+      if (project.value === id) body.value = data.body
+    } catch (e) {
+      message.value = errorText(e)
+    }
+  },
+  { immediate: true },
+)
 async function save() {
+  const id = project.value
   try {
-    await send('/glossaries/' + project.value, { body: body.value }, 'PUT')
+    await send('/glossaries/' + id, { body: body.value }, 'PUT')
+    if (project.value !== id) return
+    emit('saved')
     message.value = '项目术语已保存'
   } catch (e) {
     message.value = errorText(e)

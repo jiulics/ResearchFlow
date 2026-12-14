@@ -16,6 +16,7 @@ from .output import attachment, translated_pdf
 from .paragraphs import originals, paragraphs
 from .reading import check_page, document, page_text, source
 from .translation_markers import translate_paragraphs
+from .translation_revisions import latest, save_revision
 
 router = APIRouter(prefix="/api/reading/{paper_id}/{version_id}")
 Language = Literal["中文", "英文", "日文", "德文", "法文"]
@@ -32,6 +33,8 @@ class Translation(BaseModel):
 
 
 class Revision(BaseModel):
+    expected_revision: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    project_id: int | None = Field(default=None, ge=1)
     fingerprint: str
     translated: str = Field(min_length=1, max_length=200000)
     language: Language = "中文"
@@ -129,36 +132,20 @@ def start(paper_id: int, version_id: int, data: Translation):
     return enqueue(doc["page_count"] if data.all_pages else 1, lambda job: run(job, doc, data, cfg))
 
 
-def latest(doc, language):
-    with workspace() as db:
-        rows = db.execute(
-            """SELECT * FROM translations WHERE sha=? AND language=?
-        ORDER BY updated_at DESC,rowid DESC""",
-            (doc["sha256"], language),
-        ).fetchall()
-    unique = {}
-    for row in rows:
-        unique.setdefault(row["page"], dict(row))
-    return [unique[k] for k in sorted(unique)]
-
-
 @router.get("/translations")
-def translations(paper_id: int, version_id: int, language: Language = "中文"):
-    return latest(document(paper_id, version_id), language)
+def translations(
+    paper_id: int,
+    version_id: int,
+    language: Language = "中文",
+    editing: bool = False,
+    project_id: int | None = None,
+):
+    return latest(document(paper_id, version_id), language, editing=editing, project_id=project_id)
 
 
 @router.put("/translations/{page}")
 def revise(paper_id: int, version_id: int, page: int, data: Revision):
-    doc = document(paper_id, version_id)
-    with workspace() as db:
-        result = db.execute(
-            """UPDATE translations SET translated=?,updated_at=CURRENT_TIMESTAMP
-        WHERE sha=? AND page=? AND fingerprint=? AND language=?""",
-            (data.translated, doc["sha256"], page, data.fingerprint, data.language),
-        )
-        if not result.rowcount:
-            raise HTTPException(404, "译文不存在")
-    return {"ok": True}
+    return save_revision(paper_id, version_id, page, data)
 
 
 @router.get("/export")
