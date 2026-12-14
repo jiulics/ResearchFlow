@@ -2,11 +2,11 @@
 
 **每个实验结果，都能追到原始记录。**
 
-[在线体验](https://jiulics.github.io/ResearchFlow/) · [English demo](https://jiulics.github.io/ResearchFlow/?lang=en) · [Windows 预览版](https://github.com/jiulics/ResearchFlow/releases/tag/v0.2.0) · [使用指南](docs/guides/quickstart.md) · [架构设计](docs/engineering/architecture.md)
+[在线体验](https://jiulics.github.io/ResearchFlow/) · [English demo](https://jiulics.github.io/ResearchFlow/?lang=en) · [Windows 预览版](https://github.com/jiulics/ResearchFlow/releases/tag/v0.3.0) · [使用指南](docs/guides/quickstart.md) · [架构设计](docs/engineering/architecture.md)
 
 研流是一款本地优先的个人科研工作台。把论文、实验和笔记放进同一个项目，阅读时保存出处，绘图时保留数据处理步骤，写报告时可以回到具体的论文页或训练记录。
 
-![工作台展示两次合成实验在第 74 轮的训练指标](docs/assets/workbench.png)
+![工作台展示两次合成实验在第 74 轮的训练指标](apps/site/assets/workbench/results.png)
 
 ## 从一条曲线核对一个数字
 
@@ -15,6 +15,8 @@
 [观看 79 秒产品演示](https://jiulics.github.io/ResearchFlow/#demo) · 画面使用实际运行的工作台和合成资料，模型与服务器采用本机模拟。
 
 在 0.3 版工作台选择「体验完整项目」，可以[从论文的一个段落走到带曲线图的 Word 简报](docs/guides/example.md)。示例自带中英文对照文本、两份训练日志和三项研究任务。报告中的图表和引用可以逐项回查。整条流程离线可用，退出后回到个人工作库。
+
+[查看示例简报 PDF](https://github.com/jiulics/ResearchFlow/releases/download/v0.3.0/ResearchFlow-example.pdf) · [下载可编辑的 Word 示例](https://github.com/jiulics/ResearchFlow/releases/download/v0.3.0/ResearchFlow-example.docx) · [0.3.0 更新与测试记录](docs/releases/0.3.md)
 
 ## 用自己的资料开始
 
@@ -25,13 +27,13 @@
 | [跟踪训练任务](docs/servers.md) | 查看 Linux 主机资源，预览同步差异，确认后提交、停止或重试训练，回传结果文件 |
 | [核对实验](docs/guides/experiments.md) | 对比 CSV、JSONL、TensorBoard 和 Excel 记录，核对原始位置、训练轮次与元数据 |
 | [制作科研图表](docs/guides/plotting.md) | 最多选择八次实验，保存图表各版本，导出 SVG、PDF、PNG、TIFF 和 Excel |
-| [整理报告](docs/guides/reading.md#生成报告) | 用本地检索或自配模型收集依据，插入图表和引用，导出 Word、PDF 或 Markdown |
+| [整理报告](docs/guides/reports.md) | 用本地检索或自配模型收集依据，插入图表和引用，导出 Word、PDF 或 Markdown |
 
-![合成论文的阅读与翻译示例](docs/assets/reading.png)
+![合成论文的阅读与翻译示例](apps/site/assets/workbench/reading.png)
 
 ## 安装与运行
 
-在 [Windows x64 预览版](https://github.com/jiulics/ResearchFlow/releases/tag/v0.2.0)下载以 `-setup.exe` 结尾的安装程序。安装包自带工作台和 Python 服务，系统缺少 WebView2 时首次安装需要联网。浏览器收藏功能可按[扩展指南](docs/browser.md)单独启用。
+在 [Windows x64 预览版](https://github.com/jiulics/ResearchFlow/releases/tag/v0.3.0)下载以 `-setup.exe` 结尾的安装程序。安装包自带工作台和 Python 服务，系统缺少 WebView2 时首次安装需要联网。浏览器收藏功能可按[扩展指南](docs/browser.md)单独启用。
 
 从源码运行本机网页版需要 Git、Node.js 24 或 26 和 uv。
 
@@ -63,7 +65,7 @@ Windows 默认工作库位于 `%LOCALAPPDATA%\ResearchFlow\researchflow.sqlite3`
 | [examples](examples) | 两份可核对的合成日志 |
 | [tests/browser](tests/browser) | 产品站和工作台 Playwright 测试 |
 
-[溯源技术案例](docs/engineering/provenance.md) · [接口契约](docs/engineering/api.md) · [开发与验收](docs/engineering/development.md) · [版本记录](docs/releases/0.2.md) · [产品路线](docs/product/roadmap.md) · [持续集成](https://github.com/jiulics/ResearchFlow/actions)
+[溯源技术案例](docs/engineering/provenance.md) · [接口契约](docs/engineering/api.md) · [开发与验收](docs/engineering/development.md) · [版本记录](docs/releases/0.3.md) · [产品路线](docs/product/roadmap.md) · [持续集成](https://github.com/jiulics/ResearchFlow/actions)
 
 ## 许可证
 

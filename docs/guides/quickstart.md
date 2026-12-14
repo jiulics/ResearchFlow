@@ -4,15 +4,16 @@
 
 ## 安装 Windows x64 预览版
 
-1. 在[发布页](https://github.com/jiulics/ResearchFlow/releases/tag/v0.2.0)下载以 `-setup.exe` 结尾的安装包及对应的 `.sha256` 文件。当前预览包未签名。可在 PowerShell 中使用 `Get-FileHash .\ResearchFlow_0.2.0_x64-setup.exe -Algorithm SHA256` 核对摘要。
+1. 在[发布页](https://github.com/jiulics/ResearchFlow/releases/tag/v0.3.0)下载以 `-setup.exe` 结尾的安装包及对应的 `.sha256` 文件。当前预览包未签名。可在 PowerShell 中使用 `Get-FileHash .\ResearchFlow_0.3.0_x64-setup.exe -Algorithm SHA256` 核对摘要。
 2. 双击安装程序，安装完成后从开始菜单启动。系统缺少 WebView2 时需要联网安装运行时。
-3. 首次体验可进入实验中心载入合成示例，也可以从文献中心导入 PDF。需要网页收藏时，另行解压并连接[Chrome 或 Edge 扩展](../browser.md)。
+3. 首次体验可直接选择「体验完整项目 → 打开临时工作区」，按引导从一篇双语论文走到带图报告。退出示例后，从文献中心导入自己的 PDF。需要网页收藏时，另行解压并连接[Chrome 或 Edge 扩展](../browser.md)。
+
+当前 [0.3.0 安装包](https://github.com/jiulics/ResearchFlow/releases/download/v0.3.0/ResearchFlow_0.3.0_x64-setup.exe) 的 SHA-256 为 `ef01732896ae4b224766ffb645c0a2cfc5f928b0e5e787c2554cfa6cbf76125a`。
 
 ## 按工作内容查阅
 
 - [体验完整项目，从双语阅读到导出 Word 简报](example.md)
 - [项目首页、阅读位置和训练关联](projects.md)
-
 - [收集、查重、批量标记和整理文献](../library.md)
 - [阅读、OCR、翻译、术语、笔记与带图报告](reading.md)
 - [服务器监控、代码同步、训练与回传](../servers.md)

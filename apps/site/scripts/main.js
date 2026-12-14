@@ -2,6 +2,7 @@ import { $, $$ } from './dom.js'
 import './dialogs.js'
 import { drawPlot } from './chart.js'
 import { enableLanguages, local } from './language.js'
+import { renderWorkflow } from './workflow.js'
 import { renderLibrary } from './library.js'
 
 function menu(open) {
@@ -64,6 +65,7 @@ function restoreCopy() {
 enableLanguages(() => {
   restoreCopy()
   renderLibrary()
+  renderWorkflow()
   drawPlot()
   activeSection()
 })

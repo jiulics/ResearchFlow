@@ -11,7 +11,7 @@ test('offer a Windows release and load the film only on request', async ({ page 
   await expect(page).toHaveURL(/#start$/)
   await expect(page.locator('.release-links .primary')).toHaveAttribute(
     'href',
-    'https://github.com/jiulics/ResearchFlow/releases/tag/v0.2.0',
+    'https://github.com/jiulics/ResearchFlow/releases/tag/v0.3.0',
   )
   expect(media).toEqual([])
   await page.getByRole('link', { name: '中文讲解 · 79 秒' }).click()
