@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ListChecks, RefreshCw, FileText, Square, RotateCcw } from '@lucide/vue'
-import { ref, watch, onBeforeUnmount } from 'vue'
+import { ListChecks, RefreshCw, FileText, Square, RotateCcw, ChartLine } from '@lucide/vue'
+import { computed, defineAsyncComponent, ref, watch, onBeforeUnmount } from 'vue'
 import ArtifactForm from './ArtifactForm.vue'
 import JobReceipt from './JobReceipt.vue'
 import TaskOutput from './TaskOutput.vue'
 import { ended, type LogView } from './follow'
-import { stages, type Action, type Job } from './types'
+import { stages, type Action, type Job, type JobResult } from './types'
+const RemoteCurve = defineAsyncComponent(() => import('./metrics/RemoteCurve.vue'))
 const props = defineProps<{
   serverId: number
   jobs: Job[]
@@ -13,7 +14,15 @@ const props = defineProps<{
   busy: boolean
   log?: LogView
 }>()
-const emit = defineEmits<{ act: [job: Job, action: Action] }>()
+const emit = defineEmits<{ act: [job: Job, action: Action]; updated: [job: Job] }>()
+const curveId = ref('')
+const selected = computed(() => props.jobs.find((item) => item.id === curveId.value))
+function archived(jobId: string, result: JobResult) {
+  const current = props.jobs.find((item) => item.id === jobId)
+  if (!current) return
+  const previous = current.results?.filter((item) => item.run_id !== result.run_id) ?? []
+  emit('updated', { ...current, results: [result, ...previous] })
+}
 const following = ref('')
 const notice = ref('')
 let timer: number | undefined
@@ -28,9 +37,9 @@ watch(
     }
   },
 )
-watch([following, () => props.log, () => props.jobs], ([id, output, jobs]) => {
+watch([following, () => props.log, () => props.jobs, curveId], ([id, output, jobs]) => {
   window.clearInterval(timer)
-  if (!id) return
+  if (!id || curveId.value) return
   const job = jobs.find((item) => item.id === id)
   if (!job || output?.id !== id || (ended(job.state) && !output.more && !output.waiting)) {
     following.value = ''
@@ -76,6 +85,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
       <p v-if="job.message" class="notice warning">{{ job.message }}</p>
       <JobReceipt :server-id="serverId" :job="job" />
       <div class="tools-row">
+        <button class="btn" :disabled="busy" @click="curveId = job.id">
+          <ChartLine />
+          查看指标曲线
+        </button>
         <button
           class="btn"
           v-if="!ended(job.state)"
@@ -110,8 +123,17 @@ onBeforeUnmount(() => window.clearInterval(timer))
         :following="following === job.id"
         @toggle="following = following === job.id ? '' : job.id"
       />
-      <ArtifactForm :server-id="serverId" :job-id="job.id" />
+      <ArtifactForm :server-id="serverId" :job-id="job.id" @archived="archived(job.id, $event)" />
     </article>
+    <RemoteCurve
+      v-if="selected"
+      :key="selected.id"
+      :job="selected"
+      :server-id="serverId"
+      @updated="emit('updated', $event)"
+      @archived="archived(curveId, $event)"
+      @close="curveId = ''"
+    />
   </section>
 </template>
 

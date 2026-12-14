@@ -111,6 +111,7 @@ function addServer() {
           :busy="busy"
           :log="log"
           @act="act"
+          @updated="(job) => (jobs = jobs.map((row) => (row.id === job.id ? job : row)))"
         />
       </template>
       <p class="footnote" v-if="busy" role="status">正在处理请求…</p>

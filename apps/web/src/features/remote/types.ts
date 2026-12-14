@@ -31,6 +31,7 @@ export const stages = {
   failed: '失败',
 }
 export type Stage = keyof typeof stages
+export type JobResult = { run_id: number; relative_path: string; sha256: string }
 export type Job = {
   id: string
   name: string
@@ -44,7 +45,7 @@ export type Job = {
     git_commit?: string
     environment?: Record<string, string>
   }
-  results?: { run_id: number; relative_path: string; sha256: string }[]
+  results?: JobResult[]
   message: string
   created_at: string
   retry_of: string | null

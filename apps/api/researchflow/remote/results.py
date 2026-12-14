@@ -21,14 +21,19 @@ class Artifact(BaseModel):
     seed: int | None = Field(default=None, ge=0, le=MAX_SAFE_INT)
 
 
-async def collect(profile: dict, job: dict, body: Artifact) -> dict:
-    if any(not ALLOWED_NAME.fullmatch(piece) for piece in body.path.split("/")):
+def artifact_name(path: str) -> str:
+    if any(not ALLOWED_NAME.fullmatch(piece) for piece in path.split("/")):
         raise HTTPException(422, "请输入任务目录中的相对文件名")
-    filename = PurePosixPath(body.path).name
+    filename = PurePosixPath(path).name
     try:
         format_name(filename)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    return filename
+
+
+async def collect(profile: dict, job: dict, body: Artifact) -> dict:
+    artifact_name(body.path)
     path = job["directory"] + "/" + body.path
     async with transport.session(profile) as conn, conn.start_sftp_client() as sftp:
         if await sftp.realpath(path) != path:
@@ -37,6 +42,11 @@ async def collect(profile: dict, job: dict, body: Artifact) -> dict:
             data = await source.read(MAX_CSV_BYTES + 1)
     if len(data) > MAX_CSV_BYTES:
         raise HTTPException(413, "实验日志不能超过 10 MiB")
+    return save(job, body, data)
+
+
+def save(job: dict, body: Artifact, data: bytes, snapshot: dict | None = None) -> dict:
+    filename = artifact_name(body.path)
     try:
         parsed = parse_log(filename, data)
     except ValueError as exc:
@@ -48,9 +58,13 @@ async def collect(profile: dict, job: dict, body: Artifact) -> dict:
         "seed": body.seed,
         "evaluation": body.evaluation,
     }
+    if snapshot:
+        metadata["name"] += " · " + snapshot["snapshot_sha256"][:8]
     with records() as db:
         item = add_run(db, metadata, data, parsed)
         db.execute("INSERT INTO remote_results VALUES(?,?,?)", (item["id"], job["id"], body.path))
         details = provenance.metadata(job, body.path)
+        if snapshot:
+            details.parameters.update(snapshot)
         db.execute("INSERT INTO run_meta VALUES(?,?)", (item["id"], details.model_dump_json()))
         return item

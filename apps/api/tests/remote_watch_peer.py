@@ -6,7 +6,7 @@ import stat
 import subprocess
 from types import SimpleNamespace
 
-from researchflow.remote import monitor
+from researchflow.remote import metric_probe, monitor
 from researchflow.remote.watch_probe import PROBE
 from researchflow.remote.watch_reader import COMMAND
 
@@ -58,7 +58,7 @@ class SyntheticLinux:
         def provide(name, *args):
             return modules[name] if name in modules else builtins.__import__(name, *args)
 
-        assert script in (PROBE, monitor.SAMPLE)
+        assert script in (PROBE, monitor.SAMPLE, metric_probe.PROBE)
         scope = {"__builtins__": {**vars(builtins), "__import__": provide}}
         exec(script, {**scope, "open": self.proc, "print": output.append})
         return output[0]

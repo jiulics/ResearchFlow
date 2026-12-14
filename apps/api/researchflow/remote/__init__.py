@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from pydantic import ValidationError
 
-from . import follow, history, monitor, results, store, sync, training, transport, verify
+from . import follow, history, metrics, monitor, results, store, sync, training, transport, verify
 from .models import Confirmation, Server, Training, uploads
 from .training_draft import router as draft_router
 from .watch_routes import router as watch_router
@@ -114,6 +114,18 @@ async def collect(key: int, job_id: str, body: results.Artifact) -> dict:
 @router.post("/{key}/jobs/{job_id}/follow")
 async def updates(key: int, job_id: str, body: follow.Position) -> dict:
     return await follow.follow(_own_job(key, job_id), body)
+
+
+@router.post("/{key}/jobs/{job_id}/metrics")
+async def curve(key: int, job_id: str, body: metrics.Position) -> dict:
+    return await metrics.read(_own_job(key, job_id), body)
+
+
+@router.post("/{key}/jobs/{job_id}/snapshot", status_code=201)
+def snapshot(
+    key: int, job_id: str, config: Annotated[str, Form()], file: Annotated[UploadFile, File()]
+) -> dict:
+    return metrics.archive(_own_job(key, job_id), config, file)
 
 
 @router.post("/{key}/jobs/{job_id}/verify")

@@ -1,11 +1,7 @@
 """Read one chosen file on the remote Linux host, keeping its directory and inode pinned."""
 
-LOG_READER = r"""
-import codecs
-import hashlib
+OPEN_FILE = r"""
 import stat
-
-LIMIT = 16384
 
 def log_fd(path):
     # Resolve each component by descriptor. Never traverse links or open a pipe/device.
@@ -26,6 +22,15 @@ def log_fd(path):
         return os.open('/proc/self/fd/' + str(target), os.O_RDONLY | os.O_NONBLOCK)
     finally:
         os.close(target)
+"""
+
+LOG_READER = (
+    OPEN_FILE
+    + r"""
+import codecs
+import hashlib
+
+LIMIT = 16384
 
 def checkpoint(fd, cursor):
     if not cursor:
@@ -83,3 +88,4 @@ def read_log(path, old):
     except OSError:
         return {'status':'unreadable'}
 """
+)

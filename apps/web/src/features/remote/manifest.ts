@@ -1,4 +1,5 @@
 import { send } from '../shared'
+import { digest } from './digest'
 
 type Selection = {
   upload: string[]
@@ -12,11 +13,6 @@ export type Preview = Selection & { files: File[]; manifest: string; size: numbe
 const code = /\.(py|yaml|yml|cfg|txt|toml|json)$/
 const blocked =
   /(^|\/)(?:[.]|data\/|datasets?\/|weights\/|runs\/|secrets\/|outputs?\/|node_modules\/|checkpoints\/|venv\/)/i
-
-async function digest(file: File) {
-  const sum = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
-  return Array.from(new Uint8Array(sum), (v) => v.toString(16).padStart(2, '0')).join('')
-}
 
 export async function prepare(serverId: number, input: File[], base?: string): Promise<Preview> {
   const candidates = new Map<string, File>()
