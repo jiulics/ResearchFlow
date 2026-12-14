@@ -5,6 +5,7 @@ export type Evidence = { label: string; text: string; path: string; kind: string
 export type Kind = 'note' | 'report'
 export type Draft = {
   id?: number
+  version?: number
   kind: Kind
   title: string
   body: string

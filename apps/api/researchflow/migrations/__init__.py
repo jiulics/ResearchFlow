@@ -11,9 +11,9 @@ from alembic.operations import Operations
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 
-from . import experiments, library, snapshots, v4
+from . import experiments, library, snapshots, v4, v5
 
-CURRENT = 4
+CURRENT = 5
 LOCK = RLock()
 
 
@@ -34,6 +34,8 @@ def _upgrade(path: Path, version: int) -> None:
                 op.execute("ALTER TABLE papers ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
             if version < 4:
                 v4.upgrade(op)
+            if version < 5:
+                v5.upgrade(conn.connection.driver_connection)
             snapshots.inspect(conn.connection.driver_connection)
             conn.exec_driver_sql(f"PRAGMA user_version={CURRENT}")
             conn.commit()

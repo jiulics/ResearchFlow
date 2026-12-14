@@ -1,6 +1,5 @@
 """Editable notes and report drafts share links to the underlying research records."""
 
-import json
 from io import BytesIO
 from typing import Literal
 
@@ -8,17 +7,19 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from ..store import NotFound
+from . import document_history as history
 from . import figures
 from .database import workspace
 from .output import attachment, typeset
 
 router = APIRouter(prefix="/api/documents")
 Kind = Literal["note", "report"]
-LINKS = ("papers", "runs", "tags", "evidence")
+Format = Literal["pdf", "md", "docx"]
 
 
 class Draft(BaseModel):
     kind: Kind
+    version: int | None = Field(None, ge=1)
     title: str = Field(min_length=1, max_length=500)
     body: str = Field(default="", max_length=2000000)
     project_id: int | None = None
@@ -28,50 +29,39 @@ class Draft(BaseModel):
     evidence: list[dict] = []
 
 
-def decode(row):
-    if row is None:
-        raise NotFound("未找到该文档")
-    return dict(row) | {k: json.loads(row[k]) for k in LINKS}
+class Restore(BaseModel):
+    expected_version: int = Field(ge=1)
 
 
 @router.get("")
 def documents(kind: Kind | None = None, project_id: int | None = None):
     with workspace() as db:
         rows = db.execute(
-            """SELECT * FROM documents WHERE (? IS NULL OR kind=?)
+            history.QUERY
+            + """ WHERE (? IS NULL OR kind=?)
             AND (? IS NULL OR project_id=?) ORDER BY updated_at DESC,id DESC""",
             (kind, kind, project_id, project_id),
         )
-        return [decode(row) for row in rows]
+        return [history.decode(row) for row in rows]
 
 
 @router.get("/{key}")
 def get(key: int):
     with workspace() as db:
-        return decode(db.execute("SELECT * FROM documents WHERE id=?", (key,)).fetchone())
+        return history.sync(db, key)
 
 
 def save(body: Draft, key: int | None = None):
-    data = body.model_dump()
-    if not data["title"].strip():
+    if not body.title.strip():
         raise HTTPException(422, "请输入标题")
-    for link in LINKS:
-        data[link] = json.dumps(data[link], ensure_ascii=False)
+    data = body.model_dump(exclude={"version"})
     with workspace() as db:
-        if key is None:
-            key = db.execute(
-                """INSERT INTO documents(kind,title,body,project_id,papers,runs,tags,evidence)
-                VALUES(:kind,:title,:body,:project_id,:papers,:runs,:tags,:evidence)""",
-                data,
-            ).lastrowid
-        else:
-            db.execute(
-                """UPDATE documents SET kind=:kind,title=:title,body=:body,
-                project_id=:project_id,papers=:papers,runs=:runs,tags=:tags,evidence=:evidence,
-                updated_at=CURRENT_TIMESTAMP WHERE id=:id""",
-                data | {"id": key},
-            )
-        return decode(db.execute("SELECT * FROM documents WHERE id=?", (key,)).fetchone())
+        if key is not None:
+            latest = history.expect_version(db, key, body.version)
+            if all(latest[k] == value for k, value in data.items()):
+                return latest
+        key = history.write(db, key, data)
+        return history.sync(db, key)
 
 
 @router.post("", status_code=201)
@@ -85,11 +75,31 @@ def edit(key: int, body: Draft):
 
 
 @router.delete("/{key}")
-def remove(key: int):
+def remove(key: int, expected_version: int | None = None):
     with workspace() as db:
+        if expected_version is not None:
+            history.expect_version(db, key, expected_version)
         if not db.execute("DELETE FROM documents WHERE id=?", (key,)).rowcount:
             raise NotFound("未找到该文档")
     return Response(status_code=204)
+
+
+@router.get("/{key}/versions")
+def versions(key: int):
+    with workspace() as db:
+        return history.versions(db, key)
+
+
+@router.get("/{key}/versions/{version}")
+def snapshot(key: int, version: int):
+    with workspace() as db:
+        return history.version(db, key, version)
+
+
+@router.post("/{key}/versions/{version}/restore")
+def restore(key: int, version: int, body: Restore):
+    with workspace() as db:
+        return history.restore(db, key, version, body.expected_version)
 
 
 def word_document(title, body):
@@ -117,8 +127,20 @@ def word_document(title, body):
 
 
 @router.get("/{key}/export")
-def export(key: int, format: Literal["pdf", "md", "docx"]):
-    doc = get(key)
+def export(key: int, format: Format):
+    return render(get(key), format)
+
+
+@router.get("/{key}/versions/{version}/export")
+def export_version(key: int, version: int, format: Format | Literal["json"]):
+    item = snapshot(key, version)
+    if format == "json":
+        data = history.serialize({"document": item["document"], "sources": item["sources"]})
+        return attachment(data, format, "application/json")
+    return render(item["document"], format)
+
+
+def render(doc: dict, format: Format):
     body = doc["body"]
     refs = [
         f"[{i}] {item.get('label', '')}  {item.get('text', '')}"

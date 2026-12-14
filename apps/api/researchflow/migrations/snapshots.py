@@ -19,15 +19,28 @@ def inspect(db: sqlite3.Connection) -> None:
     tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     if not {"runs", "observations"}.issubset(tables):
         raise ValueError("没有找到完整的实验记录表")
+    _check_files(db, tables)
+    if "document_versions" in tables:
+        _check_versions(db)
+    if db.execute("""SELECT id FROM runs WHERE row_count != (
+        SELECT COUNT(*) FROM observations WHERE run_id=runs.id) LIMIT 1""").fetchone():
+        raise ValueError("实验轮次记录数量不匹配")
+
+
+def _check_files(db: sqlite3.Connection, tables: set[str]) -> None:
     for table in ("runs", "paper_versions", "attachments"):
         if table not in tables:
             continue
         for key, digest, content in db.execute(f"SELECT id,sha256,content FROM {table}"):
             if sha256(content).hexdigest() != digest:
                 raise ValueError(f"{table} #{key} 的文件校验失败")
-    if db.execute("""SELECT id FROM runs WHERE row_count != (
-        SELECT COUNT(*) FROM observations WHERE run_id=runs.id) LIMIT 1""").fetchone():
-        raise ValueError("实验轮次记录数量不匹配")
+
+
+def _check_versions(db: sqlite3.Connection) -> None:
+    query = "SELECT document_id,version,sha256,snapshot FROM document_versions"
+    for key, version, digest, snapshot in db.execute(query):
+        if not isinstance(snapshot, str) or sha256(snapshot.encode()).hexdigest() != digest:
+            raise ValueError(f"文档 #{key} 的第 {version} 版校验失败")
 
 
 def directory(database: Path) -> Path:

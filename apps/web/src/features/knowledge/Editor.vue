@@ -1,15 +1,24 @@
 <script setup lang="ts">
-import { Save, Plus, Download, Trash2 } from '@lucide/vue'
+import { ref } from 'vue'
+import { Save, Plus, Download, Trash2, History } from '@lucide/vue'
+import DocumentHistory from './DocumentHistory.vue'
 import { templates, type Kind } from './types'
 import { useEditor } from './useEditor'
 import MediaLibrary from './MediaLibrary.vue'
 import Sources from './Sources.vue'
 import MarkdownView from './MarkdownView.vue'
 import '../workspace.css'
+const historyOpen = ref(false)
 const props = defineProps<{ kind: Kind }>()
 const {
   report,
   label,
+  busy,
+  dirty,
+  stale,
+  latest,
+  restored,
+  refresh,
   draft,
   list,
   search,
@@ -27,7 +36,7 @@ const {
 <template>
   <section class="rf-stack">
     <h1>{{ report ? '成果中心' : '知识笔记' }}</h1>
-    <div class="rf-grid">
+    <div class="rf-grid" :inert="busy" :aria-busy="busy">
       <aside class="rf-stack">
         <button class="btn primary" @click="select()">
           <Plus />
@@ -63,15 +72,36 @@ const {
             <option :value="null">独立文档</option>
             <option v-for="p in list[2]" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
-          <button class="btn" @click="save()">
+          <button class="btn" :disabled="stale" @click="save()">
             <Save />
             保存{{ label }}
           </button>
-          <button v-if="draft.id" class="icon" aria-label="删除文档" @click="remove">
+          <button v-if="draft.id" class="btn" @click="historyOpen = true">
+            <History />
+            版本历史 · v{{ draft.version }}
+          </button>
+          <button
+            v-if="draft.id"
+            :disabled="stale"
+            class="icon"
+            aria-label="删除文档"
+            @click="remove"
+          >
             <Trash2 />
           </button>
         </div>
-        <p role="status" v-if="status">{{ status }}</p>
+        <div v-if="stale" class="rf-card rf-stack" role="alert">
+          <p>
+            {{
+              latest ? '文档已更新到 v' + latest.version : '文档已移出当前列表'
+            }}。当前输入仍保留在编辑器中。
+          </p>
+          <div class="rf-actions">
+            <button class="btn primary" @click="save(false, true)">另存为副本</button>
+            <button v-if="latest" class="btn" @click="select(latest)">打开最新版本</button>
+          </div>
+        </div>
+        <p v-if="status && !stale" role="status">{{ status }}</p>
         <template v-if="mode === '编辑'">
           <input v-model="draft.title" placeholder="文档标题" class="rf-title" />
           <div v-if="!draft.body" class="rf-actions">
@@ -120,13 +150,22 @@ const {
             <option value="pdf">PDF</option>
             <option value="md">Markdown</option>
           </select>
-          <button class="btn" @click="save(true)">
+          <button class="btn" :disabled="stale" @click="save(true)">
             <Download />
             保存并导出
           </button>
         </div>
       </div>
     </div>
+    <DocumentHistory
+      v-if="historyOpen && draft.id"
+      :id="draft.id"
+      :version="draft.version || 1"
+      :dirty="dirty"
+      @close="historyOpen = false"
+      @restored="restored"
+      @stale="refresh"
+    />
   </section>
 </template>
 <style scoped>

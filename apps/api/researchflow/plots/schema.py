@@ -2,6 +2,15 @@
 
 import sqlite3
 
+STYLE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS plot_styles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    appearance TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+)
+"""
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS saved_plots (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -19,3 +28,7 @@ CREATE TABLE IF NOT EXISTS saved_plots (
 
 def ensure(db: sqlite3.Connection) -> None:
     db.execute(SCHEMA)
+
+
+def ensure_styles(db: sqlite3.Connection) -> None:
+    db.execute(STYLE_SCHEMA)

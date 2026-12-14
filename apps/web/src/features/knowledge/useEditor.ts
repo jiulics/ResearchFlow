@@ -1,14 +1,17 @@
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { json, request, errorText } from '../../api/http'
-import { send, download } from '../shared'
+import { send } from '../shared'
+import { exportVersion } from './history'
+import { useDraft } from './useDraft'
 import { blank, collections, type Kind, type Draft } from './types'
 export function useEditor(props: { kind: Kind }) {
   const route = useRoute()
+  const router = useRouter()
   const report = props.kind === 'report',
     label = report ? '报告' : '笔记'
-  const items = ref<Draft[]>([]),
-    draft = ref<Draft>(blank(props.kind))
+  const items = ref<Draft[]>([])
+  const busy = ref(true)
   const list = ref<Awaited<ReturnType<typeof collections>>>([[], [], [], []])
   const search = ref(''),
     mode = ref('编辑'),
@@ -19,7 +22,7 @@ export function useEditor(props: { kind: Kind }) {
       (x.title + x.body).toLowerCase().includes(search.value.toLowerCase()),
     ),
   )
-  const storage = 'rf.draft.' + props.kind
+  const { draft, dirty, stale, latest, setDraft, resume } = useDraft(props.kind, items, status)
   const links = computed(() => [
     {
       field: 'papers' as const,
@@ -29,67 +32,101 @@ export function useEditor(props: { kind: Kind }) {
     { field: 'runs' as const, label: '实验', options: list.value[1] },
     { field: 'tags' as const, label: '标签', options: list.value[3] },
   ])
-  let saved = ''
   function select(item = blank(props.kind), force = false) {
-    if (!force && saved && JSON.stringify(draft.value) !== saved && !confirm('放弃本次修改？'))
-      return
-    saved = JSON.stringify(item)
-    draft.value = JSON.parse(saved)
+    if (!force && (busy.value || (dirty.value && !confirm('放弃本次修改？')))) return
+    setDraft(item)
+    if (route.query.id && Number(route.query.id) !== item.id) {
+      router.replace({ query: { ...route.query, id: item.id } })
+    }
     status.value = ''
     mode.value = '编辑'
   }
   async function load() {
     items.value = await json('/documents?kind=' + props.kind)
   }
-  onMounted(async () => {
+  async function refresh() {
     try {
       await load()
-      list.value = await collections()
-      const cached = sessionStorage.getItem(storage)
-      const item = items.value.find((d) => d.id === Number(route.query.id))
-      select(item || items.value[0], true)
-      if (!item && cached) draft.value = JSON.parse(cached)
-    } catch (e) {
-      status.value = errorText(e)
-    }
-  })
-  watch(draft, (value) => sessionStorage.setItem(storage, JSON.stringify(value)), { deep: true })
-  watch(
-    () => route.query.id,
-    (id) => select(items.value.find((d) => d.id === Number(id))),
-  )
-  async function save(exporting = false) {
-    const id = draft.value.id
-    if (!draft.value.title.trim()) {
-      status.value = '请输入标题'
-      return
-    }
-    try {
-      const result = await send<Draft>(
-        id ? '/documents/' + id : '/documents',
-        draft.value,
-        id ? 'PUT' : 'POST',
-      )
-      select(result, true)
-      await load()
-      status.value = '已保存'
-      if (exporting)
-        await download(
-          '/documents/' + result.id + '/export?format=' + format.value,
-          result.title + '.' + format.value,
-        )
     } catch (e) {
       status.value = errorText(e)
     }
   }
-  async function remove() {
-    if (!confirm('删除《' + draft.value.title + '》？')) return
+  async function refreshConflict(id: number) {
     try {
-      await request('/documents/' + draft.value.id, { method: 'DELETE' })
+      // Fetch this draft first so a library merge becomes a visible revision.
+      const current = await json<Draft>('/documents/' + id)
+      if (current.kind === props.kind) {
+        items.value = items.value.map((item) => (item.id === id ? current : item))
+        if (stale.value) list.value = await collections()
+        return
+      }
+    } catch {
+      // A document removed in another window is absent from the refreshed list.
+    }
+    await refresh()
+  }
+  onMounted(async () => {
+    try {
+      await load()
+      resume(Number(route.query.id))
+      list.value = await collections()
+    } catch (e) {
+      status.value = errorText(e)
+    } finally {
+      busy.value = false
+    }
+  })
+  watch(
+    () => route.query.id,
+    (id) => {
+      if (id && Number(id) !== draft.value.id) select(items.value.find((d) => d.id === Number(id)))
+    },
+  )
+  async function save(exporting = false, copy = false) {
+    if (busy.value) return
+    if (!draft.value.title.trim()) {
+      status.value = '请输入标题'
+      return
+    }
+    const data = copy ? duplicate(draft.value) : draft.value
+    const id = data.id
+    busy.value = true
+    try {
+      const result = await send<Draft & { id: number; version: number }>(
+        id ? '/documents/' + id : '/documents',
+        data,
+        id ? 'PUT' : 'POST',
+      )
+      select(result, true)
+      status.value = copy ? '当前修改已另存为副本' : '已保存'
+      await refresh()
+      if (exporting) await exportVersion(result.id, result.version, result.title, format.value)
+    } catch (e) {
+      status.value = errorText(e)
+      if (id) await refreshConflict(id)
+    } finally {
+      busy.value = false
+    }
+  }
+  function restored(item: Draft) {
+    select(item, true)
+    status.value = '已恢复为新版本 v' + item.version
+    refresh()
+  }
+  async function remove() {
+    if (busy.value || !confirm('删除《' + draft.value.title + '》和全部历史版本？')) return
+    busy.value = true
+    try {
+      await request('/documents/' + draft.value.id + '?expected_version=' + draft.value.version, {
+        method: 'DELETE',
+      })
       await load()
       select(items.value[0], true)
     } catch (e) {
       status.value = errorText(e)
+      if (draft.value.id) await refreshConflict(draft.value.id)
+    } finally {
+      busy.value = false
     }
   }
   function references() {
@@ -108,7 +145,12 @@ export function useEditor(props: { kind: Kind }) {
   return {
     report,
     label,
-    items,
+    busy,
+    dirty,
+    stale,
+    latest,
+    refresh,
+    restored,
     draft,
     list,
     search,
@@ -122,4 +164,9 @@ export function useEditor(props: { kind: Kind }) {
     remove,
     references,
   }
+}
+
+function duplicate(draft: Draft): Draft {
+  const { id, version, ...data } = draft
+  return { ...data, title: data.title.slice(0, 495) + '（副本）' }
 }

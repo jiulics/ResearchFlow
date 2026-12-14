@@ -1,0 +1,97 @@
+.revision-dialog {
+  margin: auto;
+  width: min(980px, 94vw);
+  height: min(760px, 88dvh);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: 0 16px 70px rgb(7 20 38 / 22%);
+}
+.revision-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.revision-dialog::backdrop {
+  background: rgb(12 24 45 / 40%);
+}
+header,
+footer {
+  padding: 14px 20px;
+}
+header {
+  border-bottom: 1px solid var(--edge);
+}
+header button,
+footer .primary {
+  margin-left: auto;
+}
+footer {
+  border-top: 1px solid var(--edge);
+}
+footer p {
+  margin: 0 0 8px;
+  color: var(--body);
+}
+.revision-content {
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+  min-height: 0;
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  padding: 12px;
+  background: var(--soft);
+}
+nav button,
+.revision-preview > * {
+  flex: none;
+}
+nav small {
+  margin-left: 6px;
+  color: var(--blue);
+}
+nav span,
+nav time {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+small,
+time {
+  font-size: 12px;
+  color: var(--muted);
+}
+.revision-preview {
+  padding: 22px;
+  overflow: auto;
+}
+@media (max-width: 680px) {
+  .revision-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  header,
+  footer,
+  .revision-preview {
+    padding: 12px;
+  }
+  nav {
+    flex-direction: row;
+    padding: 8px;
+  }
+  nav button.rf-card {
+    width: 162px;
+    padding: 8px;
+  }
+  footer .primary {
+    margin-left: 0;
+  }
+}
