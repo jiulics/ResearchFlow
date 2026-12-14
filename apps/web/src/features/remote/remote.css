@@ -24,8 +24,7 @@
 }
 .remote-workspace label.auto,
 .remote-workspace article > span,
-.remote-workspace label > span,
-.remote-workspace .gpu > span {
+.remote-workspace label > span {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -46,8 +45,7 @@
   gap: 16px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.remote-workspace .resources article,
-.remote-workspace .gpu {
+.remote-workspace .resources article {
   background: var(--soft);
   padding: 16px 20px;
   border-radius: 10px;
@@ -71,16 +69,6 @@
 }
 .remote-workspace progress::-webkit-progress-value {
   background: var(--blue);
-}
-.remote-workspace .gpu {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 1fr auto 28% auto;
-  gap: 16px;
-  font-size: 14px;
-}
-.remote-workspace .gpu progress::-webkit-progress-value {
-  background: var(--teal);
 }
 .remote-workspace details.panel > summary {
   font-weight: 650;
@@ -121,19 +109,24 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 850px) {
-  .remote-workspace .setup,
-  .remote-workspace .resources {
+  .remote-workspace .setup {
     grid-template-columns: minmax(0, 1fr);
   }
-  .remote-workspace .gpu {
-    grid-template-columns: 1fr auto;
+  .remote-workspace .resources {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .remote-workspace .resources article {
+    padding: 12px;
+  }
+  .remote-workspace .resources article:last-child {
+    grid-column: 1/-1;
   }
   .remote-workspace .panel {
     padding: 14px;
   }
 }
 @media (max-width: 480px) {
-  .remote-workspace .gpu,
   .remote-workspace .field-pair {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -1,10 +1,12 @@
-import { ref, computed, onBeforeUnmount, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { json, request, errorText } from '../../api/http'
 import { send } from '../shared'
 import { current, follow, type LogView } from './follow'
 import { clearReminders, observe } from './reminders/session'
 import { useReminders } from './reminders/useReminders'
+import { useSampling } from './resources/useSampling'
+import { saveLimits } from './resources/limits'
 import { endpoint, type Profile, type Job, type Sample, type Action } from './types'
 
 export function useRemote() {
@@ -13,17 +15,14 @@ export function useRemote() {
   const servers = ref<Profile[]>([])
   const selected = ref(0)
   const active = computed(() => servers.value.find((item) => item.id === selected.value))
-  const history = ref<Sample[]>([])
-  const data = computed(() => history.value.at(-1))
   const jobs = ref<Job[]>([])
   useReminders(selected, jobs)
   const log = ref<LogView>()
   const busy = ref(false)
-  const automatic = ref(false)
   const error = ref('')
   const creating = ref(false)
   const base = computed(() => '/servers/' + selected.value)
-  let timer: number | undefined
+  const { history, data, automatic, sample, source, reset } = useSampling(base, execute)
 
   async function execute(fn: () => Promise<void>) {
     if (busy.value) return
@@ -39,10 +38,9 @@ export function useRemote() {
   }
   async function select(id: number) {
     focusedJob.value = ''
-    history.value = []
+    reset()
     log.value = undefined
     jobs.value = []
-    automatic.value = false
     selected.value = id
     if (id) {
       jobs.value = await json<Job[]>(base.value + '/jobs')
@@ -66,14 +64,9 @@ export function useRemote() {
     return execute(async () => {
       await request(base.value, { method: 'DELETE' })
       clearReminders(selected.value)
+      saveLimits(selected.value)
       servers.value = servers.value.filter((s) => s.id !== selected.value)
       await select(servers.value[0]?.id || 0)
-    })
-  }
-  function sample() {
-    return execute(async () => {
-      const latest = await send<Sample>(base.value + '/sample', {})
-      history.value = [...history.value.slice(-239), latest]
     })
   }
   function submit(form: FormData) {
@@ -122,16 +115,6 @@ export function useRemote() {
       }
     })
   }
-  watch(automatic, (on) => {
-    window.clearInterval(timer)
-    if (on) {
-      void sample()
-      timer = window.setInterval(() => {
-        if (!document.hidden) void sample()
-      }, 30000)
-    }
-  })
-  onBeforeUnmount(() => window.clearInterval(timer))
   async function openLink(location: string) {
     const { server, job } = route.query
     creating.value = false
@@ -174,6 +157,7 @@ export function useRemote() {
     active,
     creating,
     data,
+    source,
     history,
     jobs,
     focusedJob,

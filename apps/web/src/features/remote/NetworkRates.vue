@@ -54,7 +54,12 @@ function speed(value?: number | null) {
       </span>
     </div>
     <details>
-      <summary>网卡速率历史 · 本次采样 {{ (latest?.network_seconds || 0).toFixed(2) }} 秒</summary>
+      <summary>
+        网卡速率历史
+        <template v-if="latest?.network_seconds != null">
+          · 本次采样 {{ latest.network_seconds.toFixed(2) }} 秒
+        </template>
+      </summary>
       <div class="records">
         <div class="row" v-for="(entry, i) in previous" :key="i">
           <small>{{ new Date(entry.at).toLocaleString() }}</small>

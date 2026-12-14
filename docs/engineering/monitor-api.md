@@ -15,6 +15,8 @@
 
 ## 采样字段
 
+- 主机的 `sampled_at` 是本地工作台收到采样后记录的时间。`cpu` 为使用率百分比。`memory.used, memory.total` 单位为 KiB，`disk.used, disk.total, disk.free` 单位为字节，`disk.free` 取主目录所在文件系统的可用空间，扣除保留块。
+- `gpus` 按设备返回 `index, name, util, used, total, free`。其中 `util` 是 GPU 利用率百分比，显存 `used, total, free` 单位为 MiB，`free` 直接来自 `nvidia-smi` 的 `memory.free`。无法获取时相应字段为 `null`，旧记录可能无 `free` 字段。接口中数值 0 表示实际测得为零。
 - 主机的 `network` 是网卡记录数组，每项含 `name, rx_bytes_per_second, tx_bytes_per_second`。速率取两次读取 `/proc/net/dev` 的计数差除以实际单调时钟间隔 `network_seconds`。只列两次均可见的非回环网卡，计数回退的方向返回 `null`。旧记录可能不含网络字段。
 - `watch` 含 `id, server_id, name, pid, log_path, created_at, latest`。身份核验材料留在本地数据库中。进程采样的 `sampled_at` 采用 UTC 时间，`state` 为 `observed` 时提供 Linux 状态码 `process_state`、单核百分比 `cpu`、常驻内存字节数 `rss`、线程数 `threads` 和 `gpus`。
 - 每个 GPU 计算记录含 `uuid, used_mib`。仅当可确认主机 PID 命名空间且 NVIDIA 计算进程表明确匹配所选 PID 时关联显卡。空数组表示此次未匹配，`null` 表示无法核实。驱动未提供显存数值时 `used_mib` 为 `null`。

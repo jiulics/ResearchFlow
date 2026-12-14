@@ -37,8 +37,12 @@ def network(before, after, seconds):
              'tx_bytes_per_second':per_second(before[name][1], after[name][1])}
             for name in sorted(before.keys() & after.keys())]
 
+def amount(text):
+    text = text.strip()
+    return int(text) if text.isdigit() else None
+
 def gpus():
-    fields = 'index,name,utilization.gpu,memory.used,memory.total'
+    fields = 'index,name,utilization.gpu,memory.used,memory.total,memory.free'
     try:
         output = subprocess.check_output(['nvidia-smi', '--query-gpu='+fields,
             '--format=csv,noheader,nounits'], text=True, stderr=subprocess.DEVNULL, timeout=5)
@@ -46,12 +50,19 @@ def gpus():
         return []
     cards = []
     for row in csv.reader(output.splitlines(), skipinitialspace=True):
-        if len(row) == 5:
-            index, name, util, used, total = row
-            cards.append({'index':index,'name':name,'util':int(util) if util.isdigit() else None,
-                          'used':int(used) if used.isdigit() else None,
-                          'total':int(total) if total.isdigit() else None})
+        if len(row) == 6:
+            index, name, util, used, total, free = row
+            cards.append({'index':index, 'name':name, 'util':amount(util),
+                          'used':amount(used), 'total':amount(total), 'free':amount(free)})
     return cards
+
+def home_disk():
+    try:
+        disk = shutil.disk_usage(os.path.expanduser('~'))
+    except OSError:
+        return {'used':None, 'total':None, 'free':None}
+    # Unprivileged free space excludes reserved filesystem blocks.
+    return {'used':disk.used, 'total':disk.total, 'free':disk.free}
 
 start, idle = counters()
 prior = interfaces()
@@ -63,10 +74,11 @@ end, idle_end = counters()
 cpu = round(100*(1-(idle_end-idle)/(end-start)),1) if end>start else None
 with open('/proc/meminfo') as f:
     mem = {line.split(':')[0]: int(line.split()[1]) for line in f}
-disk = shutil.disk_usage(os.path.expanduser('~'))
+total, available = mem.get('MemTotal'), mem.get('MemAvailable')
+used = total-available if total and available is not None else None
 print(json.dumps({'cpu':cpu, 'network':network(prior, current, seconds),
-    'network_seconds':seconds, 'memory':{'used':mem['MemTotal']-mem['MemAvailable'],
-    'total':mem['MemTotal']},'disk':{'used':disk.used,'total':disk.total},'gpus':gpus()}))
+    'network_seconds':seconds, 'memory':{'used':used, 'total':total},
+    'disk':home_disk(),'gpus':gpus()}))
 """
 
 

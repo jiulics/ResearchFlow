@@ -14,6 +14,7 @@ const {
   active,
   creating,
   data,
+  source,
   history,
   jobs,
   focusedJob,
@@ -94,7 +95,13 @@ function addServer() {
             </button>
           </div>
         </section>
-        <MetricsPanel :key="'metrics-' + active.id" :data="data" :history="history" />
+        <MetricsPanel
+          :key="'metrics-' + active.id"
+          :server-id="active.id"
+          :source="source"
+          :data="data"
+          :history="history"
+        />
         <WatchPanel :key="'observe-' + active.id + $route.fullPath" :server-id="active.id" />
         <TrainingForm
           :jobs="jobs"

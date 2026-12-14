@@ -1,10 +1,8 @@
 export type Profile = { id: number; name: string; host: string; username: string; port: number }
-export type Usage = { used: number; total: number }
-export type Card = {
+export type Usage = { used: number | null; total: number | null; free?: number | null }
+export type Card = Usage & {
   index: string
   name: string
-  used: number | null
-  total: number | null
   util: number | null
 }
 export type Sample = {

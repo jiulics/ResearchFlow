@@ -52,7 +52,9 @@ class SyntheticLinux:
             "time": self,
             "sys": SimpleNamespace(stdin=io.StringIO(request)),
             "subprocess": self,
-            "shutil": SimpleNamespace(disk_usage=lambda path: SimpleNamespace(used=5, total=12)),
+            "shutil": SimpleNamespace(
+                disk_usage=lambda path: SimpleNamespace(used=5, total=12, free=4)
+            ),
         }
 
         def provide(name, *args):
