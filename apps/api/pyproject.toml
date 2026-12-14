@@ -1,0 +1,32 @@
+[project]
+name = "researchflow"
+version = "0.1.0"
+description = "Local experiment provenance API for ResearchFlow"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.116,<1",
+    "python-multipart>=0.0.20,<1",
+    "uvicorn>=0.35,<1",
+]
+
+[project.optional-dependencies]
+desktop = [
+    "pywebview>=6,<7 ; sys_platform == 'win32'",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=8.4,<10",
+    "ruff>=0.12,<1",
+]
+package = [
+    "pyinstaller>=6.16,<7 ; sys_platform == 'win32'",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100

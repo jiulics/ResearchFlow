@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:site": "playwright test site.spec.js"
+    "test:site": "playwright test site.spec.js",
+    "test:app": "playwright test --config=workbench.config.js"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1"
