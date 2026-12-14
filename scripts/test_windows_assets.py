@@ -104,6 +104,15 @@ class AssetChecks(unittest.TestCase):
                 self.files[WORKER] = response
                 verify_assets(self.port, INDEX, self.web)
 
+    def test_a_preload_link_cannot_replace_an_entry_script(self):
+        preload = b'<link rel="modulepreload" href="/assets/fragment.js">'
+        index = INDEX.replace(
+            b'<script type="module" src="/assets/index-abc.js"></script>', preload
+        )
+        (self.web / "index.html").write_bytes(index)
+        with self.assertRaisesRegex(RuntimeError, "module or stylesheet"):
+            bundled_paths(self.web, index)
+
     def test_missing_build_or_installed_resources(self):
         with self.assertRaisesRegex(RuntimeError, "does not match"):
             bundled_paths(self.web, INDEX + b"stale")

@@ -19,10 +19,11 @@ def bundled_paths(web: Path, index: bytes) -> list[str]:
     """Derive hashed filenames from this build, not a potentially stale installation."""
     if not (web / "index.html").is_file() or index != (web / "index.html").read_bytes():
         raise RuntimeError("The served workbench does not match this build")
-    entries = re.findall(rb'(?:src|href)=["\']/(assets/[\w.-]+\.(?:css|js))["\']', index)
-    paths = {entry.decode("ascii") for entry in entries}
-    if {Path(path).suffix for path in paths} != {".css", ".js"}:
+    scripts = re.findall(rb'<script\b[^>]*\bsrc=["\']/(assets/[\w.-]+\.js)["\']', index)
+    links = re.findall(rb'<link\b[^>]*\bhref=["\']/(assets/[\w.-]+\.(?:css|js))["\']', index)
+    if not scripts or not any(path.endswith(b".css") for path in links):
         raise RuntimeError("Missing workbench module or stylesheet reference")
+    paths = {entry.decode("ascii") for entry in scripts + links}
     paths.update(OCR)
     for pattern in ("assets/ReaderPage-*.js", "assets/pdf.worker*.mjs", "vendor/pdf/wasm/*.wasm"):
         matches = [item.relative_to(web).as_posix() for item in web.glob(pattern)]
