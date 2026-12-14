@@ -17,6 +17,15 @@ test('capture the three product views from the built-in offline project', async 
   await page.getByRole('link', { name: '从论文开始' }).click({ timeout: 15000 })
   await expect(page.locator('.pdf-sheet .is-target')).toBeVisible({ timeout: 15000 })
   await expect(page.locator('.passage.active textarea')).toHaveValue(/相同的验证集划分/)
+  // Align the previous translation with the top so that both passages are legible.
+  await page.locator('.passage.active').evaluate((current) => {
+    const panel = current.closest('.reader-side')
+    const previous = current.previousElementSibling
+    if (panel && previous) {
+      panel.scrollTop +=
+        previous.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8
+    }
+  })
   await capture('reading')
   await next('阅读笔记')
   await expect(page.getByLabel('Markdown 正文')).toHaveValue(/训练种子/)
