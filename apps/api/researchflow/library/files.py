@@ -1,6 +1,6 @@
 """Parse PDFs locally and keep each byte-for-byte version in SQLite."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 from io import BytesIO
 from pathlib import PureWindowsPath
@@ -12,6 +12,7 @@ from pypdf import PdfReader
 from ..middleware import MAX_FILE_BYTES
 from ..store import NotFound
 from ..workspace.links import now, update
+from .attachment_hints import pdf_identifiers
 from .merges import active_id
 
 
@@ -23,6 +24,8 @@ class Document:
     page_count: int
     title: str
     authors: list[str]
+    dois: list[str] = field(default_factory=list)
+    arxiv_ids: list[str] = field(default_factory=list)
 
 
 def read_upload(file: UploadFile, limit: int = MAX_FILE_BYTES) -> tuple[str, bytes]:
@@ -35,7 +38,12 @@ def read_upload(file: UploadFile, limit: int = MAX_FILE_BYTES) -> tuple[str, byt
     return filename, content
 
 
-def parse_pdf(file: UploadFile) -> Document:
+def check_digest(actual: str, expected: str | None) -> None:
+    if expected is not None and expected != actual:
+        raise HTTPException(409, "所选文件已改变，请重新选择并核对配对结果")
+
+
+def parse_pdf(file: UploadFile, *, preview: bool = False) -> Document:
     filename, content = read_upload(file)
     if b"%PDF-" not in content[:1024] or not filename.lower().endswith(".pdf"):
         raise HTTPException(422, "文件不是有效 PDF")
@@ -54,6 +62,7 @@ def parse_pdf(file: UploadFile) -> Document:
         raise HTTPException(422, "PDF 损坏或无法解析") from exc
     if count < 1:
         raise HTTPException(422, "PDF 没有可阅读的页面")
+    dois, arxiv_ids = pdf_identifiers(reader, filename) if preview else ([], [])
     return Document(
         filename,
         content,
@@ -61,6 +70,8 @@ def parse_pdf(file: UploadFile) -> Document:
         count,
         title[:500] or PureWindowsPath(filename).stem,
         [author] if author else [],
+        dois,
+        arxiv_ids,
     )
 
 

@@ -1,5 +1,6 @@
 """Zotero-compatible reference exchange, plus opt-in DOI and arXiv queries."""
 
+from hashlib import sha256
 from sqlite3 import Connection
 from typing import Annotated, Literal
 
@@ -9,12 +10,13 @@ from pydantic import BaseModel, ConfigDict
 from ..middleware import MAX_CSV_BYTES
 from ..store import database
 from ..workspace.projects import Key
-from .files import read_upload
+from .files import check_digest, read_upload
 from .filter_sql import matching_ids
 from .formats import decode, encode
 from .listing import get_papers
 from .lookup import lookup
 from .organize import Filters
+from .pairing import parse_targets, preview, reuse_paper
 from .papers import list_papers, upsert_paper
 
 Format = Literal["bibtex", "ris", "json", "csl-json"]
@@ -27,6 +29,7 @@ class Export(BaseModel):
 
 
 router = APIRouter(prefix="/api/bibliography", tags=["Bibliography"])
+router.post("/preview")(preview)
 
 
 @router.get("/lookup")
@@ -48,23 +51,33 @@ def import_bibliography(
     folder_id: int | None = Form(None),
     tag_id: list[Key] | None = Form(None),
     summary: bool = False,
+    with_ids: bool = False,
+    targets: str | None = Form(None),
+    expected_sha256: str | None = Form(None),
 ) -> dict:
     filename, content = read_upload(file, MAX_CSV_BYTES)
+    if expected_sha256 is not None:
+        check_digest(sha256(content).hexdigest(), expected_sha256)
     try:
         entries = decode(filename, content)
     except Exception as exc:
         raise HTTPException(422, "书目解析失败，请检查文件编码、格式和文献标题") from exc
+    choices = parse_targets(targets, len(entries))
     ids = []
     tag_ids = {}
     count = 0
     with database() as db:
-        for entry, tags in entries:
+        for index, (entry, tags) in enumerate(entries):
             if project_id is not None:
                 entry.project_ids = [project_id]
             if folder_id is not None:
                 entry.folder_ids = [folder_id]
             entry.tag_ids = tag_id or []
-            match = upsert_paper(db, entry)
+            match = (
+                reuse_paper(db, entry, choices[index])
+                if index in choices
+                else upsert_paper(db, entry)
+            )
             count += int(not match.duplicate)
             ids.append(match.key)
             if tags and not match.trashed:
@@ -73,6 +86,8 @@ def import_bibliography(
                     [(match.key, _tag_id(db, tag_ids, tag)) for tag in tags],
                 )
         result = {"imported": count, "duplicates": len(ids) - count}
+        if with_ids:
+            result["paper_ids"] = ids
         if not summary:
             result["papers"] = get_papers(db, ids)
         return result

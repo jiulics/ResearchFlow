@@ -23,7 +23,7 @@ def author_name(person: str | dict) -> str:
     return person.get("literal") or person.get("name") or ", ".join(p for p in [last, first] if p)
 
 
-def _fields(entry: dict) -> tuple[PaperData, list[str]]:
+def fields(entry: dict) -> tuple[PaperData, list[str]]:
     authors = (
         entry.get("author")
         or entry.get("authors")
@@ -75,7 +75,7 @@ def _fields(entry: dict) -> tuple[PaperData, list[str]]:
     return data, list(dict.fromkeys(t.strip() for t in tags if t and t.strip()))
 
 
-def decode(filename: str, content: bytes) -> list[tuple[PaperData, list[str]]]:
+def raw_entries(filename: str, content: bytes) -> list[dict]:
     text = content.decode("utf-8-sig")
     suffix = filename.lower().rsplit(".", 1)[-1]
     if suffix in {"bib", "bibtex"}:
@@ -83,7 +83,7 @@ def decode(filename: str, content: bytes) -> list[tuple[PaperData, list[str]]]:
         parser.ignore_nonstandard_types = False
         entries = bibtexparser.loads(text, parser=parser).entries
     elif suffix == "ris":
-        entries = rispy.loads(text)
+        entries = rispy.loads(text, list_tags=[*rispy.LIST_TYPE_TAGS, "L1", "L2"])
     elif suffix == "json":
         entries = json.loads(text)
         if isinstance(entries, dict):
@@ -92,7 +92,11 @@ def decode(filename: str, content: bytes) -> list[tuple[PaperData, list[str]]]:
         raise ValueError("仅支持 BibTeX、RIS 及 JSON 书目")
     if not isinstance(entries, list) or not entries:
         raise ValueError("没有可导入的书目")
-    return [_fields(item) for item in entries]
+    return entries
+
+
+def decode(filename: str, content: bytes) -> list[tuple[PaperData, list[str]]]:
+    return [fields(item) for item in raw_entries(filename, content)]
 
 
 def _csl(item: dict) -> dict:

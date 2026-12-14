@@ -8,7 +8,7 @@ from ..store import database
 from ..workspace.links import associate, now, require, update
 from ..workspace.projects import Key
 from . import organize, search
-from .files import add_version, get_pdf, parse_pdf, version_info
+from .files import add_version, check_digest, get_pdf, parse_pdf, version_info
 from .merges import active_id, undo
 from .models import PaperData, PaperEdit
 from .papers import create_paper, edit_paper, get_paper, is_trashed, list_papers, upsert_paper
@@ -47,13 +47,21 @@ def import_pdf(
     folder_id: int | None = Form(None),
     title: str | None = Form(None, max_length=500),
     tag_id: list[Key] | None = Form(None),
+    paper_id: Key | None = Form(None),
+    expected_sha256: str | None = Form(None),
 ) -> dict:
     doc = parse_pdf(file)
+    check_digest(doc.sha256, expected_sha256)
     with database() as db:
         duplicate = db.execute(
             "SELECT paper_id FROM paper_versions WHERE sha256=?", (doc.sha256,)
         ).fetchone()
-        if duplicate:
+        if paper_id is not None:
+            if require(db, "papers", paper_id)["deleted_at"]:
+                raise HTTPException(409, "请先恢复回收站中的文献，再添加 PDF")
+            key = paper_id
+            add_version(db, key, doc)
+        elif duplicate:
             key = active_id(db, duplicate[0])
             if is_trashed(db, key):
                 return {**get_paper(db, key), "duplicate": True}
