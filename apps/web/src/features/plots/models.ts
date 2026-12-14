@@ -22,7 +22,25 @@ export type Style = {
   dpi: number
 }
 export type Plot = Style & { series: Series[]; metric: string }
+export type Conditions = {
+  dataset: string | null
+  evaluation: string | null
+  seed: number | null
+  fold?: number | null
+  link_seed?: number | null
+  resampling_seed?: number | null
+}
+type PointContext = {
+  epoch_range?: [number, number] | null
+  reasons?: string[]
+}
 export type Member = { id: number; step: number | null }
+export type StatisticMember = Member & Conditions & { included?: boolean }
+
+export function rangeLabel(range: PointContext['epoch_range']) {
+  if (!range) return '—'
+  return range[0] === range[1] ? String(range[0]) : range[0] + ' – ' + range[1]
+}
 export type Observation = { epoch: number; raw: number | null; processed: number | null }
 export type Version = {
   id: number
@@ -31,18 +49,16 @@ export type Version = {
   created_at: string
   metric: string
   config: Plot
-  sources: {
-    id: number
-    name: string
-    filename: string
-    sha256: string
-    first: number | null
-    last: number | null
-    n: number
-    seed: number | null
-    dataset: string | null
-    evaluation: string | null
-  }[]
+  sources: (Conditions &
+    PointContext & {
+      id: number
+      name: string
+      filename: string
+      sha256: string
+      first: number | null
+      last: number | null
+      n: number
+    })[]
 }
 export const kinds = {
   line: '曲线图',
@@ -61,6 +77,12 @@ export const supportsIntervals = (kind: Style['kind']) => ['line', 'bar', 'scatt
 export const reduced = (kind: Style['kind']) => kind === 'bar' || kind === 'box'
 export const number = (value: number | null) =>
   value === null ? '—' : String(Number(value.toPrecision(7)))
+export function intervalText(bounds: [number, number] | null) {
+  if (!bounds) return '—'
+  const [low, high] = bounds.map(number)
+  const narrowed = low === high && bounds[0] !== bounds[1]
+  return '[' + (narrowed ? bounds : [low, high]).join(', ') + ']'
+}
 export type Preview = {
   fonts: string[]
   scale: {
@@ -73,9 +95,9 @@ export type Preview = {
     steps?: number[]
   }
   image: string
-  statistics: {
+  statistics: (PointContext & {
     label: string
-    members: Member[]
+    members: StatisticMember[]
     n: number
     mean: number | null
     quartiles: (number | null)[] | null
@@ -85,7 +107,7 @@ export type Preview = {
     half_width: number | null
     inference: string
     step: number | null
-  }[]
+  })[]
   warnings: string[]
 }
 export const formats = ['svg', 'pdf', 'png', 'tiff', 'xlsx']

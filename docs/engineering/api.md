@@ -112,6 +112,8 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 
 `normalize` 启用逐实验 Min–Max 归一化，随后按 `smoothing` 窗口做滑动平均，取值 1 至 101，默认 1。样式字段包括 `title`、`xlabel`、`ylabel`、`palette`、`legend`、`grid`、`markers`、`font_size`、`line_width`。`width` 和 `height` 以英寸计，`dpi` 取 96、150、300 或 600，栅格图最多 3200 万像素。
 
+分组预览按实际参与计算的样本返回轮次范围 `epoch_range`、独立性判断和原因。重复文件、重复训练种子、不同折次或评估条件冲突时保留描述统计，`sem` 和 `ci95` 返回 `null`。样本设置和来源见[绘图指南](../guides/plotting.md)。
+
 ## 项目、分类与计划
 
 另见[项目首页和工作台](projects-api.md)，了解按版本记录的阅读进度、项目资源和训练任务关联。

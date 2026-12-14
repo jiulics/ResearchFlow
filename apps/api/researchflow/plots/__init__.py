@@ -9,6 +9,7 @@ from .distributions import quartiles
 from .models import Export, Plot
 from .render import render
 from .saved import router as saved_router
+from .source_conditions import source_fields
 from .statistics import aggregate, read, representative
 from .styles import router as styles_router
 from .workbook import workbook
@@ -34,6 +35,7 @@ def preview(plot: Plot) -> dict:
     for trace in data.traces:
         i = next((j for j in reversed(range(len(trace.counts))) if trace.counts[j]), -1)
         step = trace.steps[i] if i >= 0 and (not plot.reduced or plot.summary == "epoch") else None
+        band = trace.intervals[i]
         stats.append(
             {
                 "label": trace.label,
@@ -41,6 +43,8 @@ def preview(plot: Plot) -> dict:
                 "members": [
                     {
                         "id": member.run["id"],
+                        **source_fields(member.run),
+                        "included": member.run["id"] in band.assessment.ids,
                         "step": representative(plot, member)[0] if plot.reduced else step,
                     }
                     for member in trace.members
@@ -48,11 +52,13 @@ def preview(plot: Plot) -> dict:
                 "step": step,
                 "n": trace.counts[i],
                 "mean": trace.means[i],
-                "sd": trace.intervals[i].sd,
-                "sem": trace.intervals[i].sem,
-                "ci95": trace.intervals[i].ci95,
-                "half_width": trace.intervals[i].half_width,
-                "inference": trace.intervals[i].status,
+                "sd": band.sd,
+                "sem": band.sem,
+                "ci95": band.ci95,
+                "half_width": band.half_width,
+                "inference": band.status,
+                "reasons": band.assessment.reasons,
+                "epoch_range": trace.epoch_range,
             }
         )
     stack = fonts.families(plot)

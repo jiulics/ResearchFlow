@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { defaults } from '../src/features/plots/models'
+import { defaults, intervalText } from '../src/features/plots/models'
 import { appearance } from '../src/features/plots/publication'
 
 describe('Named publication presets', () => {
@@ -48,5 +48,15 @@ describe('Named publication presets', () => {
     applied.palette[1] = '#abcdef'
     expect(preset.palette).toEqual(defaults().palette)
     expect(applied.font_family).toBe('serif')
+  })
+})
+
+describe('Interval labels', () => {
+  it('preserves narrow nonzero intervals instead of rounding them to a single point', () => {
+    const limits: [number, number] = [0.8999999982937948, 0.900000023706205]
+    expect(intervalText(limits)).toBe('[0.8999999982937948, 0.900000023706205]')
+    expect(intervalText([0.9, 0.9])).toBe('[0.9, 0.9]')
+    expect(intervalText([0, 0.123456789])).toBe('[0, 0.1234568]')
+    expect(intervalText(null)).toBe('—')
   })
 })

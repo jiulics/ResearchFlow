@@ -7,7 +7,7 @@ from statistics import stdev
 
 from fastapi import HTTPException
 
-from ..schemas import Run
+from .source_conditions import Assessment
 
 CAPTIONS = {"sd": "Mean ± SD", "sem": "Mean ± SEM", "ci95": "Mean · 95% CI (Student t)"}
 
@@ -38,30 +38,30 @@ def t975(df: int) -> float:
 
 @dataclass(frozen=True, slots=True)
 class Interval:
-    status: str
+    assessment: Assessment
     sd: float | None = None
     sem: float | None = None
     ci95: tuple[float, float] | None = None
     half_width: float | None = None
 
+    @property
+    def status(self) -> str:
+        return self.assessment.status
 
-INSUFFICIENT = Interval("insufficient_n")
 
-
-def uncertainty(mode: str, values: list[float], center: float | None, runs: list[Run]) -> Interval:
+def uncertainty(
+    mode: str, values: list[float], center: float | None, assessment: Assessment
+) -> Interval:
     n = len(values)
     if n < 2 or center is None:
-        return INSUFFICIENT
+        return Interval(assessment)
     try:
         sd = stdev(values)
     except OverflowError as exc:
         raise HTTPException(422, "数值跨度过大，无法计算样本标准差") from exc
     width = sd if mode == "sd" else None
-    seeds = [run["seed"] for run in runs if run["seed"] is not None]
-    if len(set(seeds)) < len(seeds):
-        return Interval("duplicate_seed", sd, half_width=width)
-    if len({run["sha256"] for run in runs}) < n:
-        return Interval("duplicate_file", sd, half_width=width)
+    if assessment.blocked:
+        return Interval(assessment, sd, half_width=width)
     sem = sd / sqrt(n)
     margin = t975(n - 1) * sem
     bounds = (center - margin, center + margin)
@@ -71,5 +71,4 @@ def uncertainty(mode: str, values: list[float], center: float | None, runs: list
         width = sem
     if mode == "ci95":
         width = margin
-    status = "assumed_independent" if len(seeds) == n else "unverified_seed"
-    return Interval(status, sd, sem, bounds, width)
+    return Interval(assessment, sd, sem, bounds, width)

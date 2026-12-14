@@ -4,6 +4,8 @@ import { Info, LocateFixed } from '@lucide/vue'
 import type { Run } from '../../types/experiment'
 import {
   intervals,
+  intervalText,
+  rangeLabel,
   number,
   kinds,
   reduced,
@@ -11,13 +13,14 @@ import {
   type Preview,
   type Plot,
 } from './models'
+import PlotConditions from './PlotConditions.vue'
 import PlotTrace from './PlotTrace.vue'
 const props = defineProps<{ result: Preview; plot: Plot; runs: Run[] }>()
 const illustration = computed(() => 'data:image/svg+xml;base64,' + props.result.image)
 const series = computed(() => !reduced(props.plot.kind))
 const mode = computed(() => (supportsIntervals(props.plot.kind) ? props.plot.interval : 'sd'))
 function value(row: Preview['statistics'][number]) {
-  if (mode.value === 'ci95') return row.ci95 ? '[' + row.ci95.map(number).join(', ') + ']' : '—'
+  if (mode.value === 'ci95') return intervalText(row.ci95)
   return number(mode.value === 'sem' ? row.sem : row.sd)
 }
 const source = ref<InstanceType<typeof PlotTrace>>()
@@ -95,7 +98,7 @@ function inspect(event: MouseEvent) {
           <tbody>
             <tr v-for="(row, i) in result.statistics" :key="i">
               <td>{{ row.label }}</td>
-              <td>{{ row.step ?? '—' }}</td>
+              <td>{{ row.step ?? rangeLabel(row.epoch_range) }}</td>
               <td>{{ row.n }}</td>
               <td>{{ number(row.mean) }}</td>
               <td v-if="plot.grouped && mode !== 'none'" class="plot-interval">{{ value(row) }}</td>
@@ -109,6 +112,7 @@ function inspect(event: MouseEvent) {
           </tbody>
         </table>
       </div>
+      <PlotConditions v-if="plot.grouped" :rows="result.statistics" :runs="runs" />
       <p v-if="plot.kind === 'box'" class="footnote">
         每次实验贡献一个点。相同组名合并展示中位数和四分位距，须线取 1.5
         倍四分位距内的最远观测。单个观测显示为点。
@@ -123,12 +127,12 @@ function inspect(event: MouseEvent) {
         <template v-if="mode !== 'none'">
           {{ plot.kind === 'line' ? '阴影或孤立点的误差线' : '误差线' }}表示{{
             mode === 'ci95' ? '逐点 95% 均值置信区间' : '均值 ± ' + intervals[mode]
-          }}。 有效数不足 2 时仅显示均值。
+          }}。有效数不足 2 时仅显示均值。
         </template>
         <template v-if="mode === 'sem' || mode === 'ci95'">
           请确认各次训练相互独立{{
             mode === 'ci95' ? '，且组内观测近似正态分布' : ''
-          }}。重复种子或相同文件对应的统计点不估计该范围。
+          }}。重复种子、相同文件或评估条件冲突时，保留均值，省略推断区间。
         </template>
       </p>
       <p class="footnote" v-if="plot.smoothing > 1 || plot.normalize">

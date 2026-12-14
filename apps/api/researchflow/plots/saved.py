@@ -11,7 +11,8 @@ from .. import store
 from .models import Plot
 from .render import render
 from .schema import ensure
-from .statistics import Sample, aggregate, read
+from .source_conditions import EXTRA_FIELDS, source_fields
+from .statistics import Sample, Trace, aggregate, read
 
 router = APIRouter(prefix="/saved")
 COLUMNS = "id,name,version,created_at,metric,config,sources"
@@ -23,14 +24,14 @@ class SaveRequest(BaseModel):
     config: Plot
 
 
-def source_record(sample: Sample) -> dict:
+def source_record(sample: Sample, trace: Trace) -> dict:
     valid = [k for k, value in sample.raw.items() if value is not None]
     return {
         "id": sample.run["id"],
         "name": sample.run["name"],
-        "dataset": sample.run["dataset"],
-        "evaluation": sample.run["evaluation"],
-        "seed": sample.run["seed"],
+        **source_fields(sample.run),
+        "epoch_range": trace.epoch_range,
+        "reasons": trace.reasons,
         "filename": sample.run["filename"],
         "sha256": sample.run["sha256"],
         "first": valid[0] if valid else None,
@@ -45,6 +46,10 @@ def unpack(row: sqlite3.Row) -> dict:
     item["config"].setdefault("interval", "sd")
     item["config"].setdefault("font_family", "auto")
     item["sources"] = json.loads(item["sources"])
+    for source in item["sources"]:
+        for key in (*EXTRA_FIELDS, "epoch_range"):
+            source.setdefault(key, None)
+        source.setdefault("reasons", [])
     return item
 
 
@@ -61,7 +66,8 @@ def save(body: SaveRequest) -> dict:
     plot = body.config
     data = aggregate(plot, read(plot))
     image = render(plot, data, "png")
-    sources = [source_record(s) for s in data.samples]
+    traces = {m.run["id"]: t for t in data.traces for m in t.members}
+    sources = [source_record(s, traces[s.run["id"]]) for s in data.samples]
     with store.database() as db:
         ensure(db)
         cursor = db.execute(

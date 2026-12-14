@@ -150,6 +150,7 @@
   color: var(--body);
 }
 .plot-table :is(td, th):first-child {
+  min-width: 7em;
   text-align: left;
   overflow-wrap: anywhere;
 }

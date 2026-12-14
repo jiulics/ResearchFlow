@@ -3,7 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { Download, FolderOpen } from '@lucide/vue'
 import { request, errorText } from '../../api/http'
 import type { Run } from '../../types/experiment'
-import { kinds, intervals, supportsIntervals, type Version } from './models'
+import SampleFields from './SampleFields.vue'
+import { kinds, intervals, rangeLabel, supportsIntervals, type Version } from './models'
 const props = defineProps<{ version: Version; runs: Run[] }>()
 defineEmits<{ restore: [] }>()
 const error = ref('')
@@ -75,12 +76,15 @@ watch(
         <dd>{{ s.filename }}</dd>
         <dt>轮次</dt>
         <dd>{{ s.first ?? '—' }} 至 {{ s.last ?? '—' }}</dd>
-        <dt>数据集</dt>
-        <dd>{{ s.dataset || '—' }}</dd>
-        <dt>种子</dt>
-        <dd>{{ s.seed ?? '—' }}</dd>
-        <dt>评估</dt>
-        <dd>{{ s.evaluation || '—' }}</dd>
+        <SampleFields :sample="s" />
+        <template v-if="s.epoch_range">
+          <dt>组内取值轮次</dt>
+          <dd>{{ rangeLabel(s.epoch_range) }}</dd>
+        </template>
+        <template v-if="s.reasons?.length">
+          <dt>统计说明</dt>
+          <dd>{{ s.reasons.join(' · ') }}</dd>
+        </template>
         <dt>SHA-256</dt>
         <dd>
           <code>{{ s.sha256 }}</code>
