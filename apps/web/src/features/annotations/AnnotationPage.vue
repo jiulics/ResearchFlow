@@ -9,7 +9,7 @@ import { useArchive } from './useArchive'
 import '../workspace.css'
 import './archive.css'
 
-const { filters, tags, projects, selected, results, busy, error, load, search, reset } =
+const { filters, tags, projects, selected, results, busy, error, load, reload, search, reset } =
   useArchive()
 const pages = computed(() => Math.ceil(results.value.total / results.value.page_size))
 function pick(label: number) {
@@ -97,7 +97,7 @@ function pick(label: number) {
           :tags="tags"
           :ids="results.items.map((m) => m.id)"
           :loading="busy"
-          @changed="load(results.page)"
+          @changed="reload"
         />
         <div v-if="!results.total && !busy" class="no-annotations">
           <Tags />

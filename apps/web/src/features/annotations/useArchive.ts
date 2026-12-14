@@ -29,7 +29,7 @@ export function useArchive() {
   const busy = ref(false)
   let request = 0
 
-  function params() {
+  function params(page: number) {
     const query = new URLSearchParams()
     if (filters.q.trim()) query.set('q', filters.q.trim())
     if (filters.kind) query.set('kind', filters.kind)
@@ -37,22 +37,27 @@ export function useArchive() {
     if (filters.tag === -1) query.set('untagged', 'true')
     if (filters.tag > 0) query.set('tag_id', String(filters.tag))
     if (filters.order !== 'recent') query.set('order', filters.order)
+    if (page > 1) query.set('page', String(page))
     return query
   }
 
-  async function load(page: number) {
+  let applied = params(Number(route.query.page) || 1)
+
+  // Only a user action changes the URL. A late response must not cancel opening the reader.
+  function load(page: number) {
+    applied = params(page)
+    void router.replace({ path: '/annotations', query: Object.fromEntries(applied) })
+    return reload()
+  }
+
+  async function reload() {
     const token = ++request
     error.value = ''
     busy.value = true
-    const query = params()
     try {
-      if (page > 1) query.set('page', String(page))
-      const data = await json<Archive>('/annotations?' + query)
+      const data = await json<Archive>('/annotations?' + applied)
       if (token !== request || route.name !== 'annotations') return
       results.value = data
-      if (data.page > 1) query.set('page', String(data.page))
-      else query.delete('page')
-      await router.replace({ path: '/annotations', query: Object.fromEntries(query) })
     } catch (e) {
       if (token === request) error.value = errorText(e)
     } finally {
@@ -79,11 +84,11 @@ export function useArchive() {
       const [labels, groups] = await Promise.all([libraryApi.tags(), libraryApi.projects()])
       tags.value = labels
       projects.value = groups
-      await load(Number(route.query.page) || 1)
+      await reload()
     } catch (e) {
       error.value = errorText(e)
     }
   })
 
-  return { filters, tags, projects, selected, results, busy, error, load, search, reset }
+  return { filters, tags, projects, selected, results, busy, error, load, reload, search, reset }
 }
