@@ -1,4 +1,4 @@
-"""Upgrade two pinned public baselines on a disposable Windows runner."""
+"""Upgrade pinned public baselines on a disposable Windows runner."""
 
 import json
 import subprocess
@@ -9,21 +9,33 @@ from urllib.request import ProxyHandler, Request, build_opener
 from verify_webview_windows import FIXTURES, runner_temp, verify_window
 from verify_windows import check_project, http_checks, read_ready, verify_shell
 from windows_test_profile import InstalledUser, install_directory
-from windows_upgrade_packages import BASELINES, Baseline, Installer, current_installer, digest
+from windows_upgrade_packages import (
+    BASELINES,
+    Baseline,
+    Installer,
+    current_installer,
+    digest,
+    version_key,
+)
+from windows_upgrade_reader import cache as reader_cache
 
 EXECUTABLES = ("researchflow.exe", "researchflow-service.exe")
 
 
 def records(port: int, secret: str, version: str, seed: bool, runs: tuple[str, ...]) -> dict:
     http_checks(port, secret, runs, current=not seed)
-    headers = {"X-ResearchFlow-Session": secret, "Content-Type": "application/json"}
     opener = build_opener(ProxyHandler({}))
 
-    def query(path, payload=None):
-        body = json.dumps(payload).encode() if payload is not None else None
-        request = Request(f"http://127.0.0.1:{port}/{path}", body, headers)
+    def fetch(path, data=None, *, method=None, mime="application/json"):
+        headers = {"X-ResearchFlow-Session": secret, "Content-Type": mime}
+        if data is not None and not isinstance(data, bytes):
+            data = json.dumps(data).encode()
+        request = Request(f"http://127.0.0.1:{port}/{path}", data, headers, method=method)
         with opener.open(request, timeout=30) as response:
-            return json.load(response)
+            return response.read()
+
+    def query(path, payload=None):
+        return json.loads(fetch(path, payload))
 
     schema = query("openapi.json")
     if schema["info"]["version"] != version:
@@ -51,6 +63,7 @@ def records(port: int, secret: str, version: str, seed: bool, runs: tuple[str, .
         "project": [project[key] for key in ("id", "name", "description", "paper_ids")],
         "reference": [detail[key] for key in ("id", "title", "authors", "doi", "notes")],
         "favorite": bool(detail.get("favorite", False)),
+        "reader": reader_cache(fetch, detail, version, seed=seed),
     }
 
 
@@ -110,7 +123,7 @@ def verify(folder: Path, baseline: Baseline, current: Installer) -> None:
             raise RuntimeError("Upgrade lost the database or left an old executable")
         after = inspect_version(target, user, current.version, False)
         if after != before:
-            raise RuntimeError("Project or reference changed during the upgrade")
+            raise RuntimeError("Project, reference or reader cache changed during the upgrade")
         if verify_window(target, migrated=user) is None:
             raise RuntimeError("Expected a normal window session in the upgraded profile")
         if inspect_version(target, user, current.version, False, FIXTURES) != before:
@@ -130,6 +143,8 @@ def main() -> None:
     if runner is None:
         raise SystemExit("Enable installed WebView checks on a GitHub-hosted Windows runner")
     current = current_installer()
+    if any(version_key(base.version) >= version_key(current.version) for base in BASELINES):
+        raise RuntimeError("The target release must be newer than every upgrade baseline")
     for baseline in BASELINES:
         with tempfile.TemporaryDirectory(dir=runner, prefix="rf-upgrade-研流 ") as tmp:
             verify(Path(tmp), baseline, current)

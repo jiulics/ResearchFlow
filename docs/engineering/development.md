@@ -94,6 +94,10 @@ Remove-Item Env:UV_PROJECT_ENVIRONMENT
 
 在工作台构建和浏览器测试依赖准备好后，进入 `tests/browser` 执行 `npx playwright test --config=showcase/playwright.config.js`。脚本会打开临时示例项目，按引导生成双语阅读、实验对比和报告预览三张截图。检查 `test-results/showcase/` 中的图片后，按文件名更新 `apps/site/assets/workbench/`。
 
+## 同步版本号
+
+在仓库根目录运行 `python scripts/release_version.py`，核对服务、网页、桌面端和扩展的版本及锁文件。准备新版本时运行 `python scripts/release_version.py --set 0.5.0`，把示例版本替换为目标版本。脚本先核对当前各处版本一致，再更新本地项目字段。发布记录和旧版升级基线保留原版本。提交前用 `git diff` 复核，公开下载地址待发布附件验证通过再切换。
+
 ## 更新公开站点
 
 在本机预览，不需要构建前端。

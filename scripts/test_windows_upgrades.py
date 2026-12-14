@@ -46,8 +46,8 @@ class UpgradeTests(unittest.TestCase):
             filename("../9.8.7")
 
     def test_download_is_versioned_and_an_unverified_payload_never_runs(self):
-        self.assertEqual([item.version for item in BASELINES], ["0.2.0", "0.3.0"])
-        self.assertEqual(len({item.sha256 for item in BASELINES}), 2)
+        self.assertEqual([item.version for item in BASELINES], ["0.2.0", "0.3.0", "0.4.0"])
+        self.assertEqual(len({item.sha256 for item in BASELINES}), len(BASELINES))
         for baseline in BASELINES:
             self.assertRegex(baseline.sha256, r"^[0-9a-f]{64}$")
             url = "https://github.com/jiulics/ResearchFlow/releases/download/v" + baseline.version
@@ -68,9 +68,23 @@ class UpgradeTests(unittest.TestCase):
             upgrade.main()
         calls = [call.args for call in verify.call_args_list]
         self.assertEqual([call[1] for call in calls], list(BASELINES))
-        self.assertEqual([call[2] for call in calls], [current, current])
-        self.assertNotEqual(calls[0][0], calls[1][0])
+        self.assertEqual([call[2] for call in calls], [current] * len(BASELINES))
+        self.assertEqual(len({call[0] for call in calls}), len(BASELINES))
         self.assertTrue(all(not folder.exists() for folder, _, _ in calls))
+
+    def test_same_version_or_downgrade_stops_before_any_install(self):
+        for version in ("0.3.9", "0.4.0"):
+            with (
+                self.subTest(version=version),
+                patch.object(upgrade, "runner_temp", return_value=self.root),
+                patch.object(
+                    upgrade, "current_installer", return_value=Installer(version, self.current)
+                ),
+                patch.object(upgrade, "verify") as verify,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "newer"):
+                    upgrade.main()
+                verify.assert_not_called()
 
     def test_default_profile_is_reopened_after_the_upgraded_window_closes(self):
         content = b"synthetic baseline"

@@ -62,7 +62,7 @@ jobs:
       - name: Check Edge compatibility when the runner supports unpacked extensions
         continue-on-error: true
         run: python scripts/verify_capture_windows.py msedge
-      - name: Upgrade 0.2.0 and 0.3.0 to the configured desktop release and reopen each profile
+      - name: Upgrade 0.2.0, 0.3.0 and 0.4.0, then reopen each profile and verify persisted data
         env:
           RF_RUNNER_ENVIRONMENT: ${{ runner.environment }}
           RF_VERIFY_INSTALLED_WEBVIEW: '1'

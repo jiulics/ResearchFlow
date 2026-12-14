@@ -1,6 +1,6 @@
 [project]
 name = "researchflow"
-version = "0.4.0"
+version = "0.5.0"
 license = "Apache-2.0"
 description = "Local experiment provenance API for ResearchFlow"
 requires-python = ">=3.12,<3.14"

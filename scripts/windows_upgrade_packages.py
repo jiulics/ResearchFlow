@@ -14,9 +14,14 @@ ROOT = Path(__file__).resolve().parents[1]
 DOWNLOAD = "https://github.com/jiulics/ResearchFlow/releases/download"
 
 
-def filename(version: str) -> str:
+def version_key(version: str) -> tuple[int, ...]:
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Expected a stable desktop release version")
+    return tuple(map(int, version.split(".")))
+
+
+def filename(version: str) -> str:
+    version_key(version)
     return f"ResearchFlow_{version}_x64-setup.exe"
 
 
@@ -59,6 +64,7 @@ class Baseline:
 BASELINES = (
     Baseline("0.2.0", "cdb31ba8f3da5e97c0392bc9a99d9c638f3c61cd6fa37dbd699625cf29f8d2cc"),
     Baseline("0.3.0", "ef01732896ae4b224766ffb645c0a2cfc5f928b0e5e787c2554cfa6cbf76125a"),
+    Baseline("0.4.0", "d6bfb0833758b584db0b7c5dfc62d65284835f6c3882e24fa154b00ac345124a"),
 )
 
 
