@@ -59,7 +59,8 @@ async function open() {
     status.value = ''
     void reading.record(target, page.value)
     await refresh()
-    await reveal()
+    // resume() already applied the page. Replaying it would clear a faster paragraph highlight.
+    if (route.query.annotation || route.query.origin) await reveal()
     entries.value = await outline(doc.value)
   } catch (e) {
     status.value = errorText(e)
