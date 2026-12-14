@@ -1,6 +1,7 @@
 """Local evidence review and opt-in generation with persistent, inspectable citations."""
 
 import json
+import re
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -18,6 +19,7 @@ class Query(BaseModel):
     runs: list[int] = []
     metric: str = ""
     generate: bool = False
+    training_log: str = Field(default="", max_length=12000)
 
 
 @router.get("")
@@ -32,6 +34,17 @@ def history():
 @router.post("")
 def ask(data: Query):
     sources = evidence.collect(data)
+    if data.training_log.strip():
+        sources.insert(
+            0,
+            dict(
+                kind="log",
+                id=0,
+                label="本次提供的训练日志",
+                text=data.training_log.strip(),
+                path="",
+            ),
+        )
     if not sources:
         raise HTTPException(422, "请先导入资料或调整检索范围和指标。")
     context = [f"[{i}] {item['label']}\n{item['text']}" for i, item in enumerate(sources, 1)]
@@ -46,6 +59,9 @@ def ask(data: Query):
             prompt,
             cfg,
         )
+        citations = [int(n) for n in re.findall(r"\[(\d{1,6})\]", answer)]
+        if not citations or any(n < 1 or n > len(context) for n in citations):
+            answer += "\n\n> 引用编号缺失或超出来源范围，请核对原始片段。"
     else:
         answer = "\n\n".join(item[:430] for item in context)
     with workspace() as db:

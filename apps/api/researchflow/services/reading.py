@@ -8,6 +8,7 @@ from pypdf import PdfReader
 
 from ..library.files import get_pdf, version_info
 from ..library.papers import get_paper
+from .columns import read_columns
 from .database import workspace
 
 router = APIRouter(prefix="/api/reading/{paper_id}/{version_id}")
@@ -39,7 +40,7 @@ def page_text(doc, page, reader=None):
         return dict(found)
     try:
         reader = reader or PdfReader(BytesIO(source(doc)))
-        text = (reader.pages[page - 1].extract_text() or "").strip()
+        text = read_columns(reader.pages[page - 1])
     except Exception as exc:
         raise HTTPException(422, f"第 {page} 页文本提取失败，可尝试 OCR。") from exc
     with workspace() as db:

@@ -8,6 +8,7 @@ import { libraryApi } from '../api/library'
 import { errorText } from '../api/http'
 import type { Paper } from '../types/library'
 import { download } from '../features/shared'
+import SmartCollections from '../components/papers/SmartCollections.vue'
 import PaperEditor from '../components/papers/PaperEditor.vue'
 import PaperFiles from '../components/papers/PaperFiles.vue'
 import LibrarySidebar from '../components/papers/LibrarySidebar.vue'
@@ -16,7 +17,8 @@ import PaperList from '../components/papers/PaperList.vue'
 
 const db = useCatalog()
 const route = useRoute()
-const { search, order, view, project, folder, tag, deleted, navigate, filtered } = usePaperFilters()
+const { search, order, view, project, folder, tag, deleted, navigate, apply, filtered } =
+  usePaperFilters()
 const editor = ref<Paper | null>()
 const details = ref<number>()
 const importing = ref(false)
@@ -98,7 +100,9 @@ onMounted(async () => {
       :folder="folder"
       :tag="tag"
       @navigate="navigate"
-    />
+    >
+      <SmartCollections :filters="{ search, order, view, project, folder, tag }" @apply="apply" />
+    </LibrarySidebar>
     <section class="panel paper-panel">
       <div v-if="view === 'inbox'" class="section-head inbox-tools">
         <h2>收件箱</h2>

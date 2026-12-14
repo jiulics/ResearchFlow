@@ -11,6 +11,7 @@ from fastapi import HTTPException
 
 from . import store, transport
 from .models import Training
+from .sync import Bundle, allowed, stage
 
 TERMINAL = {"succeeded", "failed", "stopped"}
 
@@ -56,7 +57,7 @@ async def launch(
     name: str,
     template: str,
     argv: list[str],
-    files: dict[str, bytes],
+    files: Bundle,
     retry_of: str | None = None,
 ) -> dict:
     check = await conn.run(
@@ -67,9 +68,7 @@ async def launch(
     key = uuid4().hex
     async with conn.start_sftp_client() as sftp:
         directory = await _working_directory(sftp, key)
-        for filename, data in files.items():
-            async with sftp.open(directory + "/" + filename, "xb") as remote:
-                await remote.write(data)
+        await stage(conn, sftp, directory, files)
     item = {
         "id": key,
         "name": name,
@@ -77,7 +76,7 @@ async def launch(
         "directory": directory,
         "template": template,
         "argv": argv,
-        "files": {n: sha256(data).hexdigest() for n, data in files.items()},
+        "files": files.hashes(),
         "retry_of": retry_of,
     }
     store.insert(item)
@@ -91,8 +90,11 @@ async def launch(
     return store.transition(key, "submitted")
 
 
-async def submit(server_id: int, body: Training, files: dict[str, bytes]) -> dict:
-    argv = body.argv(list(files))
+async def submit(server_id: int, body: Training, files: Bundle) -> dict:
+    names = list(files.hashes())
+    if not all(allowed(name) for name in names):
+        raise HTTPException(422, "请选择代码或配置文件，请勿上传私密内容")
+    argv = body.argv(names)
     profile = store.server(server_id)
     async with transport.session(profile) as conn:
         return await launch(conn, server_id, body.name, body.template, argv, files)
@@ -134,13 +136,22 @@ async def retry(conn, job: dict) -> dict:
     data = {}
     async with conn.start_sftp_client() as sftp:
         for name, digest in job["files"].items():
-            async with sftp.open(job["directory"] + "/" + name, "rb") as f:
+            source = job["directory"] + "/" + name
+            if not allowed(name) or await sftp.realpath(source) != source:
+                raise HTTPException(409, "不能使用已改变的文件路径")
+            async with sftp.open(source, "rb") as f:
                 content = await f.read(10 * 1024 * 1024 + 1)
             if sha256(content).hexdigest() != digest:
                 raise HTTPException(409, "原训练文件内容已变化，请重新选择文件并提交")
             data[name] = content
     return await launch(
-        conn, job["server_id"], job["name"], job["template"], job["argv"], data, job["id"]
+        conn,
+        job["server_id"],
+        job["name"],
+        job["template"],
+        job["argv"],
+        Bundle(data, {}, ""),
+        job["id"],
     )
 
 

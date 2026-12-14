@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -9,6 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import signed_windows
 from package_windows import freeze
 from verify_windows import verify_installation, verify_service, verify_shell
 
@@ -36,7 +38,7 @@ def build_sidecar() -> Path:
     return tagged
 
 
-def build_installer() -> Path:
+def build_installer(public: str, credentials: dict[str, str]) -> Path:
     host = subprocess.check_output(["rustc", "--print", "host-tuple"], text=True).strip()
     if host != TRIPLE:
         raise RuntimeError(f"Expected Rust {TRIPLE}, got {host}")
@@ -44,14 +46,23 @@ def build_installer() -> Path:
     if not npm or not (DESKTOP / "node_modules" / ".bin" / "tauri.cmd").is_file():
         raise RuntimeError("Run npm --prefix apps/desktop ci first")
     target = TAURI / "target"
+    if public:
+        target /= "signed"
     env = {**os.environ, "CARGO_TARGET_DIR": str(target)}
-    subprocess.run(["cargo", "test", "--release", "--locked"], cwd=TAURI, env=env, check=True)
-    subprocess.run(
-        [npm, "run", "tauri", "--", "build", "--bundles", "nsis", "--", "--locked"],
-        cwd=DESKTOP,
-        env=env,
-        check=True,
-    )
+    features = ["--features", signed_windows.FEATURE] if public else []
+    tests = ["cargo", "test", "--release", "--locked", *features]
+    subprocess.run(tests, cwd=TAURI, env=env, check=True)
+    command = [npm, "run", "tauri", "--", "build", "--bundles", "nsis", *features]
+    with tempfile.TemporaryDirectory() as tmp:
+        if public:
+            override = signed_windows.config(Path(tmp), public)
+            command.extend(["--config", str(override)])
+        subprocess.run(
+            [*command, "--", "--locked"],
+            cwd=DESKTOP,
+            env={**env, **credentials},
+            check=True,
+        )
     release = target / "release"
     verify_shell(release)
     installers = list((release / "bundle" / "nsis").glob("*-setup.exe"))
@@ -69,21 +80,31 @@ def main() -> None:
         action="store_true",
         help="Install and uninstall under the current user on a clean Windows runner",
     )
+    parser.add_argument(
+        "--signed-updates", action="store_true", help="Sign Tauri updater artifacts"
+    )
     args = parser.parse_args()
     if sys.platform != "win32":
         parser.error("Build on Windows x64")
+    if args.sidecar_only and args.signed_updates:
+        parser.error("Signing requires a full desktop build")
+    public, credentials = signed_windows.signing_inputs(args.signed_updates)
     build_sidecar()
     if args.sidecar_only:
         return
-    installer = build_installer()
+    installer = build_installer(public, credentials)
     if args.test_install:
         verify_installation(installer)
-    output = ROOT / "dist" / installer.name
+    directory = ROOT / "dist"
+    output = (directory / "signed" if public else directory) / installer.name
     output.parent.mkdir(exist_ok=True)
     shutil.copyfile(installer, output)
     with output.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     output.with_suffix(".exe.sha256").write_text(f"{digest}  {output.name}\n", encoding="ascii")
+    if public:
+        version = json.loads((TAURI / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
+        signed_windows.manifest(installer, output, version)
     print(f"Verified {output.name}  SHA-256 {digest}")
 
 

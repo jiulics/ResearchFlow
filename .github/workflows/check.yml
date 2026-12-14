@@ -37,6 +37,9 @@ jobs:
         run: |
           npm --prefix apps/web ci
           npm --prefix apps/web run format:check
+          npm --prefix apps/web run lint
+          npm --prefix apps/web test
+          node --test apps/extension/tests/*.test.mjs
           apps/web/node_modules/.bin/prettier --check apps/site "tests/browser/**/*.js"
           npm --prefix apps/web run build
       - name: Check the static site and local workbench

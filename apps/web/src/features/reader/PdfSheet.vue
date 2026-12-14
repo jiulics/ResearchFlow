@@ -11,7 +11,12 @@ const props = defineProps<{
   marks: Mark[]
   crop: boolean
 }>()
-const emit = defineEmits<{ picked: [value: Picked]; error: [value: string]; cropped: [] }>()
+const emit = defineEmits<{
+  picked: [value: Picked]
+  error: [value: string]
+  cropped: []
+  clip: [image: Blob]
+}>()
 const container = ref<HTMLElement>()
 const canvas = ref<HTMLCanvasElement>()
 const layer = ref<HTMLElement>()
@@ -89,7 +94,10 @@ function finish() {
     output.height = image.height * h
     output.getContext('2d')!.drawImage(image, -x * image.width, -y * image.height)
     output.toBlob((blob) => {
-      if (blob) saveBlob(blob, 'figure-page-' + props.page + '.png')
+      if (blob) {
+        emit('clip', blob)
+        saveBlob(blob, 'figure-page-' + props.page + '.png')
+      }
     })
   }
   anchor = []

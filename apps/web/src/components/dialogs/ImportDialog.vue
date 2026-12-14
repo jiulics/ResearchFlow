@@ -10,8 +10,12 @@ const dialog = ref<HTMLDialogElement>()
 const form = ref<HTMLFormElement>()
 const failure = ref('')
 const sending = ref(false)
+const paste = ref(false)
+const text = ref('')
 
 function open() {
+  paste.value = false
+  text.value = ''
   form.value?.reset()
   failure.value = ''
   dialog.value?.showModal()
@@ -21,12 +25,26 @@ async function submit() {
   if (sending.value || !form.value) return
   failure.value = ''
   const data = new FormData(form.value)
+  if (paste.value) {
+    const csv = text.value.includes('\t')
+      ? text.value
+          .split('\n')
+          .map((row) =>
+            row
+              .split('\t')
+              .map((cell) => (/[",]/.test(cell) ? '"' + cell.replaceAll('"', '""') + '"' : cell))
+              .join(','),
+          )
+          .join('\n')
+      : text.value
+    data.set('file', new File([csv], 'manual.csv', { type: 'text/csv' }))
+  }
   if (!String(data.get('name')).trim()) {
     failure.value = '请输入实验名。'
     return
   }
   if ((data.get('file') as File).size > 10 * 1024 * 1024) {
-    failure.value = 'CSV 文件不能超过 10 MiB。'
+    failure.value = '训练日志不能超过 10 MiB。'
     return
   }
   for (const key of ['dataset', 'seed', 'evaluation']) {
@@ -63,10 +81,29 @@ defineExpose({ open })
     </div>
     <form ref="form" @submit.prevent="submit">
       <fieldset :disabled="sending">
-        <label class="file-box">
+        <div class="segment">
+          <button type="button" :aria-pressed="!paste" @click="paste = false">选择文件</button>
+          <button id="paste-log" type="button" :aria-pressed="paste" @click="paste = true">
+            手动录入
+          </button>
+        </div>
+        <label v-if="paste">
+          表格数据
+          <textarea
+            id="manual-log"
+            v-model="text"
+            required
+            rows="5"
+            :placeholder="'epoch,score,loss\n1,0.4,0.6\n2,0.5,0.4'"
+          ></textarea>
+          <small>粘贴含 epoch 表头的逗号或制表符分隔数据，将保存为 manual.csv。</small>
+        </label>
+        <label v-else class="file-box">
           训练日志
-          <input type="file" name="file" required accept=".csv,text/csv" />
-          <small>选择 UTF-8 编码的 CSV，最大 10 MiB。需要 epoch 列和至少一个数值指标。</small>
+          <input type="file" name="file" required />
+          <small>
+            CSV（epoch 列）、XLSX（第一张表）、JSONL 或 TensorBoard 标量文件。最大 10 MiB。
+          </small>
         </label>
         <label>
           实验名称

@@ -51,7 +51,7 @@ defineExpose({ open })
       </button>
     </div>
     <div class="modal-content">
-      <p>确定删除「{{ pending?.name }} · #{{ pending?.id }}」的本地快照？原始 CSV 文件将保留。</p>
+      <p>确定删除「{{ pending?.name }} · #{{ pending?.id }}」的本地快照？原始日志文件将保留。</p>
       <p v-if="deleteError" class="notice error" role="alert">{{ deleteError }}</p>
     </div>
     <div class="modal-actions">

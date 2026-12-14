@@ -1,0 +1,119 @@
+<script setup lang="ts">
+import { onMounted, onBeforeUnmount, ref, computed, nextTick, watch } from 'vue'
+import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { Picked, Mark } from './pdf'
+import PdfSheet from './PdfSheet.vue'
+const props = defineProps<{
+  doc: PDFDocumentProxy
+  page: number
+  zoom: number
+  crop: boolean
+  mode: string
+  marks: Mark[]
+}>()
+const emit = defineEmits<{
+  picked: [value: Picked]
+  cropped: []
+  error: [value: string]
+  focus: [value: number]
+  clip: [content: Blob, page: number]
+}>()
+const root = ref<HTMLElement>(),
+  height = ref(842)
+const shown = ref(new Set<number>())
+const continuous = computed(() => props.mode === '连续')
+const double = computed(() => props.mode === '双页')
+const scale = computed(() => props.zoom * (double.value ? 0.625 : 1))
+const pages = computed(() => {
+  if (continuous.value) return Array.from({ length: props.doc.numPages }, (_, n) => n + 1)
+  if (!double.value) return [props.page]
+  const first = props.page % 2 ? props.page : props.page - 1
+  return first === props.doc.numPages ? [first] : [first, first + 1]
+})
+let observer: IntersectionObserver | undefined
+let timer: number | undefined
+function reveal() {
+  const container = root.value
+  if (!container) return
+  const item = container.querySelector<HTMLElement>('[data-sheet="' + props.page + '"]')
+  if (continuous.value && item) container.scrollTop = item.offsetTop - 24
+  else container.scrollTop = 0
+}
+async function reset() {
+  observer?.disconnect()
+  await nextTick()
+  if (continuous.value) {
+    const page = await props.doc.getPage(1)
+    height.value = page.getViewport({ scale: scale.value }).height
+    await nextTick()
+    if (!root.value) return
+    observer = new IntersectionObserver(
+      (items) => {
+        for (const item of items) {
+          const key = Number(item.target.getAttribute('data-sheet'))
+          if (item.isIntersecting) shown.value.add(key)
+          else shown.value.delete(key)
+        }
+      },
+      { root: root.value, rootMargin: '400px 0px' },
+    )
+    root.value.querySelectorAll('[data-sheet]').forEach((node) => observer!.observe(node))
+  }
+  reveal()
+}
+function scroll() {
+  if (!continuous.value) return
+  clearTimeout(timer)
+  timer = window.setTimeout(() => {
+    const node = root.value
+    if (!node) return
+    const center = node.scrollTop + node.clientHeight * 0.4
+    const found = [...node.querySelectorAll<HTMLElement>('[data-sheet]')].find(
+      (el) => el.offsetTop + el.offsetHeight > center,
+    )
+    if (found) emit('focus', Number(found.dataset.sheet))
+  }, 180)
+}
+onMounted(reset)
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  observer?.disconnect()
+})
+watch(() => [props.mode, props.zoom], reset)
+defineExpose({ reveal })
+</script>
+<template>
+  <div class="paper-scroll" ref="root" :class="{ spread: double }" @scroll="scroll">
+    <div
+      v-for="n in pages"
+      :data-sheet="n"
+      :key="n"
+      :style="continuous ? { minHeight: height + 'px', marginBottom: '16px' } : {}"
+      @pointerdown.capture="emit('focus', n)"
+    >
+      <PdfSheet
+        v-if="!continuous || shown.has(n)"
+        :key="n + '-' + scale"
+        :doc="doc"
+        :page="n"
+        :zoom="scale"
+        :crop="crop"
+        :marks="marks.filter((m) => m.page === n)"
+        @picked="emit('picked', $event)"
+        @cropped="emit('cropped')"
+        @error="emit('error', $event)"
+        @clip="emit('clip', $event, n)"
+      />
+    </div>
+  </div>
+</template>
+<style scoped>
+.paper-scroll {
+  position: relative;
+}
+.spread {
+  display: flex;
+  gap: 12px;
+  justify-content: safe center;
+}
+</style>

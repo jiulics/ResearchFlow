@@ -4,6 +4,7 @@ import re
 from collections import Counter
 from io import BytesIO
 from math import sqrt
+from urllib.parse import urlencode
 
 from pypdf import PdfReader
 
@@ -105,13 +106,14 @@ def measurements(db, key, metric):
         f"{field} 有效记录 {len(values)}，最大 {describe(max(values))}，"
         f"最小 {describe(min(values))}，最后有效值 {describe(values[-1])}"
     )
-    return [dict(kind="run", id=key, label=label, text=text, path=f"/experiments?run={key}")]
+    params = urlencode({"run": key, "metric": field, "epoch": values[-1][1]})
+    return [dict(kind="run", id=key, label=label, text=text, path="/experiments?" + params)]
 
 
 def collect(data):
     with workspace() as db:
         group = project(db, data.project_id) if data.project_id else None
-        all_data = not (group or data.papers or data.runs)
+        all_data = not (group or data.papers or data.runs or data.training_log.strip())
         papers = [
             get_paper(db, r[0])
             for r in db.execute("SELECT id FROM papers WHERE deleted_at IS NULL")
@@ -127,4 +129,15 @@ def collect(data):
     for key, kind, title, body in docs:
         route = "/knowledge" if kind == "note" else "/reports"
         candidates.extend(chunks(kind, key, title, body, route + f"?id={key}"))
-    return rank(data.question, results, 8) + rank(data.question, candidates, 8)
+    if data.papers:
+        # Reserve one result per selected paper before filling the remaining slots.
+        ranked = rank(data.question, candidates, len(candidates))
+        first = {}
+        for item in ranked:
+            if item["kind"] == "paper":
+                first.setdefault(item["id"], item)
+        chosen = list(first.values())[:8]
+        chosen.extend(item for item in ranked if len(chosen) < 8 and item not in chosen)
+    else:
+        chosen = rank(data.question, candidates, 8)
+    return rank(data.question, results, 8) + chosen

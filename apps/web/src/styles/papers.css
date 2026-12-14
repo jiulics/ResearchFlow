@@ -67,6 +67,9 @@
 .reference .color-dot {
   margin: 0;
 }
+.ref-actions .starred {
+  color: #ca8210;
+}
 .ref-actions {
   display: flex;
   align-items: center;
@@ -114,4 +117,29 @@
   .ref-actions .text-button {
     margin-right: auto;
   }
+}
+
+.paper-organize,
+.paper-pager {
+  padding-block: 8px;
+  flex-wrap: wrap;
+}
+.paper-pager {
+  justify-content: center;
+}
+.batch-tags {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.batch-tags select {
+  max-width: 180px;
+}
+.paper-list input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin-top: 4px;
+  accent-color: var(--blue);
+}
+.paper-files article {
+  overflow-wrap: anywhere;
 }

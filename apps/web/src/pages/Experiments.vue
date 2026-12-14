@@ -35,6 +35,7 @@ const deletion = ref<InstanceType<typeof DeleteDialog>>()
   <div class="page-heading">
     <h1>实验中心</h1>
     <div class="page-actions">
+      <RouterLink class="btn" to="/archive" v-if="runs.length">实验档案</RouterLink>
       <button
         class="icon"
         title="刷新实验列表"

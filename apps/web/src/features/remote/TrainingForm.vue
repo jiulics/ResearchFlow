@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { Play, Upload } from '@lucide/vue'
-import { endpoint, type Profile } from './types'
-const props = defineProps<{ profile: Profile; busy: boolean }>()
+import CodePicker from './CodePicker.vue'
+import type { Preview } from './manifest'
+import { Play } from '@lucide/vue'
+import { endpoint, type Profile, type Job } from './types'
+const props = defineProps<{ profile: Profile; busy: boolean; jobs: Job[] }>()
 const emit = defineEmits<{ submit: [data: FormData] }>()
 const name = ref('')
 const template = ref('python')
@@ -11,15 +13,24 @@ const files = ref<File[]>([])
 const entry = ref('')
 const args = ref('')
 const warning = ref('')
-const scripts = computed(() => files.value.filter((file) => file.name.endsWith('.py')))
+
+const working = ref(false)
+const preview = ref<Preview>()
+const paths = computed(() =>
+  preview.value
+    ? [...preview.value.upload, ...preview.value.reuse]
+    : files.value.map((f) => f.name),
+)
+const scripts = computed(() => paths.value.filter((path) => path.endsWith('.py')))
 const yolo = computed(() => template.value === 'yolo')
 watch(template, () => {
   executable.value = ''
   args.value = ''
 })
-function select(event: Event) {
-  files.value = Array.from((event.target as HTMLInputElement).files ?? [])
-  entry.value = scripts.value[0]?.name ?? ''
+function select(chosen: File[], plan?: Preview) {
+  preview.value = plan
+  files.value = chosen
+  entry.value = scripts.value[0] ?? ''
 }
 function submit() {
   const form = new FormData()
@@ -39,7 +50,8 @@ function submit() {
     warning.value = '所选文件总量不能超过 10 MiB'
     return
   }
-  const list = files.value.map((f) => f.name).join('、') || '无'
+  const list = paths.value.join('、') || '无'
+  if (preview.value) form.append('manifest', preview.value.manifest)
   const target = endpoint(props.profile)
   const command = yolo.value
     ? [executable.value || 'yolo', 'detect', 'train']
@@ -81,24 +93,18 @@ function submit() {
         程序名称或绝对路径
         <input v-model.trim="executable" :placeholder="yolo ? 'yolo' : 'python3'" />
       </label>
-      <label>
-        <span>
-          <Upload />
-          代码和配置文件 · 共 10 MiB 以内
-        </span>
-        <input
-          type="file"
-          multiple
-          :required="!yolo"
-          @change="select"
-          accept=".py,.yaml,.yml,.cfg,.txt,.toml,.json"
-        />
-      </label>
+      <CodePicker
+        :server-id="profile.id"
+        :jobs="jobs"
+        :required="!yolo"
+        @select="select"
+        @working="working = $event"
+      />
       <label v-if="!yolo">
         Python 入口
         <select v-model="entry" required>
           <option value="" disabled>选择已上传的脚本</option>
-          <option v-for="file in scripts" :key="file.name">{{ file.name }}</option>
+          <option v-for="file in scripts" :key="file">{{ file }}</option>
         </select>
       </label>
       <label>
@@ -117,7 +123,7 @@ function submit() {
       </p>
       <p class="notice error" v-if="warning">{{ warning }}</p>
       <div>
-        <button class="btn primary" :disabled="busy">
+        <button class="btn primary" :disabled="busy || working">
           <Play />
           核对并提交
         </button>

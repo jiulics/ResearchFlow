@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { Plus, Folders } from '@lucide/vue'
 import { useCatalog } from '../stores/catalog'
 import type { Project } from '../types/library'
@@ -10,7 +11,7 @@ import ProjectEditor from '../components/projects/ProjectEditor.vue'
 
 const db = useCatalog()
 const view = ref('active')
-const search = ref('')
+const search = ref(String(useRoute().query.name || ''))
 const deleted = ref<Project[]>([])
 const editor = ref<Project | null>()
 const busy = ref(false)

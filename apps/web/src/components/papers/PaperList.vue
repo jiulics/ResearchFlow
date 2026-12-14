@@ -1,13 +1,30 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Pencil, Trash2, RotateCcw, BookOpen, FileText, LibraryBig } from '@lucide/vue'
+import BatchTags from './BatchTags.vue'
+import DuplicatePapers from './DuplicatePapers.vue'
+import PaperPager from './PaperPager.vue'
+import { computed, ref, watch } from 'vue'
+import { Star, Pencil, Trash2, RotateCcw, BookOpen, FileText, LibraryBig } from '@lucide/vue'
 import { useCatalog } from '../../stores/catalog'
 import { libraryApi } from '../../api/library'
 import type { Paper } from '../../types/library'
 import { statusLabel } from '../../utils/display'
 import { errorText } from '../../api/http'
 
-defineProps<{ items: Paper[]; trash: boolean }>()
+const props = defineProps<{ items: Paper[]; trash: boolean }>()
+const page = ref(1)
+const pages = computed(() => Math.ceil(props.items.length / 50))
+const rows = computed(() => props.items.slice((page.value - 1) * 50, page.value * 50))
+const selected = ref<number[]>()
+const duplicates = ref(false)
+watch(
+  () => props.items,
+  (items, prev) => {
+    if (items.length !== prev.length || items.some((p, i) => p.id !== prev[i]?.id)) {
+      page.value = 1
+      if (selected.value) selected.value = []
+    }
+  },
+)
 const emit = defineEmits<{ edit: [paper: Paper]; detail: [id: number] }>()
 const db = useCatalog()
 const busy = ref(false)
@@ -40,9 +57,22 @@ function remove(p: Paper) {
 
 <template>
   <p v-if="error" class="notice error" role="alert">{{ error }}</p>
+  <div class="section-head paper-organize" v-if="!trash && db.papers.length">
+    <BatchTags v-model="selected" :items="items" />
+    <button class="text-button" v-if="!selected" @click="duplicates = true">查找相似文献</button>
+    <DuplicatePapers v-if="duplicates" @close="duplicates = false" />
+  </div>
+  <PaperPager v-model="page" :pages="pages" />
   <ul class="paper-list">
-    <li v-for="p in items" :key="p.id" :data-paper-id="p.id">
-      <FileText class="document-icon" />
+    <li v-for="p in rows" :key="p.id" :data-paper-id="p.id">
+      <input
+        v-if="selected && !trash"
+        type="checkbox"
+        v-model="selected"
+        :value="p.id"
+        :aria-label="'选择 ' + p.title"
+      />
+      <FileText v-else class="document-icon" />
       <div class="reference">
         <strong v-if="trash">{{ p.title }}</strong>
         <button v-else class="reference-title" @click="emit('detail', p.id)">{{ p.title }}</button>
@@ -70,20 +100,30 @@ function remove(p: Paper) {
       </div>
       <div class="ref-actions">
         <button
-          v-if="trash"
+          v-if="trash || p.merged_from"
           class="text-button"
           :disabled="busy"
-          @click="update(() => libraryApi.restore(p.id))"
+          @click="update(() => libraryApi.restore(p.merged_from || p.id))"
         >
           <RotateCcw />
-          恢复
+          {{ p.merged_into || p.merged_from ? '撤销合并' : '恢复' }}
         </button>
-        <template v-else>
+        <template v-if="!trash">
           <RouterLink v-if="p.version_id" :to="'/reader/' + p.id" class="text-button">
             <BookOpen />
             阅读
           </RouterLink>
           <button v-else class="text-button" @click="emit('detail', p.id)">详情</button>
+          <button
+            class="icon"
+            :aria-pressed="p.favorite"
+            :title="p.favorite ? '取消收藏' : '收藏文献'"
+            :aria-label="p.favorite ? '取消收藏' : '收藏文献'"
+            :disabled="busy"
+            @click="update(() => libraryApi.paper({ favorite: !p.favorite }, p.id))"
+          >
+            <Star :fill="p.favorite ? 'currentColor' : 'none'" :class="{ starred: p.favorite }" />
+          </button>
           <button
             class="icon"
             title="编辑文献"
@@ -96,6 +136,7 @@ function remove(p: Paper) {
         </template>
         <button
           class="icon"
+          v-if="!p.merged_from && !p.merged_into"
           :title="trash ? '彻底删除' : '移至回收站'"
           :disabled="busy"
           @click="remove(p)"
@@ -105,6 +146,7 @@ function remove(p: Paper) {
       </div>
     </li>
   </ul>
+  <PaperPager v-model="page" :pages="pages" />
   <p v-if="!items.length && !db.loading" class="empty">
     <LibraryBig />
     {{ trash ? '回收站为空' : '还没有匹配的文献' }}

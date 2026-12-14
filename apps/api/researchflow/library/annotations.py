@@ -31,9 +31,11 @@ def annotations(paper_id: int, version_id: int | None = None) -> list[dict]:
         if version_id is not None:
             version_info(db, paper_id, version_id)
         rows = db.execute(
-            """SELECT id FROM annotations WHERE paper_id=? AND version_id IS ?
+            """SELECT id FROM annotations WHERE
+                (paper_id=? OR paper_id=(SELECT source_id FROM paper_merges WHERE keep_id=?))
+                AND version_id IS ?
                           ORDER BY page,id""",
-            (paper_id, version_id or current),
+            (paper_id, paper_id, version_id or current),
         )
         return [_annotation(db, row[0]) for row in rows]
 
@@ -45,6 +47,8 @@ def add_annotation(paper_id: int, body: AnnotationData) -> dict:
         current = require(db, "papers", paper_id)["version_id"]
         version = body.version_id or current
         _check_page(db, paper_id, version, body.page)
+        if version:
+            paper_id = version_info(db, paper_id, version)["paper_id"]
         values.update(
             paper_id=paper_id, version_id=version, rects=json.dumps(body.rects), created_at=now()
         )

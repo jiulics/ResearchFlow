@@ -36,15 +36,11 @@ const previews = samples.map((sample) =>
         开始分析
       </p>
       <h1>从一份训练日志开始</h1>
-      <p>
-        导入 YOLO 的
-        <code>results.csv</code>
-        ，对比两次实验的训练曲线。点击指标，即可核对原始行、列和文件哈希。
-      </p>
+      <p>导入 CSV、XLSX、JSONL 或 TensorBoard 日志，比较曲线并回查原始记录和文件哈希。</p>
       <div class="welcome-buttons">
         <button class="btn primary" :disabled="busy" @click="emit('requestImport')">
           <Upload />
-          导入 CSV
+          导入日志
         </button>
         <button id="load-samples" class="btn" :disabled="busy" @click="emit('loadSamples')">
           <FlaskConical />

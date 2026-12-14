@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, onMounted, onBeforeUnmount, watch } from 'vue'
+import { nextTick, computed, ref, shallowRef, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ChevronLeft, ChevronRight, Highlighter, Underline, Scan, Minus, Plus } from '@lucide/vue'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { Paper } from '../../types/library'
 import { json, errorText } from '../../api/http'
 import { send } from '../shared'
-import PdfSheet from './PdfSheet.vue'
+import PaperViewport from './PaperViewport.vue'
+import ReadingNotes from './ReadingNotes.vue'
 import ReaderSidebar from './ReaderSidebar.vue'
 import { openPdf, outline, type Entry, type Picked, type Mark } from './pdf'
 import '../workspace.css'
@@ -18,7 +19,10 @@ const doc = shallowRef<PDFDocumentProxy>()
 const marks = ref<Mark[]>([]),
   entries = ref<Entry[]>([])
 const panel = ref<InstanceType<typeof ReaderSidebar>>()
-const scroller = ref<HTMLElement>()
+const scroller = ref<InstanceType<typeof PaperViewport>>()
+const notes = ref<InstanceType<typeof ReadingNotes>>()
+const layout = ref('单页'),
+  color = ref('#ffe58f')
 const version = ref(0),
   page = ref(1),
   zoom = ref(1),
@@ -27,7 +31,7 @@ const picked = ref<Picked>({ quote: '', rects: [] }),
   status = ref('')
 const prefix = '/papers/' + id
 const base = computed(() => '/reading/' + id + '/' + version.value)
-const visible = computed(() => marks.value.filter((m) => m.page === page.value))
+
 async function refresh() {
   try {
     marks.value = await json(prefix + '/annotations?version_id=' + version.value)
@@ -54,11 +58,16 @@ async function open() {
   }
 }
 function jump(n: number) {
+  focus(n)
+  nextTick(() => scroller.value?.reveal())
+}
+function focus(n: number) {
+  if (n === page.value) return
   if (!doc.value || !Number.isInteger(n) || n < 1 || n > doc.value.numPages) return
   page.value = n
   crop.value = false
   picked.value = { quote: '', rects: [] }
-  scroller.value?.scrollTo(0, 0)
+
   if (paper.value?.version_id === version.value) {
     const statusUpdate = paper.value.status === 'unread' ? { status: 'reading' } : {}
     send(prefix, { page: n, ...statusUpdate }, 'PATCH').catch((e) => {
@@ -70,6 +79,7 @@ async function annotate(kind: string, text = '') {
   try {
     await send(prefix + '/annotations', {
       kind,
+      color: color.value,
       text,
       ...picked.value,
       page: page.value,
@@ -129,6 +139,17 @@ onBeforeUnmount(() => {
         <button class="icon" aria-label="放大" :disabled="zoom >= 3" @click="zoom += 0.125">
           <Plus />
         </button>
+        <select class="btn" aria-label="阅读模式" v-model="layout">
+          <option>单页</option>
+          <option>双页</option>
+          <option>连续</option>
+        </select>
+        <select class="btn" aria-label="高亮颜色" v-model="color">
+          <option value="#ffe58f">浅黄</option>
+          <option value="#8ef0c3">薄荷</option>
+          <option value="#a8caff">湖蓝</option>
+          <option value="#ffb0cd">浅粉</option>
+        </select>
         <button class="btn" :disabled="!picked.quote" @click="annotate('highlight')">
           <Highlighter />
           高亮
@@ -141,21 +162,33 @@ onBeforeUnmount(() => {
           <Scan />
           {{ crop ? '拖选区域' : '截图' }}
         </button>
+        <ReadingNotes ref="notes" v-bind="{ paper, version, page, selection: picked.quote }" />
         <button class="btn" @click="panel?.show('翻译')">对照翻译</button>
       </div>
       <div class="reader-desk">
-        <div ref="scroller" class="paper-scroll">
-          <PdfSheet
-            :key="page + '-' + zoom"
-            v-bind="{ doc, page, zoom, crop, marks: visible }"
-            @picked="picked = $event"
-            @error="status = $event"
-            @cropped="crop = false"
-          />
-        </div>
+        <PaperViewport
+          ref="scroller"
+          :mode="layout"
+          v-bind="{ doc, page, zoom, crop, marks }"
+          @focus="focus"
+          @picked="picked = $event"
+          @error="status = $event"
+          @cropped="crop = false"
+          @clip="(blob, n) => notes?.capture(blob, n)"
+        />
         <ReaderSidebar
           ref="panel"
-          v-bind="{ doc, base, page, entries, marks, selection: picked.quote, title: paper.title }"
+          v-bind="{
+            paper,
+            version,
+            doc,
+            base,
+            page,
+            entries,
+            marks,
+            selection: picked.quote,
+            title: paper.title,
+          }"
           @jump="jump"
           @add="annotate('note', $event)"
           @refresh="refresh"

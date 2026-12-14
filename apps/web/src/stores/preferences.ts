@@ -1,3 +1,5 @@
+import { json } from '../api/http'
+import { send } from '../features/shared'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
@@ -24,5 +26,23 @@ export const usePreferences = defineStore('preferences', () => {
   watch(theme, (value) => localStorage.setItem('researchflow.theme', value))
   const collapsed = ref(localStorage.getItem('researchflow.sidebar') === 'mini')
   watch(collapsed, (value) => localStorage.setItem('researchflow.sidebar', value ? 'mini' : 'full'))
+  let initialized = false
+  json<{ theme: Theme; collapsed: boolean }>('/planning/preferences')
+    .then((config) => {
+      theme.value = config.theme
+      collapsed.value = config.collapsed
+    })
+    .catch(() => {})
+    .finally(() => {
+      initialized = true
+    })
+  watch([theme, collapsed], () => {
+    if (initialized)
+      send(
+        '/planning/preferences',
+        { theme: theme.value, collapsed: collapsed.value },
+        'PUT',
+      ).catch(() => {})
+  })
   return { theme, dark, collapsed }
 })

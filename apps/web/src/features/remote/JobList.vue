@@ -1,9 +1,32 @@
 <script setup lang="ts">
 import { ListChecks, RefreshCw, FileText, Square, RotateCcw } from '@lucide/vue'
+import { ref, watch, onBeforeUnmount } from 'vue'
+import ArtifactForm from './ArtifactForm.vue'
 import { stages, type Action, type Job, type Stage } from './types'
-defineProps<{ jobs: Job[]; busy: boolean; log?: { id: string; log: string } }>()
-defineEmits<{ act: [job: Job, action: Action] }>()
+const props = defineProps<{
+  serverId: number
+  jobs: Job[]
+  busy: boolean
+  log?: { id: string; log: string }
+}>()
+const emit = defineEmits<{ act: [job: Job, action: Action] }>()
 const ended = (state: Stage) => ['succeeded', 'failed', 'stopped'].includes(state)
+const following = ref('')
+let timer: number | undefined
+watch(following, (id) => {
+  window.clearInterval(timer)
+  if (id)
+    timer = window.setInterval(() => {
+      if (document.hidden || props.busy) return
+      const job = props.jobs.find((item) => item.id === id)
+      if (!job || props.log?.id !== id) {
+        following.value = ''
+        return
+      }
+      emit('act', job, 'log')
+    }, 10000)
+})
+onBeforeUnmount(() => window.clearInterval(timer))
 </script>
 <template>
   <section class="panel stack">
@@ -70,9 +93,20 @@ const ended = (state: Stage) => ['succeeded', 'failed', 'stopped'].includes(stat
         </button>
       </div>
       <template v-if="log?.id === job.id">
-        <small>上次读取的日志末尾 · 最多 16 KiB</small>
+        <div class="section-head">
+          <small>上次读取的日志末尾 · 最多 16 KiB</small>
+          <label class="auto">
+            <input
+              type="checkbox"
+              :checked="following === job.id"
+              @change="following = following === job.id ? '' : job.id"
+            />
+            每 10 秒读取日志
+          </label>
+        </div>
         <pre tabindex="0">{{ log.log || '日志为空' }}</pre>
       </template>
+      <ArtifactForm :server-id="serverId" :job-id="job.id" />
     </article>
   </section>
 </template>

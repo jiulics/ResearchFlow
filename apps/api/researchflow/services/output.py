@@ -13,7 +13,9 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer
+
+from .figures import picture
 
 
 @lru_cache
@@ -26,7 +28,9 @@ def font_name():
     return "STSong-Light"
 
 
-def typeset(title: str, text: str, label: str = "研流  ResearchFlow") -> bytes:
+def typeset(
+    title: str, text: str, label: str = "研流  ResearchFlow", images: bool = False
+) -> bytes:
     target = BytesIO()
     font = font_name()
     doc = SimpleDocTemplate(
@@ -68,7 +72,11 @@ def typeset(title: str, text: str, label: str = "研流  ResearchFlow") -> bytes
 
     story = [Paragraph(escape(title), heading)]
     for line in text.splitlines():
-        if not line.strip():
+        if images and (item := picture(line)):
+            graphic = Image(item[0], width=475, height=540, kind="proportional")
+            graphic.keepWithNext = True
+            story.extend([graphic, Paragraph(escape(item[1]), body)])
+        elif not line.strip():
             story.append(Spacer(1, 6))
         else:
             is_heading = line.startswith("#")

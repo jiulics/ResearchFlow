@@ -7,6 +7,17 @@ from contextlib import contextmanager
 from .. import store
 
 TABLES = [
+    """CREATE TABLE IF NOT EXISTS glossaries(
+       project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,body TEXT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS figures(id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sha TEXT NOT NULL UNIQUE,mime TEXT NOT NULL,content BLOB NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS preferences(
+    id INTEGER PRIMARY KEY,theme TEXT NOT NULL,collapsed INTEGER NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS plans(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,project_id INTEGER REFERENCES projects(id)
+    ON DELETE SET NULL,stage TEXT NOT NULL,due TEXT,done INTEGER NOT NULL DEFAULT 0)""",
+    """CREATE TABLE IF NOT EXISTS run_meta(
+    run_id INTEGER PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE, metadata TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS model_config(
      id INTEGER PRIMARY KEY CHECK(id=1),url TEXT NOT NULL,model TEXT NOT NULL,
      glossary TEXT NOT NULL,key_id TEXT NOT NULL DEFAULT '')""",
@@ -33,6 +44,4 @@ TABLES = [
 @contextmanager
 def workspace() -> Iterator[sqlite3.Connection]:
     with store.database() as db:
-        for statement in TABLES:
-            db.execute(statement)
         yield db

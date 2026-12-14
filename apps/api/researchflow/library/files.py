@@ -12,6 +12,7 @@ from pypdf import PdfReader
 from ..middleware import MAX_FILE_BYTES
 from ..store import NotFound
 from ..workspace.links import now, update
+from .merges import active_id
 
 
 @dataclass
@@ -65,9 +66,9 @@ def parse_pdf(file: UploadFile) -> Document:
 
 def version_info(db: Connection, paper_id: int, version_id: int) -> dict:
     row = db.execute(
-        """SELECT id,page_count,sha256,filename FROM paper_versions
-                      WHERE id=? AND paper_id=?""",
-        (version_id, paper_id),
+        """SELECT id,page_count,sha256,filename,paper_id FROM paper_versions
+                      WHERE id=? AND (paper_id=? OR paper_id=(SELECT source_id FROM paper_merges WHERE keep_id=?))""",
+        (version_id, paper_id, paper_id),
     ).fetchone()
     if not row:
         raise NotFound("未找到该文献的 PDF 版本")
@@ -76,7 +77,7 @@ def version_info(db: Connection, paper_id: int, version_id: int) -> dict:
 
 def get_pdf(db: Connection, paper_id: int, version_id: int | None = None) -> bytes:
     row = db.execute(
-        """SELECT v.content FROM paper_versions v JOIN papers p ON p.id=v.paper_id
+        """SELECT v.content FROM paper_versions v JOIN papers p ON (p.id=v.paper_id OR v.paper_id=(SELECT source_id FROM paper_merges WHERE keep_id=p.id))
                     WHERE p.id=? AND v.id=coalesce(?,p.version_id)""",
         (paper_id, version_id),
     ).fetchone()
@@ -89,7 +90,9 @@ def add_version(db: Connection, paper_id: int, doc: Document) -> int:
     known = db.execute(
         "SELECT paper_id,id FROM paper_versions WHERE sha256=?", (doc.sha256,)
     ).fetchone()
-    if known and known[0] != paper_id:
+    if active_id(db, paper_id) != paper_id:
+        raise HTTPException(409, "请在合并后的文献上传新版本")
+    if known and active_id(db, known[0]) != paper_id:
         raise HTTPException(409, "同一 PDF 已属于其他文献")
     if known:
         return known[1]
@@ -108,7 +111,8 @@ def linked_files(db: Connection, paper_id: int, table: str, field: str) -> list[
         for r in db.execute(
             f"""
         SELECT id,filename,sha256,length(content) AS size,created_at,{field}
-        FROM {table} WHERE paper_id=? ORDER BY id DESC""",
-            (paper_id,),
+        FROM {table} WHERE paper_id=? OR paper_id=(SELECT source_id FROM paper_merges WHERE keep_id=?)
+        ORDER BY id DESC""",
+            (paper_id, paper_id),
         )
     ]

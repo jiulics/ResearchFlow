@@ -2,10 +2,36 @@
 
 from fastapi import APIRouter
 
-from . import assistant, capture, documents, jobs, model, reading, translation
+from . import (
+    assistant,
+    capture,
+    documents,
+    experiments,
+    figures,
+    glossary,
+    jobs,
+    model,
+    planning,
+    reading,
+    translation,
+    updates,
+)
 
 router = APIRouter()
-for module in (jobs, model, reading, translation, capture, documents, assistant):
+for module in (
+    glossary,
+    figures,
+    planning,
+    experiments,
+    jobs,
+    model,
+    reading,
+    translation,
+    updates,
+    capture,
+    documents,
+    assistant,
+):
     router.include_router(module.router)
 
 

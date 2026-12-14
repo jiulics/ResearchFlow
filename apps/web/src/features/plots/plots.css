@@ -1,0 +1,148 @@
+@import './history.css';
+.figure-probe {
+  margin: auto;
+  display: block;
+  cursor: crosshair;
+  border: 0;
+  background: white;
+  padding: 0;
+}
+.plot-panel .footnote svg {
+  width: 14px;
+  vertical-align: middle;
+}
+.plot-layout {
+  display: grid;
+  grid-template-columns: 308px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.plot-panel .plot-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.plot-panel .plot-kinds button {
+  padding: 7px 2px;
+}
+.plot-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 18px;
+  gap: 13px;
+  font-size: 14px;
+}
+.plot-panel label:not(.plot-item) {
+  display: grid;
+  gap: 6px;
+  color: var(--body);
+}
+.plot-panel .plot-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--body);
+  cursor: pointer;
+}
+.plot-options {
+  display: grid;
+  gap: 10px;
+  max-height: 245px;
+  overflow: auto;
+  padding: 4px;
+}
+.plot-item span {
+  overflow-wrap: anywhere;
+}
+.plot-item input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.plot-names {
+  display: grid;
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+}
+.plot-panel .plot-names label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 46px minmax(0, 1fr);
+}
+.plot-names input,
+.plot-panel select {
+  padding: 7px 9px;
+}
+.plot-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+}
+.swatches input {
+  width: 100%;
+  padding: 0;
+  height: 30px;
+  border: none;
+  cursor: pointer;
+}
+.plot-view {
+  position: sticky;
+  top: 68px;
+  max-height: calc(100dvh - 84px);
+  overflow: auto;
+}
+.figure-paper {
+  padding: 14px;
+  background: white !important;
+}
+.figure-paper img {
+  display: block;
+  width: 100%;
+  margin: auto;
+  max-height: 54vh;
+  object-fit: contain;
+}
+.plot-table {
+  overflow: auto;
+}
+.plot-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.plot-table td,
+.plot-table th {
+  font-weight: 500;
+  padding: 10px;
+  border-bottom: 1px solid var(--edge);
+  text-align: right;
+}
+.plot-table th {
+  white-space: nowrap;
+  background: var(--soft);
+  color: var(--body);
+}
+.plot-table :is(td, th):first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 970px) {
+  .plot-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plot-view {
+    position: static;
+    max-height: none;
+  }
+  .plot-layout aside {
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    align-items: start;
+  }
+}

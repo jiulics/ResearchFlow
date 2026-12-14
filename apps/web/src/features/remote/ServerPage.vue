@@ -13,6 +13,7 @@ const {
   active,
   creating,
   data,
+  history,
   jobs,
   log,
   busy,
@@ -58,7 +59,7 @@ function addServer() {
       />
       <template v-else-if="active">
         <section class="panel section-head">
-          <div class="tools-row">
+          <div class="tools-row host-selector">
             <select
               :value="selected"
               aria-label="当前服务器"
@@ -91,9 +92,22 @@ function addServer() {
             </button>
           </div>
         </section>
-        <MetricsPanel :data="data" />
-        <TrainingForm :profile="active" :key="active.id" :busy="busy" @submit="submit" />
-        <JobList :jobs="jobs" :busy="busy" :log="log" @act="act" />
+        <MetricsPanel :data="data" :history="history" />
+        <TrainingForm
+          :jobs="jobs"
+          :profile="active"
+          :key="active.id"
+          :busy="busy"
+          @submit="submit"
+        />
+        <JobList
+          :key="active.id"
+          :server-id="active.id"
+          :jobs="jobs"
+          :busy="busy"
+          :log="log"
+          @act="act"
+        />
       </template>
       <p class="footnote" v-if="busy" role="status">正在处理请求…</p>
     </div>

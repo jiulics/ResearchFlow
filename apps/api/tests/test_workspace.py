@@ -103,3 +103,22 @@ def test_hierarchy_and_project_associations(client):
     assert client.delete("/api/folders/1").status_code == 204
     assert client.get("/api/folders").json()[0]["parent_id"] is None
     assert client.get("/api/projects/1").json()["tag_ids"] == []
+
+
+def test_v2_upgrade_preserves_custom_tables_and_previous_backups(client, database):
+    client.post("/api/papers", json={"title": "Existing"})
+    with closing(sqlite3.connect(database)) as db:
+        db.execute("ALTER TABLE papers DROP COLUMN favorite")
+        db.execute("CREATE TABLE local_extensions(data INTEGER)")
+        db.execute("INSERT INTO local_extensions VALUES(27)")
+        db.execute("PRAGMA user_version=2")
+        db.commit()
+    old = client.get("/api/papers/1").json()
+    assert old["favorite"] is False
+    assert client.patch("/api/papers/1", json={"favorite": True}).json()["favorite"] is True
+    assert client.get("/api/papers?favorite=true").json()[0]["title"] == "Existing"
+    backup = client.get("/api/backups").json()[0]["name"]
+    assert client.post(f"/api/backups/{backup}/restore").status_code == 200
+    assert not client.get("/api/papers/1").json()["favorite"]
+    with store.database() as db:
+        assert db.execute("SELECT data FROM local_extensions").fetchone()[0] == 27

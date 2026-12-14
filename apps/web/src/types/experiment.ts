@@ -17,8 +17,8 @@ export type Source = {
   filename: string
   sha256: string
   epoch: number
-  line: number
-  column: number
+  line: number | null
+  column: number | null
   metric: string
   value: number | null
   raw_header: string

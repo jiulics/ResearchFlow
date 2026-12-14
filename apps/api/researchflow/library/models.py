@@ -21,6 +21,7 @@ class PaperData(BaseModel):
     notes: str = ""
     status: Literal["unread", "reading", "read"] = "unread"
     page: Key = 1
+    favorite: bool = False
     project_ids: list[Key] = Field(default_factory=list)
     folder_ids: list[Key] = Field(default_factory=list)
     tag_ids: list[Key] = Field(default_factory=list)

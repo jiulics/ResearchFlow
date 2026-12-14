@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import remote, services
+from . import plots, remote, services
 from .library import annotations, attachments, bibliography
 from .library import routes as papers
 from .middleware import install_guards
@@ -41,6 +41,7 @@ def create_app() -> FastAPI:
         bibliography,
         services,
         remote,
+        plots,
     ):
         app.include_router(module.router)
 

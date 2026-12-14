@@ -6,11 +6,14 @@ from fastapi import APIRouter, Form, HTTPException, Response, UploadFile
 
 from ..store import database
 from ..workspace.links import associate, now, require, update
+from . import organize
 from .files import add_version, get_pdf, parse_pdf, version_info
+from .merges import active_id, undo
 from .models import PaperData, PaperEdit
 from .papers import create_paper, edit_paper, get_paper, list_papers
 
 router = APIRouter(prefix="/api/papers", tags=["Literature"])
+router.include_router(organize.router)
 
 
 @router.get("")
@@ -21,10 +24,12 @@ def papers(
     run_id: int | None = None,
     q: str = "",
     trash: bool = False,
+    favorite: bool | None = None,
 ) -> list[dict]:
     filters = {"project": project_id, "folder": folder_id, "tag": tag_id, "run": run_id}
     with database() as db:
-        return list_papers(db, filters, q, trash)
+        items = list_papers(db, filters, q, trash)
+        return items if favorite is None else [p for p in items if p["favorite"] == favorite]
 
 
 @router.post("", status_code=201)
@@ -46,7 +51,7 @@ def import_pdf(
             "SELECT paper_id FROM paper_versions WHERE sha256=?", (doc.sha256,)
         ).fetchone()
         if duplicate:
-            key = duplicate[0]
+            key = active_id(db, duplicate[0])
         else:
             paper = create_paper(
                 db, PaperData(title=(title or "").strip() or doc.title, authors=doc.authors)
@@ -100,6 +105,10 @@ def pdf(key: int, version_id: int | None = None) -> Response:
 def delete_paper(key: int, permanent: bool = False) -> Response:
     with database() as db:
         paper = require(db, "papers", key)
+        if db.execute(
+            "SELECT 1 FROM paper_merges WHERE keep_id=? OR source_id=?", (key, key)
+        ).fetchone():
+            raise HTTPException(409, "请先在回收站撤销合并，再删除文献")
         if permanent:
             if not paper["deleted_at"]:
                 raise HTTPException(409, "文献需要先移入回收站")
@@ -112,5 +121,6 @@ def delete_paper(key: int, permanent: bool = False) -> Response:
 @router.post("/{key}/restore")
 def restore_paper(key: int) -> dict:
     with database() as db:
+        undo(db, key)
         update(db, "papers", key, {"deleted_at": None, "updated_at": now()})
         return get_paper(db, key)

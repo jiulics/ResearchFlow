@@ -1,9 +1,17 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { BookOpen, BrainCircuit, NotebookPen, FileChartColumn } from '@lucide/vue'
 
+import { plotRoutes } from './plots/routes'
 import { remoteRoutes } from './remote/routes'
 export const featureRoutes: RouteRecordRaw[] = [
   ...remoteRoutes,
+  ...plotRoutes,
+  {
+    path: '/archive',
+    name: 'archive',
+    component: () => import('./experiments/ArchivePage.vue'),
+    meta: { title: '实验档案', nav: false },
+  },
   {
     path: '/reader/:id',
     name: 'reader',

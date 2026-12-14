@@ -1,6 +1,7 @@
 """Isolated acceptance checks for the packaged service, shell and optional NSIS installation."""
 
 import json
+import os
 import socket
 import subprocess
 import tempfile
@@ -45,13 +46,35 @@ def http_checks(port: int, secret: str) -> None:
             raise RuntimeError("Expected a clean temporary database")
 
 
-def verify_service(executable: Path) -> None:
-    with subprocess.Popen(
-        [str(executable), "--desktop", "--temporary"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
-    ) as process:
+def check_project(port: int, secret: str, expected: dict | None) -> dict:
+    url = f"http://127.0.0.1:{port}/api/projects"
+    headers = {"X-ResearchFlow-Session": secret, "Content-Type": "application/json"}
+    opener = build_opener(ProxyHandler({}))
+    if expected is None:
+        payload = json.dumps({"name": "Synthetic reinstall test", "description": "重装验收"})
+        with opener.open(Request(url, payload.encode(), headers), timeout=15) as response:
+            expected = json.load(response)
+    with opener.open(Request(url, headers=headers), timeout=15) as response:
+        if json.load(response) != [expected]:
+            raise RuntimeError("Synthetic project changed or disappeared during installation")
+    return expected
+
+
+def verify_service(
+    executable: Path, database: Path | None = None, expected: dict | None = None
+) -> dict | None:
+    args = [str(executable), "--desktop"]
+    env = os.environ.copy()
+    if database is None:
+        args.append("--temporary")
+    else:
+        env["RESEARCHFLOW_DB"] = str(database.resolve())
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env) as process:
         try:
             port, secret = read_ready(process)
             http_checks(port, secret)
+            if database is not None:
+                expected = check_project(port, secret, expected)
         finally:
             process.stdin.close()
             try:
@@ -66,6 +89,7 @@ def verify_service(executable: Path) -> None:
         if check.connect_ex(("127.0.0.1", port)) == 0:
             raise RuntimeError("Sidecar retained its listening port after EOF")
     print("Packaged service passed session, database and shutdown checks.")
+    return expected
 
 
 def verify_shell(folder: Path) -> None:
@@ -73,16 +97,34 @@ def verify_shell(folder: Path) -> None:
     subprocess.run([str(folder / "researchflow.exe"), "--smoke-test"], check=True, timeout=180)
 
 
+def verify_reinstall(command: str, target: Path, database: Path) -> None:
+    service = target / "researchflow-service.exe"
+    project = verify_service(service, database)
+    if not project or not database.is_file():
+        raise RuntimeError("Installed service did not persist the synthetic project")
+    verify_shell(target)
+    # Prove the installer actually repaired this disposable installation.
+    index = target / "_internal" / "web" / "index.html"
+    original = index.read_bytes()
+    index.unlink()
+    subprocess.run(command, check=True, timeout=300)
+    if index.read_bytes() != original or not database.is_file():
+        raise RuntimeError("Reinstallation failed to restore assets or retain the database")
+    verify_service(service, database, project)
+    verify_shell(target)
+    print("NSIS same-version reinstallation preserved the synthetic project.")
+
+
 def verify_installation(installer: Path) -> None:
     # NSIS performs a per-user registration. Run on a fresh Windows test machine.
     with tempfile.TemporaryDirectory(prefix="rf-install-") as tmp:
         target = Path(tmp) / "ResearchFlow"
+        database = Path(tmp) / "test-profile" / "ResearchFlow" / "researchflow.sqlite3"
         # NSIS requires /D to be the final argument and the directory to be unquoted.
         command = subprocess.list2cmdline([str(installer), "/S"]) + f" /D={target}"
         subprocess.run(command, check=True, timeout=300)
         try:
-            verify_service(target / "researchflow-service.exe")
-            verify_shell(target)
+            verify_reinstall(command, target, database)
         finally:
             uninstall = target / "uninstall.exe"
             if not uninstall.is_file():
@@ -94,4 +136,6 @@ def verify_installation(installer: Path) -> None:
                 target / "researchflow-service.exe"
             ).exists():
                 raise RuntimeError("Application executables remained after uninstall")
+        if not database.is_file():
+            raise RuntimeError("Synthetic database was removed by uninstallation")
     print("NSIS installation, startup and uninstallation checks passed.")

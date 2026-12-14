@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import ResourceChart from './ResourceChart.vue'
 import { computed } from 'vue'
 import { Activity, Cpu, HardDrive, MemoryStick, Microchip } from '@lucide/vue'
 import type { Sample, Usage } from './types'
-const props = defineProps<{ data?: Sample }>()
+const props = defineProps<{ data?: Sample; history: Sample[] }>()
 function percent(usage?: Usage) {
   return usage?.total ? Math.round((usage.used / usage.total) * 100) : null
 }
@@ -61,5 +62,6 @@ const cards = computed(() => [
     <p v-if="data && !data.gpus.length" class="footnote">
       未读取到 GPU 信息，请确认已安装 NVIDIA 驱动且能使用 nvidia-smi。
     </p>
+    <ResourceChart :history="history" />
   </section>
 </template>

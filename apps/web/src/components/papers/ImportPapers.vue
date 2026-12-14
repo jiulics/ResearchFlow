@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { libraryApi } from '../../api/library'
 import { errorText } from '../../api/http'
+import { useIdentifierImport } from '../../composables/useIdentifierImport'
 import { useCatalog } from '../../stores/catalog'
 import { folderTree } from '../../utils/folders'
 import EditorDialog from '../dialogs/EditorDialog.vue'
@@ -11,12 +12,14 @@ const db = useCatalog()
 const targetProject = ref(props.project)
 const targetFolder = ref(props.folder)
 const files = shallowRef<File[]>([])
-const directory = ref(false)
+const mode = ref<'files' | 'directory' | 'ids'>('files')
+const directory = computed(() => mode.value === 'directory')
+const { identifiers, summary, failed, running, cancel, importIds } = useIdentifierImport()
 const progress = ref('')
 const failures = ref<string[]>([])
-function switchInput(value: boolean) {
-  if (value === directory.value) return
-  directory.value = value
+function switchInput(value: 'files' | 'directory' | 'ids') {
+  if (value === mode.value) return
+  mode.value = value
   files.value = []
   progress.value = ''
   failures.value = []
@@ -29,6 +32,10 @@ function select(event: Event) {
   failures.value = []
 }
 async function submit() {
+  if (mode.value === 'ids') {
+    emit('imported', await importIds(targetProject.value, targetFolder.value))
+    return
+  }
   if (!files.value.length) throw new Error('请选择 PDF、BibTeX、RIS 或 JSON 文件。')
   const folders = db.folders.slice()
   const errors: string[] = []
@@ -73,12 +80,39 @@ async function submit() {
 }
 </script>
 <template>
-  <EditorDialog title="导入文献" :save="submit" submit="开始导入" @close="emit('close')">
+  <EditorDialog
+    title="导入文献"
+    :save="submit"
+    :submit="mode === 'ids' ? '联网查询并导入' : '开始导入'"
+    @close="emit('close')"
+  >
     <div class="segment">
-      <button type="button" :aria-pressed="!directory" @click="switchInput(false)">选择文件</button>
-      <button type="button" :aria-pressed="directory" @click="switchInput(true)">导入目录</button>
+      <button type="button" :aria-pressed="mode === 'files'" @click="switchInput('files')">
+        选择文件
+      </button>
+      <button type="button" :aria-pressed="directory" @click="switchInput('directory')">
+        导入目录
+      </button>
+      <button type="button" :aria-pressed="mode === 'ids'" @click="switchInput('ids')">
+        DOI / arXiv
+      </button>
     </div>
-    <label class="file-box">
+    <template v-if="mode === 'ids'">
+      <label>
+        DOI 或 arXiv 编号 · 每行一个
+        <textarea
+          v-model="identifiers"
+          name="identifiers"
+          rows="5"
+          required
+          placeholder="支持 DOI、arXiv 编号及对应的摘要页链接"
+        ></textarea>
+      </label>
+      <small>将依次向 Crossref 或 arXiv 查询书目并保存到本地，保留版本编号。</small>
+      <p v-if="summary" role="status">{{ summary }}</p>
+      <p v-for="message in failed" :key="message" class="footnote">{{ message }}</p>
+    </template>
+    <label v-else class="file-box">
       {{ directory ? '按原目录建立文件夹' : '支持 PDF、BibTeX、RIS、JSON' }}
       <input
         v-if="directory"
@@ -116,5 +150,8 @@ async function submit() {
     </label>
     <p v-if="progress" role="status">{{ progress }}</p>
     <p v-for="(message, index) in failures" :key="index" class="footnote">{{ message }}</p>
+    <template #actions>
+      <button v-if="running" class="btn" type="button" @click="cancel">停止后续查询</button>
+    </template>
   </EditorDialog>
 </template>

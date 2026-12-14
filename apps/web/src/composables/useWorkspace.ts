@@ -82,7 +82,13 @@ export function useWorkspace() {
     runs.value = await api.list()
     const linked = runs.value.find((run) => run.id === Number(route.query.run))
     if (linked) {
-      await select([linked.id])
+      const requested = String(route.query.metric || '')
+      const target = Number(route.query.epoch)
+      const view =
+        linked.metrics.includes(requested) && Number.isSafeInteger(target)
+          ? { metric: requested, epoch: target }
+          : undefined
+      await select([linked.id], view)
       ready.value = true
       return
     }

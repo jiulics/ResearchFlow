@@ -7,7 +7,8 @@ export function useRemote() {
   const servers = ref<Profile[]>([])
   const selected = ref(0)
   const active = computed(() => servers.value.find((item) => item.id === selected.value))
-  const data = ref<Sample>()
+  const history = ref<Sample[]>([])
+  const data = computed(() => history.value.at(-1))
   const jobs = ref<Job[]>([])
   const log = ref<{ id: string; log: string }>()
   const busy = ref(false)
@@ -31,12 +32,15 @@ export function useRemote() {
     }
   }
   async function select(id: number) {
-    data.value = undefined
+    history.value = []
     log.value = undefined
     jobs.value = []
     automatic.value = false
     selected.value = id
-    if (id) jobs.value = await json<Job[]>(base.value + '/jobs')
+    if (id) {
+      jobs.value = await json<Job[]>(base.value + '/jobs')
+      history.value = await json<Sample[]>(base.value + '/samples')
+    }
   }
   function save(profile: Omit<Profile, 'id'>) {
     return execute(async () => {
@@ -60,7 +64,8 @@ export function useRemote() {
   }
   function sample() {
     return execute(async () => {
-      data.value = await send<Sample>(base.value + '/sample', {})
+      const latest = await send<Sample>(base.value + '/sample', {})
+      history.value = [...history.value.slice(-239), latest]
     })
   }
   function submit(form: FormData) {
@@ -121,6 +126,7 @@ export function useRemote() {
     active,
     creating,
     data,
+    history,
     jobs,
     log,
     busy,

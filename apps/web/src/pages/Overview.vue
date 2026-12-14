@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TaskBoard from '../features/planning/TaskBoard.vue'
 import { onMounted, computed } from 'vue'
 import { ArrowRight, BookOpen, FolderOpen, FlaskConical, BookMarked, RefreshCw } from '@lucide/vue'
 import { useCatalog } from '../stores/catalog'
@@ -98,4 +99,5 @@ onMounted(db.reload)
       </div>
     </section>
   </div>
+  <TaskBoard />
 </template>

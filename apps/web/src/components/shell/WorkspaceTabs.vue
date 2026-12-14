@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { shallowRef, watch, ref, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import FindDialog from '../../features/planning/FindDialog.vue'
 import { Menu, Sun, Moon, X } from '@lucide/vue'
 import { usePreferences } from '../../stores/preferences'
 
@@ -53,6 +54,7 @@ function close(index: number) {
         </button>
       </div>
     </nav>
+    <FindDialog />
     <button
       class="icon"
       :title="prefs.dark ? '切换至浅色' : '切换至深色'"

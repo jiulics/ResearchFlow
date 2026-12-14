@@ -83,14 +83,27 @@ onMounted(() => modal.value?.showModal())
             {{ displayDate(v.created_at) }} · {{ v.page_count }} 页 · {{ bytes(v.size) }}
           </small>
         </div>
-        <button
-          class="icon"
-          title="下载 PDF"
-          :disabled="busy"
-          @click="action(() => download('/papers/' + id + '/pdf?version_id=' + v.id, v.filename))"
-        >
-          <Download />
-        </button>
+        <div class="tools-row">
+          <RouterLink class="text-button" :to="'/reader/' + id + '?version=' + v.id">
+            阅读此版
+          </RouterLink>
+          <button
+            v-if="v.id !== paper.version_id"
+            class="text-button"
+            :disabled="busy"
+            @click="action(() => libraryApi.paper({ version_id: v.id }, id))"
+          >
+            设为当前
+          </button>
+          <button
+            class="icon"
+            title="下载 PDF"
+            :disabled="busy"
+            @click="action(() => download('/papers/' + id + '/pdf?version_id=' + v.id, v.filename))"
+          >
+            <Download />
+          </button>
+        </div>
       </div>
       <label>
         上传 PDF 版本

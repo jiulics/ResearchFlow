@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from ..store import NotFound
+from . import figures
 from .database import workspace
 from .output import attachment, typeset
 
@@ -94,13 +95,17 @@ def remove(key: int):
 def word_document(title, body):
     from docx import Document
     from docx.oxml.ns import qn
+    from docx.shared import Inches
 
     doc = Document()
     doc.styles["Normal"].font.name = "Calibri"
     doc.styles["Normal"].element.rPr.rFonts.set(qn("w:eastAsia"), "Microsoft YaHei")
     doc.add_heading(title, 0)
     for line in body.splitlines():
-        if line.startswith("#"):
+        if item := figures.picture(line):
+            doc.add_picture(item[0], width=Inches(5.9))
+            doc.add_paragraph(item[1], style="Caption")
+        elif line.startswith("#"):
             doc.add_heading(line.lstrip("# "), min(6, len(line) - len(line.lstrip("#"))))
         elif line.startswith("- "):
             doc.add_paragraph(line[2:], style="List Bullet")
@@ -122,8 +127,10 @@ def export(key: int, format: Literal["pdf", "md", "docx"]):
     if refs:
         body += "\n\n## 引用来源\n\n" + "\n\n".join(refs)
     if format == "md":
-        return attachment("# " + doc["title"] + "\n\n" + body, format, "text/markdown")
+        return attachment(
+            "# " + doc["title"] + "\n\n" + figures.embed(body), format, "text/markdown"
+        )
     if format == "pdf":
-        return attachment(typeset(doc["title"], body), format, "application/pdf")
+        return attachment(typeset(doc["title"], body, images=True), format, "application/pdf")
     mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     return attachment(word_document(doc["title"], body), format, mime)

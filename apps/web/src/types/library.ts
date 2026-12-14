@@ -33,6 +33,9 @@ export type Paper = {
   arxiv_id: string
   abstract: string
   notes: string
+  merged_from?: number | null
+  merged_into?: number | null
+  favorite: boolean
   status: 'unread' | 'reading' | 'read'
   page: number
   page_count: number
@@ -56,3 +59,12 @@ export type Citation = Pick<
   Paper,
   'title' | 'authors' | 'year' | 'arxiv_id' | 'doi' | 'url' | 'abstract' | 'journal'
 >
+
+export type LibraryFilters = {
+  search: string
+  order: string
+  view: string
+  project?: number
+  folder?: number
+  tag?: number
+}

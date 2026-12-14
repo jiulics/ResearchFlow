@@ -138,3 +138,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (max-width: 600px) {
+  .remote-workspace .host-selector {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+  }
+  .remote-workspace .host-selector code {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+}

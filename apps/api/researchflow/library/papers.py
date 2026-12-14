@@ -5,35 +5,22 @@ from sqlite3 import Connection
 
 from fastapi import HTTPException
 
-from ..workspace.links import associate, ids, now, require, update
-from .files import linked_files, version_info
+from ..workspace.links import associate, now, require, update
+from .files import version_info
+from .listing import MEMBERSHIPS
+from .listing import get_paper as get_paper
+from .listing import list_papers as list_papers
+from .merges import active_id
 from .models import PaperData, PaperEdit
-
-MEMBERSHIPS = ("project", "folder", "tag", "run")
-
-
-def get_paper(db: Connection, paper_id: int) -> dict:
-    paper = require(db, "papers", paper_id)
-    paper["authors"] = json.loads(paper["authors"])
-    paper["versions"] = linked_files(db, paper_id, "paper_versions", "page_count")
-    paper["attachments"] = linked_files(db, paper_id, "attachments", "content_type")
-    version = next((f for f in paper["versions"] if f["id"] == paper["version_id"]), {})
-    paper.update(
-        filename=version.get("filename", ""),
-        sha256=version.get("sha256", ""),
-        page_count=version.get("page_count", 0),
-    )
-    for target in MEMBERSHIPS:
-        paper[f"{target}_ids"] = ids(db, "paper", paper_id, target)
-    return paper
 
 
 def find_duplicate(
     db: Connection, doi: str, arxiv_id: str, exclude: int | None = None
 ) -> int | None:
     candidates = db.execute(
-        """SELECT id, doi, arxiv_id FROM papers
-        WHERE (id IS NOT ?) AND ((doi=? AND doi!='') OR (arxiv_id=? AND arxiv_id!=''))""",
+        """SELECT coalesce(m.keep_id,p.id), doi, arxiv_id FROM papers p
+        LEFT JOIN paper_merges m ON m.source_id=p.id
+        WHERE (coalesce(m.keep_id,p.id) IS NOT ?) AND ((doi=? AND doi!='') OR (arxiv_id=? AND arxiv_id!=''))""",
         (exclude, doi, arxiv_id),
     )
     for key, known_doi, known_arxiv in candidates:
@@ -60,8 +47,8 @@ def create_paper(db: Connection, data: PaperData) -> dict:
         values["created_at"] = now()
         key = db.execute(
             """INSERT INTO papers
-        (title,authors,year,doi,arxiv_id,abstract,journal,url,notes,status,page,created_at,updated_at)
-        VALUES(:title,:authors,:year,:doi,:arxiv_id,:abstract,:journal,:url,:notes,:status,:page,
+        (title,authors,year,doi,arxiv_id,abstract,journal,url,notes,status,page,favorite,created_at,updated_at)
+        VALUES(:title,:authors,:year,:doi,:arxiv_id,:abstract,:journal,:url,:notes,:status,:page,:favorite,
         :created_at,:created_at)""",
             values,
         ).lastrowid
@@ -71,6 +58,8 @@ def create_paper(db: Connection, data: PaperData) -> dict:
 
 def edit_paper(db: Connection, paper_id: int, body: PaperEdit) -> dict:
     old = require(db, "papers", paper_id)
+    if active_id(db, paper_id) != paper_id:
+        raise HTTPException(409, "已合并的记录可从回收站恢复后编辑")
     values = body.model_dump(exclude_unset=True)
     if values.get("title", True) is None:
         raise HTTPException(422, "请填写文献标题")
@@ -90,32 +79,3 @@ def edit_paper(db: Connection, paper_id: int, body: PaperEdit) -> dict:
     memberships(db, paper_id, values)
     update(db, "papers", paper_id, {**values, "updated_at": now()})
     return get_paper(db, paper_id)
-
-
-def list_papers(db: Connection, filters: dict, query: str, trash: bool) -> list[dict]:
-    sql = "SELECT id FROM papers WHERE (deleted_at IS NOT NULL)=?"
-    values = [trash]
-    for key, related in filters.items():
-        if related is not None:
-            sql += f" AND id IN (SELECT paper_id FROM paper_{key}s WHERE {key}_id=?)"
-            values.append(related)
-    items = []
-    for row in db.execute(sql + " ORDER BY updated_at DESC,id DESC", values):
-        paper = get_paper(db, row[0])
-        haystack = " ".join(
-            str(paper[f])
-            for f in (
-                "title",
-                "authors",
-                "year",
-                "doi",
-                "arxiv_id",
-                "journal",
-                "abstract",
-                "filename",
-                "notes",
-            )
-        )
-        if query.strip().casefold() in haystack.casefold():
-            items.append(paper)
-    return items

@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from pydantic import ValidationError
 
-from . import monitor, store, training, transport
+from . import history, monitor, results, store, sync, training, transport
 from .models import Confirmation, Server, Training, uploads
 
 router = APIRouter(prefix="/api/servers", tags=["Linux servers"])
@@ -31,7 +31,21 @@ def forget(key: int) -> Response:
 @router.post("/{key}/sample")
 async def sample(key: int) -> dict:
     async with transport.session(store.server(key)) as conn:
-        return await monitor.sample(conn)
+        reading = await monitor.sample(conn)
+    history.record(key, reading)
+    return reading
+
+
+@router.get("/{key}/samples")
+def samples(key: int) -> list[dict]:
+    store.server(key)
+    return history.samples(key)
+
+
+@router.post("/{key}/preview")
+def preview(key: int, body: sync.Manifest) -> dict:
+    store.server(key)
+    return sync.preview(key, body)
 
 
 @router.get("/{key}/jobs")
@@ -46,12 +60,19 @@ async def submit(
     config: Annotated[str, Form()],
     confirmed: Annotated[Literal["submit"], Form()],
     files: Annotated[list[UploadFile] | None, File()] = None,
+    manifest: Annotated[str | None, Form()] = None,
 ) -> dict:
     try:
         body = Training.model_validate_json(config)
+        plan = sync.Manifest.model_validate_json(manifest) if manifest else None
     except ValidationError as exc:
         raise HTTPException(422, "请检查训练模板、名称与参数格式") from exc
-    return await training.submit(key, body, uploads(files or []))
+    bundle = (
+        sync.verified_uploads(key, plan, files or [])
+        if plan
+        else sync.Bundle(uploads(files or []), {}, "")
+    )
+    return await training.submit(key, body, bundle)
 
 
 def _own_job(server_id: int, job_id: str) -> dict:
@@ -79,6 +100,11 @@ async def log(key: int, job_id: str) -> dict:
         if response.exit_status:
             raise HTTPException(404, "暂时无法读取此任务的日志")
         return {"log": response.stdout.decode("utf-8", errors="replace")}
+
+
+@router.post("/{key}/jobs/{job_id}/results", status_code=201)
+async def collect(key: int, job_id: str, body: results.Artifact) -> dict:
+    return await results.collect(store.server(key), _own_job(key, job_id), body)
 
 
 @router.post("/{key}/jobs/{job_id}/{action}")

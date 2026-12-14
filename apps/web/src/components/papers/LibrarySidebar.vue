@@ -7,6 +7,7 @@ import {
   BookOpen,
   CheckCheck,
   Bookmark,
+  Star,
   Plus,
   Pencil,
   Folder,
@@ -28,6 +29,12 @@ const sections = computed(() => [
     key: 'inbox',
     icon: Inbox,
     total: db.papers.filter((p) => !p.folder_ids.length).length,
+  },
+  {
+    name: '我的收藏',
+    key: 'favorite',
+    icon: Star,
+    total: db.papers.filter((p) => p.favorite).length,
   },
   { name: '未读', key: 'unread', icon: Bookmark },
   { name: '在读', key: 'reading', icon: BookOpen },
@@ -61,6 +68,7 @@ const groups = computed(() => [
         <small>{{ s.total }}</small>
       </button>
     </div>
+    <slot />
     <div v-if="db.projects.length" class="collection-group">
       <h3>项目</h3>
       <div class="collection-links">

@@ -100,10 +100,12 @@ def observations(db: sqlite3.Connection, run: Run) -> Iterator[Row]:
 def metric_position(db: sqlite3.Connection, run: Run, metric: str) -> tuple[int, str]:
     if metric not in run["metrics"]:
         raise NotFound(f"实验 {run['name']} 没有该指标")
-    if format_name(run["filename"]) != "csv":
+    kind = format_name(run["filename"])
+    if kind not in ("csv", "xlsx"):
         return run["metrics"].index(metric) + 1, metric
     header = db.execute("SELECT raw_header FROM runs WHERE id=?", (run["id"],)).fetchone()[0]
-    column = [name.strip() for name in original_fields(header)].index(metric) + 1
+    fields = json.loads(header)["columns"] if kind == "xlsx" else original_fields(header)
+    column = [name.strip() for name in fields].index(metric) + 1
     return column, header
 
 

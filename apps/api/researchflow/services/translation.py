@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
-from . import model
+from . import glossary, model
 from .database import workspace
 from .jobs import enqueue
 from .output import attachment, translated_pdf
@@ -23,6 +23,7 @@ class Translation(BaseModel):
     page: int = Field(ge=1)
     language: Language = "中文"
     selection: str = Field(default="", max_length=30000)
+    project_id: int | None = None
     all_pages: bool = False
     refresh: bool = False
 
@@ -88,7 +89,7 @@ def translate_page(sha, number, text, data, cfg):
 def start(paper_id: int, version_id: int, data: Translation):
     doc = document(paper_id, version_id)
     check_page(doc, data.page)
-    cfg = model.config()
+    cfg = glossary.apply(model.config(), paper_id, data.project_id)
     if data.selection.strip():
         return {"translated": translate(data.selection, data.language, cfg)}
     return enqueue(doc["page_count"] if data.all_pages else 1, lambda job: run(job, doc, data, cfg))

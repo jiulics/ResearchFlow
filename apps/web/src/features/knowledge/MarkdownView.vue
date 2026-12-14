@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import InlineAsset from './InlineAsset.vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 const props = defineProps<{ body: string }>()
-const html = computed(() => {
+const sections = computed(() =>
+  props.body.split(/(^!\[[^\]\n]*\]\(rf-image:\d+\)$)/gm).map((part) => {
+    const img = part.match(/^!\[([^\]\n]*)\]\(rf-image:(\d+)\)$/)
+    return img
+      ? { id: Number(img[2]), caption: img[1], html: '' }
+      : { id: 0, caption: '', html: render(part) }
+  }),
+)
+function render(part: string) {
   const math: string[] = []
-  const source = props.body.replace(/(\$\$|\$)([^$]+?)\1/g, (_, delimiter, tex) => {
+  const source = part.replace(/(\$\$|\$)([^$]+?)\1/g, (_, delimiter, tex) => {
     const key = 'RFMATH' + math.length + 'END'
     math.push(
       katex.renderToString(tex, {
@@ -23,9 +32,16 @@ const html = computed(() => {
     FORBID_ATTR: ['style', 'srcset'],
   })
   return safe.replace(/RFMATH(\d+)END/g, (key, index) => math[index] || key)
-})
+}
 </script>
-<template><article class="rf-preview" v-html="html" /></template>
+<template>
+  <article class="rf-preview">
+    <template v-for="(part, i) in sections" :key="i + '-' + part.id">
+      <InlineAsset v-if="part.id" :id="part.id" :caption="part.caption" />
+      <div v-else v-html="part.html" />
+    </template>
+  </article>
+</template>
 <style scoped>
 .rf-preview {
   line-height: 1.85;

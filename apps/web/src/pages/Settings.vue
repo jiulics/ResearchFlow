@@ -2,6 +2,7 @@
 import { Palette, Monitor, Sun, Moon } from '@lucide/vue'
 import { usePreferences } from '../stores/preferences'
 import Backups from '../components/preferences/Backups.vue'
+import Updates from '../components/preferences/Updates.vue'
 import ModelSettings from '../features/ai/ModelSettings.vue'
 const prefs = usePreferences()
 const modes = [
@@ -35,5 +36,6 @@ const modes = [
     </section>
     <ModelSettings />
     <Backups />
+    <Updates />
   </div>
 </template>

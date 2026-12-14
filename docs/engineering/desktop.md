@@ -1,0 +1,61 @@
+# Windows 桌面版构建与验收
+
+## 运行环境
+
+面向 Windows 10 / 11 x64。安装器按当前用户安装，附带 Python 服务、前端资源和所需运行库。使用安装版无需另装 Node.js、Python 或 Rust。首次安装时如果缺少 Microsoft Edge WebView2 Runtime，安装器会联网下载引导程序。离线设备须先准备 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
+
+- 从开始菜单打开 ResearchFlow。默认数据库位于 `%LOCALAPPDATA%\ResearchFlow\researchflow.sqlite3`。可用 `RESEARCHFLOW_DB` 指定另一份数据库的绝对路径。迁移数据前请关闭工作台，备份整个数据目录。
+- 在安装目录运行 `.\researchflow.exe --temporary` 可开临时库。该模式只隔离数据库及其相邻文件，使用联网服务或系统凭据时仍需自行确认。
+- [浏览器收藏](../browser.md) 按需启用。安装器不会自动注册扩展，卸载前请先取消已启用的注册。
+- 当前构建没有代码签名。请从可信发布渠道取得安装包，根据同一版本的校验文件检查 SHA-256。散列值只能校验文件内容，不能认证发布者。
+
+## 从源码构建
+
+在 Windows x64 准备 Git、Node.js 24 和 npm、uv、Rust stable 的 `x86_64-pc-windows-msvc` 工具链，以及 Visual Studio 2022 Build Tools 的「使用 C++ 的桌面开发」和 Windows SDK。构建会下载锁定依赖、uv 管理的 Python 3.13 和 Tauri 所需的 NSIS 工具。详见 [Tauri Windows 安装包文档](https://v2.tauri.app/distribute/windows-installer/)。
+
+在仓库根目录打开 PowerShell。单独指定构建环境，避免打包过程调整日常开发虚拟环境。
+
+```powershell
+$env:UV_PROJECT_ENVIRONMENT = Join-Path $PWD '.local\winbuild'
+npm --prefix apps/web ci
+npm --prefix apps/web run build
+npm --prefix apps/desktop ci
+uv run --managed-python --python 3.13 --project apps/api --locked --no-dev --group package scripts/build_windows.py
+```
+
+默认流程构建并检查 Python 服务，执行 Rust 单元测试，生成 NSIS 安装包并对构建目录中的真实桌面程序执行隐藏窗口测试。通过后将安装包和校验文件写到根目录 `dist/`。需要更新界面时先重新构建 `apps/web`。仅验证冻结服务时，在最后一条命令后追加 `--sidecar-only`，可跳过 Rust 和 NSIS。
+
+## 安装验收
+
+**仅在干净的 Windows 测试机或一次性 CI 运行器中执行以下命令。** 它会改动当前用户的安装登记和快捷方式。若已有安装，请使用独立测试环境。完成上述前端构建和依赖安装后，用以下命令替换最后一步。
+
+```powershell
+uv run --managed-python --python 3.13 --project apps/api --locked --no-dev --group package scripts/build_windows.py --test-install
+```
+
+[Windows installer 工作流](../../.github/workflows/windows.yml) 执行这套检查，成功后归档 `ResearchFlow-Windows-x64`。获取产物后，在包含安装包及校验文件的目录中进行比对。
+
+```powershell
+Get-ChildItem -Filter '*-setup.exe' | ForEach-Object {
+  $expected = (Get-Content -LiteralPath "$($_.FullName).sha256" -Raw).Split(' ')[0]
+  if ((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -ne $expected) {
+    throw "SHA-256 mismatch for $($_.Name)"
+  }
+  Write-Output "SHA-256 OK  $($_.Name)"
+}
+```
+
+1. **服务**。PyInstaller 将工作台静态文件和 Python 模块打入 `researchflow-service.exe` 及同级 `_internal` 目录。验证临时库为空、缺少或伪造会话的 API 请求得到 403、正确会话能查询，父进程关管道后服务退出并释放端口。
+2. **窗口**。Tauri 启动子进程，通过匿名管道接收随机端口和一次性会话值。WebView2 仅向本次会话同源的 `/api/` 请求附加凭据。隐藏窗口测试会加载两份合成实验，验证第 74 轮数值、CSV 第 75 行和 SHA-256 格式，退出时等待服务回收。
+3. **安装、修复及卸载**。`--test-install` 追加静默安装，在独立的临时数据目录中写入一项合成项目，复测窗口。随后移除本次测试安装目录中的静态入口文件，运行同一安装包，核对入口已修复、原项目完整、窗口仍可启动。静默卸载后检查两个程序已移除且临时数据库仍在，最后清理测试目录。此流程未覆盖跨版本升级、系统安全软件拦截、真实第三方账号及扩展注册。
+
+如需在已有安装目录手动复测临时会话，可执行以下命令，退出码 0 表示成功。
+
+```powershell
+$test = Start-Process -FilePath '.\researchflow.exe' -ArgumentList '--smoke-test' -WindowStyle Hidden -Wait -PassThru
+$test.ExitCode
+```
+
+## 保留的源码入口
+
+仓库根目录的 `.\start.cmd` 可用 Node.js、npm 与 uv 启动原有 pywebview 窗口。浏览器调试与 Playwright 仍走 `apps/desktop/launch.py --serve --temporary`，仅绑定本机，未采用 Tauri 私有会话机制。请勿将调试端口对外转发。单文件预览版与浏览器调试详见[开发与验收](development.md)。
