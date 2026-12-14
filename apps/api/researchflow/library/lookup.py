@@ -7,14 +7,15 @@ import httpx
 from fastapi import HTTPException
 
 from .formats import year
-from .identifiers import ARXIV, DOI
-from .identifiers import identifier as normalize_identifier
+from .identifiers import doi_key, for_lookup, same_preprint
 
 
 def _doi(identifier: str) -> dict:
     response = httpx.get("https://api.crossref.org/works/" + quote(identifier, safe=""), timeout=10)
     response.raise_for_status()
     item = response.json()["message"]
+    if not isinstance(item["DOI"], str) or doi_key(item["DOI"]) != identifier:
+        raise HTTPException(502, "返回的 DOI 与查询编号不符，请重试")
     authors = [
         a.get("name") or ", ".join(a[k] for k in ("family", "given") if a.get(k))
         for a in item.get("author", [])
@@ -22,7 +23,7 @@ def _doi(identifier: str) -> dict:
     return {
         "title": item["title"][0],
         "authors": authors,
-        "doi": item["DOI"],
+        "doi": identifier,
         "arxiv_id": "",
         "url": item.get("URL", ""),
         "year": year(item.get("issued")),
@@ -39,6 +40,9 @@ def _arxiv(identifier: str) -> dict:
     entry = ElementTree.fromstring(response.content).find("{*}entry")
     if entry is None or entry.findtext("{*}title") == "Error":
         raise HTTPException(404, "未找到文献")
+    returned = entry.findtext("{*}id")
+    if returned and not same_preprint(identifier, returned):
+        raise HTTPException(502, "返回的 arXiv 编号或版本与查询不符，请重试")
     return {
         "title": " ".join(entry.findtext("{*}title", "").split()),
         "authors": [node.text for node in entry.findall("{*}author/{*}name")],
@@ -52,12 +56,12 @@ def _arxiv(identifier: str) -> dict:
 
 
 def lookup(identifier: str) -> dict:
-    identifier = normalize_identifier(identifier)
+    doi, preprint = for_lookup(identifier)
     try:
-        if DOI.fullmatch(identifier):
-            return _doi(identifier)
-        if ARXIV.fullmatch(identifier):
-            return _arxiv(identifier)
+        if doi:
+            return _doi(doi)
+        if preprint:
+            return _arxiv(preprint)
         raise HTTPException(422, "请输入 DOI 或 arXiv 编号")
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:

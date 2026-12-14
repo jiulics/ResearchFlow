@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useFileImport } from './imports/useFileImport'
 import PairPreview from './imports/PairPreview.vue'
+import IdentifierPreview from './imports/IdentifierPreview.vue'
 import { useIdentifierImport } from '../../composables/useIdentifierImport'
 import { useLibrary } from './catalog'
 import { folderTree } from '../../utils/folders'
@@ -20,7 +21,8 @@ function stopPreview() {
 }
 const mode = ref<'files' | 'directory' | 'ids'>('files')
 const directory = computed(() => mode.value === 'directory')
-const { identifiers, summary, failed, running, cancel, importIds } = useIdentifierImport(db.reload)
+const ids = useIdentifierImport(db.reload)
+const { action, running, stopping, cancel, importIds } = ids
 const {
   files,
   select,
@@ -64,7 +66,7 @@ async function submit() {
     title="导入文献"
     :save="submit"
     :locked="loading"
-    :submit="mode === 'ids' ? '联网查询并导入' : '开始导入'"
+    :submit="mode === 'ids' ? action : '开始导入'"
     @close="emit('close')"
   >
     <div class="segment">
@@ -78,21 +80,7 @@ async function submit() {
         DOI / arXiv
       </button>
     </div>
-    <template v-if="mode === 'ids'">
-      <label>
-        DOI 或 arXiv 编号 · 每行一个
-        <textarea
-          v-model="identifiers"
-          name="identifiers"
-          rows="5"
-          required
-          placeholder="支持 DOI、arXiv 编号及对应的摘要页链接"
-        ></textarea>
-      </label>
-      <small>将依次向 Crossref 或 arXiv 查询书目并保存到本地，保留版本编号。</small>
-      <p v-if="summary" role="status">{{ summary }}</p>
-      <p v-for="message in failed" :key="message" class="footnote">{{ message }}</p>
-    </template>
+    <IdentifierPreview v-if="mode === 'ids'" :batch="ids" />
     <label v-else :key="inputKey" class="file-box">
       {{ directory ? '按原目录建立文件夹' : '支持 PDF、BibTeX、RIS、JSON' }}
       <input
@@ -153,7 +141,9 @@ async function submit() {
     <p v-for="(message, index) in failures" :key="index" class="footnote">{{ message }}</p>
     <template #actions>
       <button v-if="loading" class="btn" type="button" @click="stopPreview">停止核对</button>
-      <button v-if="running" class="btn" type="button" @click="cancel">停止后续查询</button>
+      <button v-if="running" class="btn" type="button" :disabled="stopping" @click="cancel">
+        {{ stopping ? '正在停止…' : '停止后续查询' }}
+      </button>
     </template>
   </EditorDialog>
 </template>
