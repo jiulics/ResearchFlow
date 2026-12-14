@@ -1,0 +1,54 @@
+.paragraphs,
+.passage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.paragraphs {
+  flex: none;
+}
+.passage {
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 14px;
+}
+.passage.active {
+  border-color: var(--blue);
+}
+.passage strong {
+  font-size: 13px;
+}
+.passage-source {
+  font-family: Georgia, serif;
+  font-size: 16px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  color: var(--ink);
+  user-select: text;
+}
+.passage textarea {
+  background: var(--soft);
+  field-sizing: content;
+  min-height: 80px;
+  max-height: 330px;
+}
+.review-count,
+.review {
+  color: #a65709;
+}
+.review {
+  padding: 10px;
+  border-radius: 8px;
+  background: #fff4dc;
+  font-size: 13px;
+}
+.review strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.review svg {
+  width: 16px;
+  height: 16px;
+}

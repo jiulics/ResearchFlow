@@ -36,7 +36,9 @@ export function useTranslation(props: ReaderContext) {
   const active = ref(false),
     job = ref<Job>(),
     busy = ref(false)
-  const current = computed(() => rows.value.find((row) => row.page === props.page))
+  const current = computed(() =>
+    rows.value.find((row) => row.page === props.page && row.language === language.value),
+  )
   const key = computed(() => props.base + '/translations?language=' + language.value)
   let timer: number | undefined
   async function load() {
@@ -95,7 +97,12 @@ export function useTranslation(props: ReaderContext) {
   }
   function begin(mode: string) {
     return safe(async () => {
-      if (mode === 'page' && current.value && !confirm('重新翻译会替换本页译文，继续吗？')) return
+      if (
+        (mode === 'page' || mode === 'paragraphs') &&
+        current.value &&
+        !confirm('重新翻译会替换本页译文，继续吗？')
+      )
+        return
       busy.value = true
       try {
         const data = await send<{ id: string; translated: string }>(props.base + '/translate', {
@@ -104,7 +111,8 @@ export function useTranslation(props: ReaderContext) {
           page: props.page,
           selection: mode === 'selection' ? props.selection : '',
           all_pages: mode === 'all',
-          refresh: mode === 'page',
+          refresh: mode === 'page' || (mode === 'paragraphs' && !!current.value),
+          paragraphs: mode === 'paragraphs',
         })
         if (data.id) {
           sessionStorage.setItem(key.value, data.id)

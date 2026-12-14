@@ -1,8 +1,14 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+import ParallelReading from './ParallelReading.vue'
+import type { Mark } from './pdf'
+import { issues } from './parallel'
 import GlossaryEditor from './GlossaryEditor.vue'
 import { Languages, Download } from '@lucide/vue'
 import { useTranslation, type ReaderContext } from './useTranslation'
-const props = defineProps<ReaderContext>()
+const props = defineProps<ReaderContext & { visible: boolean }>()
+const emit = defineEmits<{ locate: [mark: Mark] }>()
+const parallel = ref(false)
 const {
   project,
   cfg,
@@ -51,13 +57,19 @@ const {
         选段
       </button>
       <button
+        v-if="!parallel"
         class="btn primary"
         :disabled="busy || active || !cfg.configured"
         @click="begin('page')"
       >
         {{ current ? '重译本页' : '翻译本页' }}
       </button>
-      <button class="btn" :disabled="busy || active || !cfg.configured" @click="begin('all')">
+      <button
+        v-if="!parallel"
+        class="btn"
+        :disabled="busy || active || !cfg.configured"
+        @click="begin('all')"
+      >
         {{ rows.length ? '续译全文' : '翻译全文' }}
       </button>
     </div>
@@ -71,10 +83,35 @@ const {
     </div>
     <p role="status">{{ busy ? '正在翻译…' : message }}</p>
     <blockquote v-if="result">{{ result }}</blockquote>
-    <template v-if="current">
+    <div class="mark-switch" role="group" aria-label="译文显示">
+      <button :aria-pressed="!parallel" @click="parallel = false">整页校订</button>
+      <button :aria-pressed="parallel" @click="parallel = true">段落精读</button>
+    </div>
+    <ParallelReading
+      v-if="parallel && visible"
+      v-model="draft"
+      :source="current?.original || ''"
+      :base="base"
+      :page="page"
+      :busy="active || busy"
+      :enabled="cfg.configured"
+      @edit="parallel = false"
+      @translate="begin('paragraphs')"
+      @locate="emit('locate', $event)"
+    />
+    <template v-else-if="current && !parallel">
       <small>第 {{ page }} 页 · {{ language }}译文</small>
       <textarea v-model="draft" rows="16" aria-label="校订译文" />
-      <button class="btn" :disabled="!draft.trim() || draft === current.translated" @click="save">
+      <small v-if="issues(current.original, draft).length" class="notice warning">
+        原文和译文中的数字、引用或公式标记有差异，请核对原文。
+      </small>
+    </template>
+    <template v-if="current">
+      <button
+        class="btn"
+        :disabled="active || busy || !draft.trim() || draft === current.translated"
+        @click="save"
+      >
         保存校订
       </button>
     </template>

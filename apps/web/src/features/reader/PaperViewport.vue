@@ -34,6 +34,16 @@ const pages = computed(() => {
 let observer: IntersectionObserver | undefined
 let timer: number | undefined
 const target = ref<Mark>()
+function marksFor(n: number) {
+  const pageMarks = props.marks.filter((m) => m.page === n)
+  const temporary = target.value
+  if (temporary?.page === n && temporary.id < 0) pageMarks.push(temporary)
+  return pageMarks
+}
+function focusSheet(n: number) {
+  if (target.value && target.value.id < 0) target.value = undefined
+  emit('focus', n)
+}
 function align(n: number) {
   if (target.value?.page === n && root.value) inView(root.value, target.value)
 }
@@ -50,7 +60,7 @@ function reveal(mark?: Mark) {
   const item = container.querySelector<HTMLElement>('[data-sheet="' + props.page + '"]')
   if (continuous.value && item) container.scrollTop = item.offsetTop - 24
   else container.scrollTop = 0
-  if (mark) align(mark.page)
+  if (mark) nextTick(() => align(mark.page))
 }
 async function reset() {
   observer?.disconnect()
@@ -102,7 +112,7 @@ defineExpose({ reveal })
       :data-sheet="n"
       :key="n"
       :style="continuous ? { minHeight: height + 'px', marginBottom: '16px' } : {}"
-      @pointerdown.capture="emit('focus', n)"
+      @pointerdown.capture="focusSheet(n)"
     >
       <PdfSheet
         v-if="!continuous || shown.has(n)"
@@ -113,7 +123,7 @@ defineExpose({ reveal })
         :focused="target?.id"
         @ready="align(n)"
         :crop="crop"
-        :marks="marks.filter((m) => m.page === n)"
+        :marks="marksFor(n)"
         @picked="emit('picked', $event)"
         @cropped="emit('cropped')"
         @error="emit('error', $event)"

@@ -13,7 +13,9 @@ from . import glossary, model
 from .database import workspace
 from .jobs import enqueue
 from .output import attachment, translated_pdf
+from .paragraphs import originals, paragraphs
 from .reading import check_page, document, page_text, source
+from .translation_markers import translate_paragraphs
 
 router = APIRouter(prefix="/api/reading/{paper_id}/{version_id}")
 Language = Literal["中文", "英文", "日文", "德文", "法文"]
@@ -26,6 +28,7 @@ class Translation(BaseModel):
     project_id: int | None = None
     all_pages: bool = False
     refresh: bool = False
+    paragraphs: bool = False
 
 
 class Revision(BaseModel):
@@ -55,18 +58,26 @@ def run(job, doc, data, cfg):
     for number in pages:
         job.checkpoint()
         job.message = f"第 {number} 页"
-        text = page_text(doc, number, pdf)["body"]
+        text = (
+            originals(doc, number, pdf) if data.paragraphs else page_text(doc, number, pdf)["body"]
+        )
         if text:
-            translate_page(doc["sha256"], number, text, data, cfg)
+            translate_page(doc["sha256"], number, text, data, cfg, job.checkpoint)
         else:
             empty.append(number)
         job.current += 1
     return {"empty": empty}
 
 
-def translate_page(sha, number, text, data, cfg):
+def digest(text, cfg, paragraph_mode):
     params = [cfg[key] for key in ("url", "model", "glossary")] + [text]
-    fingerprint = sha256(json.dumps(params).encode()).hexdigest()
+    if paragraph_mode:
+        params.append("paragraphs")
+    return sha256(json.dumps(params).encode()).hexdigest()
+
+
+def translate_page(sha, number, text, data, cfg, checkpoint):
+    fingerprint = digest(text, cfg, data.paragraphs)
     key = (sha, number, fingerprint, data.language)
     with workspace() as db:
         cached = db.execute(
@@ -74,15 +85,38 @@ def translate_page(sha, number, text, data, cfg):
             sha=? AND page=? AND fingerprint=? AND language=?""",
             key,
         ).fetchone()
-    if cached and not data.refresh:
-        return
-    result = translate(text, data.language, cfg)
+        if cached and not data.refresh:
+            return
+        # A full-document resume must keep manually revised paragraph translations.
+        if data.all_pages and not data.refresh and not data.paragraphs:
+            previous = db.execute(
+                """SELECT original,fingerprint FROM translations
+                WHERE sha=? AND page=? AND language=? ORDER BY updated_at DESC,rowid DESC LIMIT 1""",
+                (sha, number, data.language),
+            ).fetchone()
+            if previous and previous[1] == digest(previous[0], cfg, True):
+                if "".join(previous[0].split()) == "".join(text.split()):
+                    return
+    result = (
+        translate_paragraphs(text, data.language, cfg, checkpoint)
+        if data.paragraphs
+        else translate(text, data.language, cfg)
+    )
     with workspace() as db:
         db.execute(
             """INSERT OR REPLACE INTO translations
         VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)""",
             (*key, text, result),
         )
+
+
+@router.get("/paragraphs/{page}")
+def page_paragraphs(paper_id: int, version_id: int, page: int):
+    return {
+        "version_id": version_id,
+        "page": page,
+        **paragraphs(document(paper_id, version_id), page),
+    }
 
 
 @router.post("/translate")

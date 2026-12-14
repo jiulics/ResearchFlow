@@ -112,6 +112,8 @@ defineExpose({
     </div>
     <TranslationPanel
       v-show="tab === '翻译'"
+      :visible="tab === '翻译'"
+      @locate="emit('jump', $event.page, $event)"
       v-bind="{ projectIds: paper.project_ids, base, page, pages: doc.numPages, selection, title }"
     />
     <AnnotationIndex
