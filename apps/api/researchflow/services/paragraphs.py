@@ -17,16 +17,6 @@ def as_text(text: str, layout: str):
     return {"layout": layout, "items": items}
 
 
-def rectangle(block: Block, width: float, height: float):
-    x = max(block.x / width, 0)
-    y = max(1 - (block.y + 0.86 * block.size) / height, 0)
-    w = min(block.width / width, 1 - x)
-    h = min(1.15 * block.size / height, 1 - y)
-    if w <= 0 or h <= 0:
-        return []
-    return [[x, y, w, h]]
-
-
 def separate(a: Block, b: Block) -> bool:
     if a.column != b.column:
         return True
@@ -40,16 +30,19 @@ def separate(a: Block, b: Block) -> bool:
 
 
 def layout(page):
-    width, height = float(page.cropbox.width), float(page.cropbox.height)
-    natural, blocks = extract(page)
-    if not blocks:
-        return as_text(natural, "text")
-    double = two_columns(blocks, width, height)
-    blocks = ordered_blocks(blocks, width) if double else sorted(blocks, key=lambda x: (-x.y, x.x))
+    view = extract(page)
+    if not view.blocks:
+        return as_text(view.natural, "text")
+    double = two_columns(view.blocks, view.width, view.height)
+    blocks = (
+        ordered_blocks(view.blocks, view.width)
+        if double
+        else sorted(view.blocks, key=lambda x: (-x.y, x.x))
+    )
     items = []
     prev = None
     for block in blocks:
-        rects = rectangle(block, width, height)
+        rects = view.rectangle(block)
         if not prev or separate(prev, block):
             items.append({"original": block.text, "column": block.column, "rects": rects})
         else:

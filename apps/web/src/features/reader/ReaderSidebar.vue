@@ -7,6 +7,7 @@ import { ocr, type Entry, type Mark } from './pdf'
 import { send } from '../shared'
 import { request, json, errorText } from '../../api/http'
 import type { Paper } from '../../types/library'
+import PaperSearch from './PaperSearch.vue'
 import AnnotationIndex from './AnnotationIndex.vue'
 import CopyAnnotation from './CopyAnnotation.vue'
 import TranslationPanel from './TranslationPanel.vue'
@@ -24,7 +25,6 @@ const props = defineProps<{
 const emit = defineEmits<{ jump: [page: number, mark?: Mark]; refresh: []; add: [note: string] }>()
 const tab = ref('批注'),
   note = ref(''),
-  query = ref(''),
   status = ref(''),
   body = ref('')
 const route = useRoute()
@@ -36,7 +36,6 @@ watch(
   },
   { immediate: true },
 )
-const matches = ref<{ page: number; snippet: string }[]>([])
 const busy = ref(false)
 async function perform(fn: () => Promise<void>) {
   busy.value = true
@@ -48,12 +47,6 @@ async function perform(fn: () => Promise<void>) {
   } finally {
     busy.value = false
   }
-}
-function search() {
-  return perform(async () => {
-    matches.value = await json(props.base + '/search?q=' + encodeURIComponent(query.value))
-    status.value = '找到 ' + matches.value.length + ' 页'
-  })
 }
 function pagePath() {
   return props.base + '/pages/' + props.page
@@ -150,20 +143,7 @@ defineExpose({
       <textarea v-model="note" rows="4" placeholder="记录阅读想法，或在原文中选取一段文字…" />
       <button class="btn primary" :disabled="!note.trim()" @click="addNote">添加批注</button>
     </AnnotationIndex>
-    <template v-if="tab === '搜索'">
-      <form class="rf-actions" @submit.prevent="search">
-        <input v-model="query" placeholder="搜索全文" required />
-        <button class="btn" :disabled="busy">查找</button>
-      </form>
-      <button
-        v-for="match in matches"
-        :key="match.page"
-        class="rf-card"
-        @click="emit('jump', match.page)"
-      >
-        P.{{ match.page }} · {{ match.snippet }}
-      </button>
-    </template>
+    <PaperSearch v-show="tab === '搜索'" :base="base" @jump="(n, mark) => emit('jump', n, mark)" />
     <template v-if="tab === '目录'">
       <button
         v-for="(item, i) in entries"

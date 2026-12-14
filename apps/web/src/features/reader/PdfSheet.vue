@@ -13,7 +13,7 @@ const props = defineProps<{
   crop: boolean
 }>()
 const emit = defineEmits<{
-  ready: []
+  ready: [height: number]
   picked: [value: Picked]
   error: [value: string]
   cropped: []
@@ -50,7 +50,7 @@ onMounted(async () => {
     sheet.style.width = viewport.width + 'px'
     sheet.style.height = viewport.height + 'px'
     sheet.style.setProperty('--total-scale-factor', String(scale * page.userUnit))
-    emit('ready')
+    emit('ready', viewport.height / scale)
     task = page.render({ canvas: surface, viewport, transform: [density, 0, 0, density, 0, 0] })
     await task.promise
     if (disposed) return
@@ -136,61 +136,4 @@ function finish() {
     <i v-if="box.length" :style="position(box)" class="crop-box" />
   </div>
 </template>
-<style scoped>
-.pdf-sheet {
-  position: relative;
-  background: white;
-  box-shadow: 0 4px 22px #1826471a;
-  margin: auto;
-  isolation: isolate;
-}
-.pdf-sheet canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.pdf-sheet i {
-  position: absolute;
-  pointer-events: none;
-  mix-blend-mode: multiply;
-  opacity: 0.72;
-}
-.cropping {
-  touch-action: none;
-  cursor: crosshair;
-  user-select: none;
-}
-.cropping .rf-text {
-  pointer-events: none;
-}
-.crop-box {
-  border: 2px dashed #145cfa;
-  background: #91affc4a;
-}
-.rf-text {
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-  line-height: 1;
-  text-align: initial;
-  --min-font-size: 1;
-  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
-  --min-font-size-inv: calc(1 / var(--min-font-size));
-}
-.rf-text :deep(:is(span, br)) {
-  color: transparent;
-  position: absolute;
-  white-space: pre;
-  cursor: text;
-  transform-origin: 0 0;
-  user-select: text;
-  font-size: calc(var(--text-scale-factor) * var(--font-height, 0));
-  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(var(--min-font-size-inv));
-}
-.rf-text :deep(.markedContent) {
-  display: contents;
-}
-.rf-text :deep(::selection) {
-  background: #759eff6e;
-}
-</style>
+<style scoped src="./sheet.css"></style>

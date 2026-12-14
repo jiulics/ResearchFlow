@@ -21,6 +21,7 @@ const emit = defineEmits<{
 }>()
 const root = ref<HTMLElement>(),
   height = ref(842)
+const measured = ref<Record<number, number>>({})
 const shown = ref(new Set<number>())
 const continuous = computed(() => props.mode === '连续')
 const double = computed(() => props.mode === '双页')
@@ -43,6 +44,10 @@ function marksFor(n: number) {
 function focusSheet(n: number) {
   if (target.value && target.value.id < 0) target.value = undefined
   emit('focus', n)
+}
+function ready(n: number, height: number) {
+  measured.value[n] = height
+  nextTick(() => align(n))
 }
 function align(n: number) {
   if (target.value?.page === n && root.value) inView(root.value, target.value)
@@ -67,7 +72,7 @@ async function reset() {
   await nextTick()
   if (continuous.value) {
     const page = await props.doc.getPage(1)
-    height.value = page.getViewport({ scale: scale.value }).height
+    height.value = page.getViewport({ scale: 1 }).height
     await nextTick()
     if (!root.value) return
     observer = new IntersectionObserver(
@@ -111,7 +116,11 @@ defineExpose({ reveal })
       v-for="n in pages"
       :data-sheet="n"
       :key="n"
-      :style="continuous ? { minHeight: height + 'px', marginBottom: '16px' } : {}"
+      :style="
+        continuous
+          ? { minHeight: (measured[n] ?? height) * scale + 'px', marginBottom: '16px' }
+          : {}
+      "
       @pointerdown.capture="focusSheet(n)"
     >
       <PdfSheet
@@ -121,7 +130,7 @@ defineExpose({ reveal })
         :page="n"
         :zoom="scale"
         :focused="target?.id"
-        @ready="align(n)"
+        @ready="ready(n, $event)"
         :crop="crop"
         :marks="marksFor(n)"
         @picked="emit('picked', $event)"

@@ -1,6 +1,8 @@
 """Cache page text and OCR against immutable PDF bytes."""
 
+import re
 from io import BytesIO
+from unicodedata import normalize
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -25,9 +27,24 @@ def source(doc):
         return get_pdf(db, doc["paper_id"], doc["id"])
 
 
+def open_reader(doc):
+    payload = source(doc)
+    try:
+        return PdfReader(BytesIO(payload))
+    except Exception as exc:
+        raise HTTPException(422, "无法打开此 PDF，请检查文献版本。") from exc
+
+
 def check_page(doc, page):
     if not 1 <= page <= doc["page_count"]:
         raise HTTPException(422, "页码超出范围")
+
+
+def extract_text(reader, page):
+    try:
+        return read_columns(reader.pages[page - 1])
+    except Exception as exc:
+        raise HTTPException(422, f"第 {page} 页文本提取失败，可尝试 OCR。") from exc
 
 
 def page_text(doc, page, reader=None):
@@ -38,13 +55,18 @@ def page_text(doc, page, reader=None):
         ).fetchone()
     if found:
         return dict(found)
-    try:
-        reader = reader or PdfReader(BytesIO(source(doc)))
-        text = read_columns(reader.pages[page - 1])
-    except Exception as exc:
-        raise HTTPException(422, f"第 {page} 页文本提取失败，可尝试 OCR。") from exc
+    reader = reader or open_reader(doc)
+    text = extract_text(reader, page)
     with workspace() as db:
-        db.execute("INSERT OR IGNORE INTO paper_text VALUES(?,?,?,0)", (doc["sha256"], page, text))
+        stored = db.execute(
+            "INSERT OR IGNORE INTO paper_text VALUES(?,?,?,0)", (doc["sha256"], page, text)
+        )
+        if not stored.rowcount:
+            return dict(
+                db.execute(
+                    "SELECT body,ocr FROM paper_text WHERE sha=? AND page=?", (doc["sha256"], page)
+                ).fetchone()
+            )
     return {"body": text, "ocr": 0}
 
 
@@ -71,16 +93,44 @@ def ocr(paper_id: int, version_id: int, page: int, data: Text):
     return {"body": data.body.strip(), "ocr": 1}
 
 
+def cached_pages(db, sha):
+    entries = db.execute("SELECT page,body FROM paper_text WHERE sha=? ORDER BY page", (sha,))
+    return {row[0]: row[1] for row in entries}
+
+
+def page_texts(doc: dict, reader: PdfReader | None = None) -> dict[int, str]:
+    """Read the version once and fill missing pages without holding a SQLite write lock."""
+    sha = doc["sha256"]
+    with workspace() as db:
+        pages = cached_pages(db, sha)
+    missing = [n for n in range(1, doc["page_count"] + 1) if n not in pages]
+    if not missing:
+        return pages
+    reader = reader or open_reader(doc)
+    rows = [(sha, number, extract_text(reader, number)) for number in missing]
+    with workspace() as db:
+        # A concurrent OCR result takes precedence over native extracted text.
+        db.executemany("INSERT OR IGNORE INTO paper_text VALUES(?,?,?,0)", rows)
+        return cached_pages(db, sha)
+
+
+def searchable(text: str) -> str:
+    text = normalize("NFKC", text).replace("\u00ad", "")
+    text = re.sub(r"(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])", "", text)
+    return " ".join(text.split())
+
+
 @router.get("/search")
 def search(paper_id: int, version_id: int, q: str):
     doc = document(paper_id, version_id)
-    pdf = PdfReader(BytesIO(source(doc)))
-    query = q.strip().lower()
+    query = searchable(q)
+    if not query:
+        return []
+    pattern = re.compile(re.escape(query), re.IGNORECASE)
     matches = []
-    if query:
-        for page in range(1, doc["page_count"] + 1):
-            text = page_text(doc, page, pdf)["body"]
-            i = text.lower().find(query)
-            if i >= 0:
-                matches.append({"page": page, "snippet": text[max(0, i - 42) : i + len(q) + 60]})
+    for page, body in page_texts(doc).items():
+        text = searchable(body)
+        if found := pattern.search(text):
+            snippet = text[max(0, found.start() - 42) : found.end() + 60]
+            matches.append({"page": page, "snippet": snippet})
     return matches

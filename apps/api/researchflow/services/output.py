@@ -93,8 +93,10 @@ def typeset(
 def translated_pdf(title: str, rows: list, source: bytes | None) -> bytes:
     original = PdfReader(BytesIO(source)) if source else None
     result = PdfWriter()
+    result.add_metadata({"/Title": title, "/Author": "ResearchFlow"})
     for row in rows:
         number = row["page"]
+        start = len(result.pages)
         if original:
             result.add_page(original.pages[number - 1])
         payload = typeset(
@@ -102,7 +104,16 @@ def translated_pdf(title: str, rows: list, source: bytes | None) -> bytes:
             row["translated"],
             f"研流    /    原文第 {number} 页    /    {row['language']}译文",
         )
+        translated = len(result.pages)
         result.append(PdfReader(BytesIO(payload)), import_outline=False)
+        # Printed page numbers and output positions diverge after a long translation.
+        label = f"原文第 {number} 页"
+        language = f"{row['language']}译文"
+        if original:
+            entry = result.add_outline_item(label, start)
+            result.add_outline_item(language, translated, parent=entry)
+        else:
+            result.add_outline_item(f"{label} · {language}", translated)
     buffer = BytesIO()
     result.write(buffer)
     return buffer.getvalue()

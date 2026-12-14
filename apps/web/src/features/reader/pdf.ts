@@ -50,9 +50,8 @@ export async function ocr(
   const url = location.origin + '/vendor/ocr/'
   const page = await doc.getPage(number)
   const canvas = document.createElement('canvas')
-  const viewport = page.getViewport({
-    scale: Math.min(2.8, 3000 / Math.max(...page.view.map(Math.abs))),
-  })
+  const { width, height } = page.getViewport({ scale: 1 })
+  const viewport = page.getViewport({ scale: Math.min(2.8, 3000 / Math.max(width, height)) })
   canvas.width = viewport.width
   canvas.height = viewport.height
   await page.render({ canvas, viewport }).promise
@@ -82,14 +81,17 @@ export function selection(layer: HTMLElement): Picked {
   if (!selected?.rangeCount || !selected.toString().trim()) return empty
   const range = selected.getRangeAt(0)
   if (!layer.contains(range.commonAncestorContainer)) return empty
-  const box = layer.getBoundingClientRect()
-  const rects = Array.from(range.getClientRects())
-    .filter((r) => r.width > 0 && r.height > 0)
-    .map((r) => [
-      (r.x - box.x) / box.width,
-      (r.y - box.y) / box.height,
-      r.width / box.width,
-      r.height / box.height,
-    ])
+  const box = layer.parentElement!.getBoundingClientRect()
+  const rects = Array.from(range.getClientRects()).flatMap((r) => {
+    const x = Math.max(box.left, r.left)
+    const y = Math.max(box.top, r.top)
+    const width = Math.min(box.right, r.right) - x
+    const height = Math.min(box.bottom, r.bottom) - y
+    if (width <= 0 || height <= 0) return []
+    return [
+      [(x - box.x) / box.width, (y - box.y) / box.height, width / box.width, height / box.height],
+    ]
+  })
+  if (!rects.length) return empty
   return { quote: selected.toString().trim(), rects }
 }
