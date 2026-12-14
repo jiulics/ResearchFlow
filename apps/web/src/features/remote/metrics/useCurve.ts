@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { errorText } from '../../../api/http'
 import { send } from '../../shared'
 import { ended } from '../follow'
+import { observe } from '../reminders/session'
 import type { Job } from '../types'
 import { merge, type Curve, type Sample } from './curve'
 
@@ -46,10 +47,12 @@ export function useCurve(base: string, changed: (job: Job) => void) {
     busy.value = true
     let delay = 10000
     try {
-      const result = await send<Sample>(base + '/metrics', {
-        path: path.value,
-        ...view.value?.checkpoint,
-      })
+      const result = await observe(base, () =>
+        send<Sample>(base + '/metrics', {
+          path: path.value,
+          ...view.value?.checkpoint,
+        }),
+      )
       if (disposed) return
       changed(result.job)
       failures = 0

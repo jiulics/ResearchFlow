@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { shallowRef, watch, ref, nextTick } from 'vue'
+import { shallowRef, watch, ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FindDialog from '../../features/planning/FindDialog.vue'
+import ReminderCenter from '../../features/remote/reminders/ReminderCenter.vue'
 import { Menu, Sun, Moon, X } from '@lucide/vue'
 import { usePreferences } from '../../stores/preferences'
 
@@ -13,6 +14,17 @@ const tabs = shallowRef<Tab[]>([])
 const list = ref<HTMLElement>()
 defineEmits<{ menu: [] }>()
 
+function revealTab() {
+  list.value?.querySelector('.current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+// A reminder can narrow the strip even while the current page stays open.
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  observer = new ResizeObserver(revealTab)
+  if (list.value) observer.observe(list.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
+
 watch(
   () => route.fullPath,
   async () => {
@@ -22,7 +34,7 @@ watch(
     const i = tabs.value.findIndex((t) => t.path === route.path)
     tabs.value = i < 0 ? [...tabs.value, tab] : tabs.value.map((t, j) => (j === i ? tab : t))
     await nextTick()
-    list.value?.querySelector('.current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    revealTab()
   },
   { immediate: true },
 )
@@ -54,6 +66,7 @@ function close(index: number) {
         </button>
       </div>
     </nav>
+    <ReminderCenter />
     <FindDialog />
     <button
       class="icon"

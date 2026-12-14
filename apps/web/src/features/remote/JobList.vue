@@ -4,11 +4,13 @@ import { computed, defineAsyncComponent, ref, watch, onBeforeUnmount } from 'vue
 import ArtifactForm from './ArtifactForm.vue'
 import JobReceipt from './JobReceipt.vue'
 import TaskOutput from './TaskOutput.vue'
+import ReminderOption from './reminders/ReminderOption.vue'
 import { ended, type LogView } from './follow'
 import { stages, type Action, type Job, type JobResult } from './types'
 const RemoteCurve = defineAsyncComponent(() => import('./metrics/RemoteCurve.vue'))
 const props = defineProps<{
   serverId: number
+  serverName: string
   jobs: Job[]
   focusedJob: string
   busy: boolean
@@ -116,6 +118,12 @@ onBeforeUnmount(() => window.clearInterval(timer))
           停止训练
         </button>
       </div>
+      <ReminderOption
+        v-if="!ended(job.state)"
+        :server-id="serverId"
+        :server-name="serverName"
+        :job="job"
+      />
       <TaskOutput
         v-if="log?.id === job.id"
         :output="log"

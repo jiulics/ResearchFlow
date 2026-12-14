@@ -106,6 +106,7 @@ function addServer() {
         <JobList
           :key="'jobs-' + active.id + $route.fullPath"
           :server-id="active.id"
+          :server-name="active.name"
           :focused-job="focusedJob"
           :jobs="jobs"
           :busy="busy"

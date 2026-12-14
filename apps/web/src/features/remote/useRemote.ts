@@ -3,6 +3,8 @@ import { useRoute } from 'vue-router'
 import { json, request, errorText } from '../../api/http'
 import { send } from '../shared'
 import { current, follow, type LogView } from './follow'
+import { clearReminders, observe } from './reminders/session'
+import { useReminders } from './reminders/useReminders'
 import { endpoint, type Profile, type Job, type Sample, type Action } from './types'
 
 export function useRemote() {
@@ -14,6 +16,7 @@ export function useRemote() {
   const history = ref<Sample[]>([])
   const data = computed(() => history.value.at(-1))
   const jobs = ref<Job[]>([])
+  useReminders(selected, jobs)
   const log = ref<LogView>()
   const busy = ref(false)
   const automatic = ref(false)
@@ -62,6 +65,7 @@ export function useRemote() {
       return
     return execute(async () => {
       await request(base.value, { method: 'DELETE' })
+      clearReminders(selected.value)
       servers.value = servers.value.filter((s) => s.id !== selected.value)
       await select(servers.value[0]?.id || 0)
     })
@@ -99,7 +103,7 @@ export function useRemote() {
       if (action === 'log') {
         const previous = current(job.id, log.value)
         try {
-          const result = await follow(path, previous)
+          const result = await observe(path, () => follow(path, previous))
           log.value = result.view
           jobs.value = jobs.value.map((item) => (item.id === job.id ? result.job : item))
         } catch (e) {
@@ -109,7 +113,9 @@ export function useRemote() {
         }
       } else {
         try {
-          await send<Job>(path + '/' + action, { confirmed: true })
+          const runAction = () => send<Job>(path + '/' + action, { confirmed: true })
+          if (action === 'retry') await runAction()
+          else await observe(path, runAction)
         } finally {
           jobs.value = await json<Job[]>(base.value + '/jobs')
         }

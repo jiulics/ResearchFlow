@@ -1,0 +1,92 @@
+.training-reminders {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.training-reminders > button {
+  position: relative;
+  color: var(--blue);
+}
+.training-reminders sup {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  border-radius: 8px;
+  padding: 1px 5px;
+  background: var(--accent);
+  color: white;
+  font-size: 10px;
+}
+.training-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  color: var(--blue);
+  background: var(--tint);
+  font-size: 13px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.training-alert span {
+  color: var(--body);
+  max-width: clamp(88px, 12vw, 180px);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 500;
+}
+.training-alert[data-state='succeeded'] {
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 10%, transparent);
+}
+.training-alert[data-state='failed'],
+.training-alert[data-state='unknown'] {
+  color: #9b4715;
+  background: #fff0d7;
+}
+[data-theme='dark'] .training-alert[data-state='failed'],
+[data-theme='dark'] .training-alert[data-state='unknown'] {
+  color: #ffd393;
+  background: #543714;
+}
+.training-notice {
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.training-notice a {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--blue);
+  font-size: 15px;
+}
+.training-notice strong {
+  overflow-wrap: anywhere;
+}
+.training-reminders small {
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .training-reminders {
+    gap: 2px;
+  }
+  .training-alert {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  .training-alert span {
+    max-width: 72px;
+  }
+}
+@media (max-width: 460px) {
+  .training-alert span {
+    display: none;
+  }
+}
