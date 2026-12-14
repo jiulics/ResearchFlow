@@ -91,18 +91,37 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 20px;
-  margin-top: 18px;
+  gap: 4px 38px;
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #dbe4f0);
   color: var(--body);
   font-size: 15px;
 }
+.sample-files [role='group'] {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 16px;
+}
 .sample-files a {
+  min-width: 44px;
+  text-align: center;
   color: var(--blue);
   font-weight: 600;
   padding-block: 12px;
 }
 .sample-files a:hover {
   text-decoration: underline;
+}
+@media (max-width: 660px) {
+  .sample-files {
+    display: grid;
+    gap: 0;
+  }
+  .sample-files [role='group'] {
+    gap: 12px;
+  }
 }
 @media (max-width: 960px) {
   .showcase {

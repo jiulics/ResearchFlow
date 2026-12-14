@@ -5,15 +5,25 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 960 })
     await page.goto('/#workflow')
     const section = page.locator('#workflow')
-    for (const [label, ext] of [
-      ['PDF', 'pdf'],
-      ['Word', 'docx'],
+    for (const [title, file] of [
+      ['双语论文', 'bilingual'],
+      ['实验简报', 'example'],
     ]) {
-      await expect(section.getByRole('link', { name: label + ' ↓' })).toHaveAttribute(
-        'href',
-        'https://github.com/jiulics/ResearchFlow/releases/download/v0.3.0/ResearchFlow-example.' +
-          ext,
-      )
+      const group = section.getByRole('group', { name: title })
+      for (const [label, ext] of [
+        ['PDF', 'pdf'],
+        ['Word', 'docx'],
+      ]) {
+        const link = group.getByRole('link', { name: '下载' + title + ' ' + label })
+        await expect(link).toHaveAttribute(
+          'href',
+          'https://github.com/jiulics/ResearchFlow/releases/download/v0.4.0/ResearchFlow-' +
+            file +
+            '.' +
+            ext,
+        )
+        expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44)
+      }
     }
     const image = section.locator('img')
     const caption = section.locator('figcaption')
@@ -43,7 +53,10 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await check('撰写报告', 'report', '0.1166')
     await page.locator('#language').click()
     await expect(caption).toContainText('Epoch 100')
-    await expect(section).toContainText('Download sample report')
+    await expect(section.getByRole('link', { name: 'Download sample report as PDF' })).toBeVisible()
+    await expect(
+      section.getByRole('link', { name: 'Download bilingual paper as Word' }),
+    ).toBeVisible()
     await expect(image).toHaveAttribute('alt', /a paper reference/)
     await check('Check training results', 'results', 'Epoch 74')
     if ([320, 1024].includes(width))

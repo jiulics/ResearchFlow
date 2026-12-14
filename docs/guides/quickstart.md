@@ -4,11 +4,11 @@
 
 ## 安装 Windows x64 预览版
 
-1. 在[发布页](https://github.com/jiulics/ResearchFlow/releases/tag/v0.3.0)下载以 `-setup.exe` 结尾的安装包及对应的 `.sha256` 文件。当前预览包未签名。可在 PowerShell 中使用 `Get-FileHash .\ResearchFlow_0.3.0_x64-setup.exe -Algorithm SHA256` 核对摘要。
+1. 在[发布页](https://github.com/jiulics/ResearchFlow/releases/tag/v0.4.0)下载以 `-setup.exe` 结尾的安装包及对应的 `.sha256` 文件。当前预览包未签名。可在 PowerShell 中使用 `Get-FileHash .\ResearchFlow_0.4.0_x64-setup.exe -Algorithm SHA256` 核对摘要。
 2. 双击安装程序，安装完成后从开始菜单启动。系统缺少 WebView2 时需要联网安装运行时。
 3. 首次体验可直接选择「体验完整项目 → 打开临时工作区」，按引导从一篇双语论文走到带图报告。退出示例后，从文献中心导入自己的 PDF。需要网页收藏时，另行解压并连接[Chrome 或 Edge 扩展](../browser.md)。
 
-当前 [0.3.0 安装包](https://github.com/jiulics/ResearchFlow/releases/download/v0.3.0/ResearchFlow_0.3.0_x64-setup.exe) 的 SHA-256 为 `ef01732896ae4b224766ffb645c0a2cfc5f928b0e5e787c2554cfa6cbf76125a`。
+当前 [0.4.0 安装包](https://github.com/jiulics/ResearchFlow/releases/download/v0.4.0/ResearchFlow_0.4.0_x64-setup.exe) 的 SHA-256 为 `d6bfb0833758b584db0b7c5dfc62d65284835f6c3882e24fa154b00ac345124a`。
 
 ## 手动检查 Windows 更新
 
