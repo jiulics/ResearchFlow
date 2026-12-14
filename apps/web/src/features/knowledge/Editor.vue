@@ -36,7 +36,7 @@ const {
 <template>
   <section class="rf-stack">
     <h1>{{ report ? '成果中心' : '知识笔记' }}</h1>
-    <div class="rf-grid" :inert="busy" :aria-busy="busy">
+    <fieldset class="rf-grid" :disabled="busy" :aria-busy="busy">
       <aside class="rf-stack">
         <button class="btn primary" @click="select()">
           <Plus />
@@ -156,7 +156,7 @@ const {
           </button>
         </div>
       </div>
-    </div>
+    </fieldset>
     <DocumentHistory
       v-if="historyOpen && draft.id"
       :id="draft.id"
@@ -169,6 +169,12 @@ const {
   </section>
 </template>
 <style scoped>
+fieldset {
+  border: 0;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+}
 .rf-title {
   font-weight: 600;
   font-size: 19px;
