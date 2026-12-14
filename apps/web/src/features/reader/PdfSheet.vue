@@ -9,9 +9,11 @@ const props = defineProps<{
   page: number
   zoom: number
   marks: Mark[]
+  focused?: number
   crop: boolean
 }>()
 const emit = defineEmits<{
+  ready: []
   picked: [value: Picked]
   error: [value: string]
   cropped: []
@@ -48,6 +50,7 @@ onMounted(async () => {
     sheet.style.width = viewport.width + 'px'
     sheet.style.height = viewport.height + 'px'
     sheet.style.setProperty('--total-scale-factor', String(scale * page.userUnit))
+    emit('ready')
     task = page.render({ canvas: surface, viewport, transform: [density, 0, 0, density, 0, 0] })
     await task.promise
     if (disposed) return
@@ -121,6 +124,8 @@ function finish() {
       <i
         v-for="(rect, i) in mark.rects"
         :key="i"
+        :data-annotation="mark.id"
+        :class="{ 'is-target': mark.id === focused }"
         :style="{
           ...position(rect),
           background: mark.kind === 'underline' ? 'transparent' : mark.color,

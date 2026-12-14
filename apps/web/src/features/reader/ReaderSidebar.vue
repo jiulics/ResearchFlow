@@ -5,6 +5,7 @@ import { ocr, type Entry, type Mark } from './pdf'
 import { send } from '../shared'
 import { request, json, errorText } from '../../api/http'
 import type { Paper } from '../../types/library'
+import AnnotationIndex from './AnnotationIndex.vue'
 import CopyAnnotation from './CopyAnnotation.vue'
 import TranslationPanel from './TranslationPanel.vue'
 const props = defineProps<{
@@ -18,7 +19,7 @@ const props = defineProps<{
   title: string
   entries: Entry[]
 }>()
-const emit = defineEmits<{ jump: [page: number]; refresh: []; add: [note: string] }>()
+const emit = defineEmits<{ jump: [page: number, mark?: Mark]; refresh: []; add: [note: string] }>()
 const tab = ref('批注'),
   note = ref(''),
   query = ref(''),
@@ -113,22 +114,19 @@ defineExpose({
       v-show="tab === '翻译'"
       v-bind="{ projectIds: paper.project_ids, base, page, pages: doc.numPages, selection, title }"
     />
-    <template v-if="tab === '批注'">
-      <small>第 {{ page }} 页 · {{ marks.length }} 条批注</small>
+    <AnnotationIndex
+      v-if="tab === '批注'"
+      :marks="marks"
+      :page="page"
+      @locate="emit('jump', $event.page, $event)"
+      @edit="edit"
+      @remove="remove"
+    >
       <CopyAnnotation v-bind="{ paper, version, page }" @refresh="emit('refresh')" />
       <blockquote v-if="selection">{{ selection }}</blockquote>
       <textarea v-model="note" rows="4" placeholder="记录阅读想法，或在原文中选取一段文字…" />
       <button class="btn primary" :disabled="!note.trim()" @click="addNote">添加批注</button>
-      <div v-for="mark in marks" :key="mark.id" class="rf-card">
-        <button class="text-button" @click="emit('jump', mark.page)">第 {{ mark.page }} 页</button>
-        <blockquote v-if="mark.quote">{{ mark.quote }}</blockquote>
-        <p>{{ mark.text }}</p>
-        <div class="rf-actions">
-          <button class="text-button" @click="edit(mark)">编辑</button>
-          <button class="text-button" @click="remove(mark.id)">删除</button>
-        </div>
-      </div>
-    </template>
+    </AnnotationIndex>
     <template v-if="tab === '搜索'">
       <form class="rf-actions" @submit.prevent="search">
         <input v-model="query" placeholder="搜索全文" required />

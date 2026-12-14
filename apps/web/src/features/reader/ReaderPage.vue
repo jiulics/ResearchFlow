@@ -11,6 +11,7 @@ import ReadingNotes from './ReadingNotes.vue'
 import ReaderSidebar from './ReaderSidebar.vue'
 import { openPdf, outline, type Entry, type Picked, type Mark } from './pdf'
 import '../workspace.css'
+import { colors } from './annotations'
 import './reader.css'
 const route = useRoute()
 const id = Number(route.params.id)
@@ -57,9 +58,9 @@ async function open() {
     status.value = errorText(e)
   }
 }
-function jump(n: number) {
+function jump(n: number, mark?: Mark) {
   focus(n)
-  nextTick(() => scroller.value?.reveal())
+  nextTick(() => scroller.value?.reveal(mark))
 }
 function focus(n: number) {
   if (n === page.value) return
@@ -145,10 +146,7 @@ onBeforeUnmount(() => {
           <option>连续</option>
         </select>
         <select class="btn" aria-label="高亮颜色" v-model="color">
-          <option value="#ffe58f">浅黄</option>
-          <option value="#8ef0c3">薄荷</option>
-          <option value="#a8caff">湖蓝</option>
-          <option value="#ffb0cd">浅粉</option>
+          <option v-for="(name, value) in colors" :key="value" :value="value">{{ name }}</option>
         </select>
         <button class="btn" :disabled="!picked.quote" @click="annotate('highlight')">
           <Highlighter />

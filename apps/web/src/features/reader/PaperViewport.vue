@@ -2,6 +2,7 @@
 import { onMounted, onBeforeUnmount, ref, computed, nextTick, watch } from 'vue'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { Picked, Mark } from './pdf'
+import { inView } from './annotations'
 import PdfSheet from './PdfSheet.vue'
 const props = defineProps<{
   doc: PDFDocumentProxy
@@ -32,12 +33,24 @@ const pages = computed(() => {
 })
 let observer: IntersectionObserver | undefined
 let timer: number | undefined
-function reveal() {
+const target = ref<Mark>()
+function align(n: number) {
+  if (target.value?.page === n && root.value) inView(root.value, target.value)
+}
+watch(
+  () => props.page,
+  (page) => {
+    if (target.value?.page !== page) target.value = undefined
+  },
+)
+function reveal(mark?: Mark) {
+  target.value = mark
   const container = root.value
   if (!container) return
   const item = container.querySelector<HTMLElement>('[data-sheet="' + props.page + '"]')
   if (continuous.value && item) container.scrollTop = item.offsetTop - 24
   else container.scrollTop = 0
+  if (mark) align(mark.page)
 }
 async function reset() {
   observer?.disconnect()
@@ -59,7 +72,7 @@ async function reset() {
     )
     root.value.querySelectorAll('[data-sheet]').forEach((node) => observer!.observe(node))
   }
-  reveal()
+  reveal(target.value)
 }
 function scroll() {
   if (!continuous.value) return
@@ -97,6 +110,8 @@ defineExpose({ reveal })
         :doc="doc"
         :page="n"
         :zoom="scale"
+        :focused="target?.id"
+        @ready="align(n)"
         :crop="crop"
         :marks="marks.filter((m) => m.page === n)"
         @picked="emit('picked', $event)"
