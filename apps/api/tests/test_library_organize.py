@@ -44,12 +44,19 @@ def test_thousand_references_use_batched_list_queries(client):
             [(f"合成文献 {i:04}", i % 2) for i in range(1200)],
         )
         db.execute("INSERT INTO paper_tags SELECT id,1 FROM papers WHERE id%3=0")
+        db.executemany(
+            "INSERT INTO paper_pdf_links VALUES(?,?)",
+            [(i, f"https://example.org/paper/{i}.pdf") for i in range(1, 1201)],
+        )
         queries = []
         db.set_trace_callback(queries.append)
         papers = list_papers(db, {}, "", False)
         db.set_trace_callback(None)
     assert len(papers) == 1200
-    assert len(queries) == 7
+    # Seven batches for metadata and attachments, one for all optional PDF links.
+    assert len(queries) == 8
+    assert sum("FROM paper_pdf_links" in sql for sql in queries) == 1
+    assert papers[0]["pdf_urls"] == ["https://example.org/paper/1200.pdf"]
     assert papers[0]["title"] == "合成文献 1199"
     assert papers[0]["tag_ids"] == [1]
     response = client.get("/api/papers?tag_id=1&favorite=true")
