@@ -25,6 +25,10 @@ const {
   act,
   sample,
 } = useRemote()
+function addServer() {
+  automatic.value = false
+  creating.value = true
+}
 </script>
 <template>
   <div class="remote-workspace" :aria-busy="busy">
@@ -37,10 +41,7 @@ const {
         v-if="!creating && servers.length"
         class="btn primary"
         :disabled="busy"
-        @click="
-          creating = true
-          automatic = false
-        "
+        @click="addServer"
       >
         <Plus />
         添加服务器
