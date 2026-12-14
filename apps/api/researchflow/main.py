@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 
 from . import plots, remote, services
 from .example import router as example_router
@@ -16,6 +15,7 @@ from .library import routes as papers
 from .middleware import install_guards
 from .routes import router
 from .store import NotFound
+from .workbench_assets import WorkbenchAssets
 from .workspace import backups, categories, projects
 from .workspace.transfer_pool import Transfers
 
@@ -59,7 +59,7 @@ def create_app() -> FastAPI:
         return JSONResponse({"detail": str(exc)}, status_code=404)
 
     if directory := os.environ.get("RESEARCHFLOW_WEB_DIR"):
-        app.mount("/", StaticFiles(directory=directory, html=True), name="workbench")
+        app.mount("/", WorkbenchAssets(directory=directory, html=True), name="workbench")
     return app
 
 
