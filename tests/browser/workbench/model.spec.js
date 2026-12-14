@@ -56,7 +56,17 @@ const test = base.extend({
       await settings.getByLabel('模型名称').fill(modelName)
       await settings.getByLabel('术语表').fill(glossary)
       await expect(address).toHaveValue(url)
+      await expect(settings.getByLabel('模型名称')).toHaveValue(modelName)
+      const updated = page.waitForResponse(
+        (r) => new URL(r.url()).pathname === '/api/model' && r.request().method() === 'PUT',
+      )
       await settings.locator('button.primary').click()
+      const config = await (await updated).json()
+      expect({ name: config.model, configured: config.configured, url: config.url }).toEqual({
+        name: modelName,
+        configured: true,
+        url,
+      })
       await expect(settings.getByRole('status')).toHaveText('配置已保存')
       const connection = settings.locator('button[type="button"]')
       await expect(connection).toBeEnabled()

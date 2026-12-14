@@ -9,6 +9,14 @@ const key = ref('')
 const clearKey = ref(false)
 const status = ref('')
 const busy = ref(false)
+const loaded = ref(false)
+function persist(event: Event) {
+  const form = new FormData(event.currentTarget as HTMLFormElement)
+  model.value.url = String(form.get('endpoint') || '').trim()
+  model.value.model = String(form.get('modelName') || '').trim()
+  model.value.glossary = String(form.get('glossary') || '').trim()
+  return run()
+}
 async function run(check = false) {
   status.value = ''
   busy.value = true
@@ -35,6 +43,7 @@ async function run(check = false) {
 onMounted(async () => {
   try {
     model.value = await json('/model')
+    loaded.value = true
   } catch (e) {
     status.value = errorText(e)
   }
@@ -49,14 +58,21 @@ onMounted(async () => {
     <p class="footnote">
       接入本机或兼容 OpenAI 的模型服务。发起翻译和问答时，所选文字会发送至此地址。
     </p>
-    <form @submit.prevent="run()">
+    <p v-if="!loaded" role="status">{{ status || '正在载入模型配置…' }}</p>
+    <form v-else @submit.prevent="persist">
       <label>
         接口地址
-        <input type="url" required v-model.trim="model.url" placeholder="https://…/v1" />
+        <input
+          name="endpoint"
+          type="url"
+          required
+          v-model.trim="model.url"
+          placeholder="https://…/v1"
+        />
       </label>
       <label>
         模型名称
-        <input v-model.trim="model.model" placeholder="输入服务端提供的模型 ID" />
+        <input name="modelName" v-model.trim="model.model" placeholder="输入服务端提供的模型 ID" />
       </label>
       <label>
         API 密钥
@@ -74,6 +90,7 @@ onMounted(async () => {
       <label>
         术语表
         <textarea
+          name="glossary"
           v-model="model.glossary"
           rows="4"
           placeholder="每行一条，例如 Object Detection = 目标检测"
