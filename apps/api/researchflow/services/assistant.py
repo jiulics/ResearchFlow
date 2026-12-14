@@ -3,14 +3,16 @@
 import json
 import re
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import evidence, measurements, model
+from . import assistant_history, evidence, measurements, model
 from .answer_checks import review
 from .database import workspace
+from .reading_scope import ReadingScope, resolve
 
-router = APIRouter(prefix="/api/assistant")
+router = APIRouter()
+router.include_router(assistant_history.router)
 
 
 class Query(BaseModel):
@@ -21,30 +23,7 @@ class Query(BaseModel):
     metric: str = ""
     generate: bool = False
     training_log: str = Field(default="", max_length=12000)
-
-
-@router.get("")
-def history():
-    with workspace() as db:
-        rows = db.execute("""SELECT a.*, d.project_id, d.details
-            FROM analyses a LEFT JOIN analysis_details d ON d.analysis_id=a.id
-            ORDER BY a.id DESC LIMIT 100""")
-        return [
-            dict(row)
-            | {
-                "evidence": json.loads(row["evidence"]),
-                "details": json.loads(row["details"] or "{}"),
-            }
-            for row in rows
-        ]
-
-
-@router.delete("/{key}", status_code=204)
-def remove(key: int) -> Response:
-    with workspace() as db:
-        if not db.execute("DELETE FROM analyses WHERE id=?", (key,)).rowcount:
-            raise HTTPException(404, "未找到分析记录")
-    return Response(status_code=204)
+    reading: ReadingScope | None = None
 
 
 def numbered(items, for_model):
@@ -101,14 +80,22 @@ def prepare(data, sources):
             answer += "\n\n" + "\n".join("> " + msg for msg in check["warnings"])
     else:
         name = "本地检索与指标计算"
-        answer = "\n\n".join(filter(None, [calculation, *(item[:430] for item in context)]))
+        snippets = context if data.reading else [item[:430] for item in context]
+        answer = "\n\n".join(filter(None, [calculation, *snippets]))
     return name, answer, details
 
 
-@router.post("")
+@router.post("/api/assistant")
 def ask(data: Query):
-    sources = evidence.collect(data)
+    if data.reading:
+        if data.papers or data.project_id or data.training_log or data.runs or data.metric:
+            raise HTTPException(422, "选段问答只使用本次勾选的原文。")
+        sources = resolve(data.reading)
+    else:
+        sources = evidence.collect(data)
     name, answer, details = prepare(data, sources)
+    if data.reading:
+        details["reading"] = data.reading.model_dump()
     with workspace() as db:
         key = db.execute(
             """INSERT INTO analyses(question,answer,evidence,model)

@@ -29,7 +29,7 @@ export function citation(
   return { index: Number(paragraph) - 1, digest, language }
 }
 
-async function fingerprint(text: string) {
+export async function fingerprint(text: string) {
   const data = new TextEncoder().encode(text.normalize('NFC').replace(/\s+/g, ' ').trim())
   const hash = await crypto.subtle.digest('SHA-256', data)
   return Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('')

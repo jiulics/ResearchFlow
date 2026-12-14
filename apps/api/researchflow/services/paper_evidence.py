@@ -84,14 +84,18 @@ def best_passage(items, chunk, pairs, tokens):
     return best
 
 
+def paragraph_digest(raw):
+    canonical = " ".join(normalize("NFC", raw).split())
+    return sha256(canonical.encode()).hexdigest()
+
+
 def add_anchor(entry, target, page, doc):
     index, raw, language = target
-    canonical = " ".join(normalize("NFC", raw).split())
     query = urlencode(
         dict(
             version=doc["id"],
             paragraph=index,
-            digest=sha256(canonical.encode()).hexdigest(),
+            digest=paragraph_digest(raw),
             language=language,
             page=page,
         )

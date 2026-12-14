@@ -28,6 +28,7 @@ export type Analysis = {
   evidence: (Evidence & { reading?: Observation })[]
   model: string
   details: {
+    reading?: { paper_id: number; version_id: number; page: number }
     comparisons?: Comparison[]
     checks?: Review
     generated?: boolean

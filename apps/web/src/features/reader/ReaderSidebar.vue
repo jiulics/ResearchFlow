@@ -7,6 +7,7 @@ import { ocr, type Entry, type Mark } from './pdf'
 import { send } from '../shared'
 import { request, json, errorText } from '../../api/http'
 import type { Paper } from '../../types/library'
+import ReadingQuestions from './questions/ReadingQuestions.vue'
 import PaperSearch from './PaperSearch.vue'
 import AnnotationIndex from './AnnotationIndex.vue'
 import CopyAnnotation from './CopyAnnotation.vue'
@@ -103,9 +104,9 @@ defineExpose({
 </script>
 <template>
   <aside class="reader-side rf-stack">
-    <div class="rf-actions">
+    <div class="rf-actions reader-sections">
       <button
-        v-for="name in ['批注', '翻译', '目录', '搜索', '文字']"
+        v-for="name in ['批注', '翻译', '问答', '目录', '搜索', '文字']"
         :key="name"
         class="btn"
         :class="{ primary: tab === name }"
@@ -114,6 +115,12 @@ defineExpose({
         {{ name }}
       </button>
     </div>
+    <ReadingQuestions
+      v-show="tab === '问答'"
+      :visible="tab === '问答'"
+      v-bind="{ base, version, page, selection, paper: paper.id }"
+      @locate="emit('jump', $event.page, $event)"
+    />
     <TranslationPanel
       v-show="tab === '翻译'"
       :visible="tab === '翻译'"

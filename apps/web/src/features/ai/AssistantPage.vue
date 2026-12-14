@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AnalysisHistory from './AnalysisHistory.vue'
 import ComparisonResult from './ComparisonResult.vue'
 import { Search, Sparkles, FilePlus, Trash2 } from '@lucide/vue'
 import PaperChooser from '../knowledge/PaperChooser.vue'
@@ -17,7 +18,8 @@ const {
   runs,
   metric,
   log,
-  visibleHistory,
+  revision,
+  openAnalysis,
   visibleRuns,
   removeAnalysis,
   current,
@@ -56,21 +58,13 @@ const {
           <option v-for="m in metrics" :key="m">{{ m }}</option>
         </select>
         <small>最多对比 8 次实验。按勾选顺序，用第一项减去其余各项。</small>
-        <h2>分析记录</h2>
-        <div class="rf-stack rf-scroll">
-          <button
-            v-for="h in visibleHistory"
-            :key="h.id"
-            class="rf-card"
-            :class="{ selected: current?.id === h.id }"
-            :disabled="busy"
-            @click="current = h"
-          >
-            {{ h.question }}
-            <br />
-            <small>{{ h.model }}</small>
-          </button>
-        </div>
+        <AnalysisHistory
+          :project="project"
+          :disabled="busy"
+          :selected="current?.id"
+          :revision="revision"
+          @open="openAnalysis"
+        />
       </aside>
       <div class="rf-stack panel">
         <h2>
@@ -116,6 +110,11 @@ const {
         <template v-if="current">
           <h2>{{ current.question }}</h2>
           <small>{{ current.model }}</small>
+          <p v-if="current.details.reading" class="notice">
+            这条记录来自 PDF #{{ current.details.reading.version_id }} 第
+            {{ current.details.reading.page }} 页的 {{ current.evidence.length }} 段原文。
+            <RouterLink :to="current.evidence[0].path">回到选段 →</RouterLink>
+          </p>
           <ComparisonResult :item="current" />
           <small v-if="current.details.checks">
             已匹配 {{ current.details.checks.references.length }} 个来源编号 · 核对

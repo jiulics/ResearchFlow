@@ -17,14 +17,11 @@ export function useAssistant() {
     runs = ref<number[]>([]),
     metric = ref('')
   const log = ref('')
-  const history = ref<Analysis[]>([]),
-    current = ref<Analysis>()
+  const revision = ref(0)
+  const current = ref<Analysis>()
   const selection = computed(() => list.value.projects.find((p) => p.id === project.value))
   const visibleRuns = computed(() =>
     list.value.runs.filter((r) => !selection.value || selection.value.run_ids.includes(r.id)),
-  )
-  const visibleHistory = computed(() =>
-    history.value.filter((h) => project.value === null || h.project_id === project.value),
   )
   const metrics = computed(() =>
     Array.from(
@@ -48,20 +45,38 @@ export function useAssistant() {
     log.value = ''
     metric.value = ''
   }
+  async function openAnalysis(id: number, linked = false) {
+    busy.value = true
+    error.value = ''
+    try {
+      const item = await json<Analysis>('/assistant/' + id)
+      current.value = item
+      if (linked) {
+        project.value = item.project_id
+        const ids = (kind: string) => [
+          ...new Set(item.evidence.filter((s) => s.kind === kind).map((s) => s.id)),
+        ]
+        papers.value = ids('paper')
+        runs.value = ids('run')
+        metric.value = item.details.metric || ''
+        question.value = item.question
+      }
+    } catch (e) {
+      error.value = errorText(e)
+    } finally {
+      busy.value = false
+    }
+  }
   onMounted(async () => {
     try {
-      list.value = await collections()
-      model.value = await json('/model')
-      history.value = await json('/assistant')
-      const linked = history.value.find((h) => h.id === Number(route.query.analysis))
-      if (linked) {
-        current.value = linked
-        project.value = linked.project_id
-        papers.value = linked.evidence.filter((e) => e.kind === 'paper').map((e) => e.id)
-        runs.value = linked.evidence.filter((e) => e.kind === 'run').map((e) => e.id)
-        metric.value = linked.details.metric || ''
-        question.value = linked.question
-      }
+      const [resources, config] = await Promise.all([
+        collections(),
+        json<ReturnType<typeof defaultModel>>('/model'),
+      ])
+      list.value = resources
+      model.value = config
+      const id = Number(route.query.analysis)
+      if (Number.isSafeInteger(id) && id > 0) await openAnalysis(id, true)
     } catch (e) {
       error.value = errorText(e)
     }
@@ -79,7 +94,7 @@ export function useAssistant() {
         generate,
         training_log: log.value,
       })
-      history.value.unshift(current.value)
+      revision.value++
     } catch (e) {
       error.value = errorText(e)
     } finally {
@@ -91,7 +106,7 @@ export function useAssistant() {
     if (!item || !confirm('删除这条提问和来源记录？已经生成的报告会保留。')) return
     try {
       await request('/assistant/' + item.id, { method: 'DELETE' })
-      history.value = history.value.filter((h) => h.id !== item.id)
+      revision.value++
       if (current.value?.id === item.id) current.value = undefined
       error.value = ''
     } catch (e) {
@@ -129,7 +144,8 @@ export function useAssistant() {
     runs,
     metric,
     log,
-    visibleHistory,
+    revision,
+    openAnalysis,
     visibleRuns,
     removeAnalysis,
     current,

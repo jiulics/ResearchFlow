@@ -79,6 +79,26 @@ def check_answers(client):
         raise RuntimeError("Expected a citation to each of the two synthetic papers")
 
 
+def check_selected_passage(client):
+    from researchflow.services.paper_evidence import paragraph_digest
+
+    page = checked(client.get("/api/reading/1/1/paragraphs/1"))
+    item = next((i, p) for i, p in enumerate(page["items"], 1) if "93.5%" in p["original"])
+    index, part = item
+    digest = paragraph_digest(part["original"])
+    result, sources = answer(
+        client,
+        "所选原文报告的准确率是多少？只给数值、百分号和本次来源编号。",
+        reading=dict(
+            paper_id=1, version_id=1, page=1, paragraphs=[dict(index=index, digest=digest)]
+        ),
+    )
+    if len(result["evidence"]) != 1 or len(sources) != 1 or "93.5%" not in result["answer"]:
+        raise RuntimeError("Expected exactly the highlighted reading and its original percentage")
+    if sources[0]["text"] != part["original"] or digest not in sources[0]["path"]:
+        raise RuntimeError("The answer does not point back to the selected paragraph")
+
+
 def check_translation(client):
     request = {"page": 1, "paragraphs": True, "language": "中文"}
     job = checked(client.post(READ + "translate", json=request))
@@ -121,6 +141,7 @@ def main():
             checked(client.put("/api/model", json=cfg))
             checked(client.post("/api/model/check"))
             synthetic_data(client)
+            check_selected_passage(client)
             check_answers(client)
             check_translation(client)
     print("Numeric, citation and PDF checks passed. Review wording against PAPERS in this script.")

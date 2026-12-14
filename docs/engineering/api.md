@@ -182,8 +182,9 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | --- | --- | --- |
 | GET, PUT | `/api/model` | 读取或配置 `url, model, glossary`。保存时可提交 `key`，`clear_key=true` 清除凭据。响应包含 `configured, key_saved` |
 | POST | `/api/model/check` | 向配置的模型发送连接测试，成功返回 `{"ok":true}` |
-| GET, POST | `/api/assistant` | 查询最近 100 条记录，或提交 `question`，可选 `project_id, papers, runs, metric, training_log`。默认本地检索，`generate=true` 将问题和编号证据交给配置的模型。返回回答、`evidence`、原项目 `project_id` 和 `details`。`comparisons` 保存最多 8 次实验的最终轮差值和条件差异，`checks` 记录模型回答的引用编号及数字核对提示 |
-| DELETE | `/api/assistant/{key}` | 删除一条分析及其引用快照，保留已保存的报告 |
+| GET, POST | `/api/assistant` | 查询最近 100 条记录，或提交 `question`，可选 `project_id, papers, runs, metric, training_log` 或单独指定 [`reading` 选段](reading-questions-api.md)。默认本地检索，`generate=true` 将问题和编号证据交给配置的模型。返回回答、`evidence`、原项目 `project_id` 和 `details`。`comparisons` 保存最多 8 次实验的最终轮差值和条件差异，`checks` 记录模型回答的引用编号及数字核对提示 |
+| GET | `/api/assistant/catalog` | 按 `project_id, q, page` 查提问或回答。返回每页 20 条标题摘要，支持查看 100 条以前的分析 |
+| GET, DELETE | `/api/assistant/{key}` | 读取一条完整回答、引用与核对结果，或删除此记录及引用快照。已保存的报告仍可打开 |
 | GET, POST | `/api/documents` | 按 `kind, project_id` 查询。创建需 `kind`（`note` 或 `report`）和 `title`，可选 `body, project_id, papers, runs, tags, evidence` |
 | GET | `/api/documents/catalog` | 按 `kind` 分页列出笔记或报告摘要，每页 20 项。支持正文与标题关键词 `q`、`tag_id`、`project_id`、`page`。可选 `focus=0` 附上当页第一篇的正文，正整数则指向指定 ID，同类型之外或记录已删除时 `active` 为空 |
 | POST | `/api/documents/references` | 传入所选文献 `ids`，按第一次出现的顺序生成参考文献条目。已合并或删除的文献返回 409 |
