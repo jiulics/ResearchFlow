@@ -4,7 +4,6 @@ import argparse
 import os
 import sys
 import tempfile
-import time
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -13,6 +12,7 @@ from docx import Document
 from fastapi.testclient import TestClient
 from pypdf import PdfReader
 from reportlab.pdfgen.canvas import Canvas
+from verify_translation_model import check_gap_filling, checked, translate
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "api"))
@@ -29,11 +29,6 @@ PAPERS = {
     ],
 }
 READ = "/api/reading/1/1/"
-
-
-def checked(response):
-    response.raise_for_status()
-    return response.json()
 
 
 def synthetic_data(client):
@@ -118,17 +113,7 @@ def check_word(client, row):
 
 def check_translation(client):
     request = {"page": 1, "paragraphs": True, "language": "中文"}
-    job = checked(client.post(READ + "translate", json=request))
-    until = time.monotonic() + 480
-    while time.monotonic() < until:
-        info = checked(client.get("/api/work/" + job["id"]))
-        if info["state"] == "done":
-            break
-        if info["state"] in ("failed", "cancelled"):
-            raise RuntimeError(info["message"])
-        time.sleep(0.25)
-    else:
-        raise TimeoutError("Translation did not finish in eight minutes")
+    translate(client, READ, request)
     row = checked(client.get(READ + "translations"))[0]
     text = row["translated"]
     print(text, flush=True)
@@ -166,6 +151,7 @@ def main():
             check_selected_passage(client)
             check_answers(client)
             check_translation(client)
+            check_gap_filling(client)
     print(
         "Numeric, citation, PDF and bilingual Word checks passed. Review wording against PAPERS in this script."
     )
