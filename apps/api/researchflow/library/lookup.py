@@ -6,6 +6,7 @@ from xml.etree import ElementTree
 import httpx
 from fastapi import HTTPException
 
+from .crossref_text import readable_text
 from .formats import year
 from .identifiers import doi_key, for_lookup, same_preprint
 
@@ -21,14 +22,14 @@ def _doi(identifier: str) -> dict:
         for a in item.get("author", [])
     ]
     return {
-        "title": item["title"][0],
+        "title": readable_text(item["title"][0]),
         "authors": authors,
         "doi": identifier,
         "arxiv_id": "",
         "url": item.get("URL", ""),
         "year": year(item.get("issued")),
-        "abstract": item.get("abstract", ""),
-        "journal": (item.get("container-title") or [""])[0],
+        "abstract": readable_text(item.get("abstract")),
+        "journal": readable_text((item.get("container-title") or [""])[0]),
     }
 
 
