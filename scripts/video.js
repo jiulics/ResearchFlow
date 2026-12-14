@@ -5,15 +5,15 @@ document.body.insertAdjacentHTML(
   `<dialog id="film" aria-labelledby="film-title">
     <div class="topbar">
       <h2 id="film-title">产品演示</h2>
-      <a class="video-link" href="./assets/demo.mp4?audio=1" download="ResearchFlow-demo.mp4">下载 MP4</a>
+      <a class="video-link" href="./assets/demo.mp4?audio=2" download="ResearchFlow-demo.mp4">下载 MP4</a>
       <button class="square" data-close aria-label="关闭视频">
         <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#close" /></svg>
       </button>
     </div>
     <div class="film-stage">
       <video controls playsinline preload="none" aria-labelledby="film-title">
-        <track label="English" kind="subtitles" srclang="en" src="./assets/demo.en.vtt?v=2" />
-        <track label="中文" kind="captions" srclang="zh-CN" src="./assets/demo.zh.vtt" />
+        <track label="English" kind="subtitles" srclang="en" src="./assets/demo.en.vtt?v=3" />
+        <track label="中文" kind="captions" srclang="zh-CN" src="./assets/demo.zh.vtt?v=3" />
       </video>
       <button class="button primary film-play" hidden>点击播放中文讲解</button>
     </div>
