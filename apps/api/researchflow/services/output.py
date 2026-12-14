@@ -1,10 +1,10 @@
 """Paginate CJK and Latin text, retaining the original PDF pages in paired mode."""
 
 import os
+import re
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
-from xml.sax.saxutils import escape
 
 from fastapi import Response
 from pypdf import PdfReader, PdfWriter
@@ -13,7 +13,9 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+from reportlab.platypus import SimpleDocTemplate, Spacer
+
+from .pdf_text import flow
 
 
 @lru_cache
@@ -66,18 +68,16 @@ def typeset(title: str, text: str, label: str = "研流  ResearchFlow") -> bytes
         canvas.setStrokeColorRGB(0.80, 0.86, 0.91)
         canvas.line(58, 792, 537, 792)
 
-    story = [Paragraph(escape(title), heading)]
+    # The default frame has six points of padding on each side.
+    width = doc.width - 12
+    story = list(flow(title, heading, width))
     for line in text.splitlines():
         if not line.strip():
             story.append(Spacer(1, 6))
+        elif section := re.match(r"^#{1,6}\s+(.+)$", line):
+            story.extend(flow(section[1], heading, width))
         else:
-            is_heading = line.startswith("#")
-            story.append(
-                Paragraph(
-                    escape(line.lstrip("# ") if is_heading else line),
-                    heading if is_heading else body,
-                )
-            )
+            story.extend(flow(line, body, width))
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return target.getvalue()
 
@@ -102,10 +102,10 @@ def translated_pdf(title: str, rows: list, source: bytes | None) -> bytes:
         label = f"原文第 {number} 页"
         language = f"{row['language']}译文"
         if original:
-            entry = result.add_outline_item(label, start)
-            result.add_outline_item(language, translated, parent=entry)
+            entry = result.add_outline_item(title=label, page_number=start)
+            result.add_outline_item(title=language, page_number=translated, parent=entry)
         else:
-            result.add_outline_item(f"{label} · {language}", translated)
+            result.add_outline_item(title=f"{label} · {language}", page_number=translated)
     buffer = BytesIO()
     result.write(buffer)
     return buffer.getvalue()
