@@ -5,7 +5,7 @@ from io import BytesIO
 import pytest
 from reportlab.pdfgen.canvas import Canvas
 
-from researchflow.services import model, page_edits, reading, translation
+from researchflow.services import model, page_edits, reading, translation_batch
 from researchflow.services.paper_evidence import literature, matching_translations
 
 from .test_fulltext import paper
@@ -169,7 +169,7 @@ def test_ocr_restored_between_paragraph_read_and_model_dispatch(client, monkeypa
     base = path(paper(client, "Gap", ["Native wording"]))
     url = base + "/pages/1"
     assert save(client, url, current(client, url), "Old OCR").is_success
-    originals = translation.originals
+    originals = translation_batch.originals
     calls = []
 
     def changed(doc, page, pdf):
@@ -177,7 +177,7 @@ def test_ocr_restored_between_paragraph_read_and_model_dispatch(client, monkeypa
         page_edits.save_text(doc, page, "Native wording", 0, None)
         return selected
 
-    monkeypatch.setattr(translation, "originals", changed)
+    monkeypatch.setattr(translation_batch, "originals", changed)
     monkeypatch.setattr(model, "complete", lambda _, text, cfg: calls.append(text) or "迟到稿")
     job = start(client, base, paragraphs=True)
     result = finish(client, job)

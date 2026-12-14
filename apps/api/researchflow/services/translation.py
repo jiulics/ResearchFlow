@@ -1,23 +1,21 @@
 """Translation memory and resumable, page-addressed translation work."""
 
 from functools import partial
-from io import BytesIO
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from pypdf import PdfReader
 
 from . import glossary, model
 from .bilingual_word import DOCX_MIME, bilingual_word
 from .database import workspace
 from .jobs import enqueue
 from .output import attachment, translated_pdf
-from .paragraphs import originals, paragraphs
-from .reading import check_page, document, page_text, source
+from .paragraphs import paragraphs
+from .reading import check_page, document, source
+from .translation_batch import is_saved, run
 from .translation_markers import translate_paragraphs
 from .translation_revisions import export_rows, latest, save_revision
-from .translation_sources import NativePages
 from .translation_writeback import digest, matching_paragraph, reactivate, save, snapshot
 
 router = APIRouter(prefix="/api/reading/{paper_id}/{version_id}")
@@ -32,6 +30,7 @@ class Translation(BaseModel):
     all_pages: bool = False
     refresh: bool = False
     paragraphs: bool = False
+    fill_missing: bool = False
 
 
 class Revision(BaseModel):
@@ -56,36 +55,18 @@ def translate(text, language, cfg):
     return "\n".join(parts)
 
 
-def run(job, doc, data, cfg):
-    pages = range(1, doc["page_count"] + 1) if data.all_pages else [data.page]
-    pdf = PdfReader(BytesIO(source(doc)))
-    layouts = NativePages(doc, pdf)
-    empty = []
-    for number in pages:
-        job.checkpoint()
-        job.message = f"第 {number} 页"
-        text = (
-            originals(doc, number, pdf) if data.paragraphs else page_text(doc, number, pdf)["body"]
-        )
-        if text:
-            translate_page(
-                doc, number, text, data, cfg, job.checkpoint, partial(layouts.paragraphs, number)
-            )
-        else:
-            empty.append(number)
-        job.current += 1
-    return {"empty": empty}
-
-
-def translate_page(doc, number, text, data, cfg, checkpoint, native):
+def translate_page(doc, data, cfg, checkpoint, number, text, layouts):
+    native = partial(layouts.paragraphs, number)
     fingerprint = digest(text, cfg, data.paragraphs)
     key = (doc["sha256"], number, fingerprint, data.language)
     with workspace() as db:
         state = snapshot(db, doc, key, text, data.paragraphs, native)
+        if data.fill_missing and state.latest and is_saved(db, doc, number, data.language, layouts):
+            return "preserved"
         resume = data.all_pages and not data.refresh
         if resume and reactivate(db, state, key, text, cfg, data.paragraphs, native):
             return
-        if state.target and not data.refresh:
+        if not data.fill_missing and state.target and not data.refresh:
             return
         # A full-document resume must keep manually revised paragraph translations.
         if resume and not data.paragraphs and matching_paragraph(state, text, cfg, native):
@@ -112,10 +93,15 @@ def page_paragraphs(paper_id: int, version_id: int, page: int):
 def start(paper_id: int, version_id: int, data: Translation):
     doc = document(paper_id, version_id)
     check_page(doc, data.page)
+    if data.fill_missing and (not data.all_pages or data.refresh or data.selection.strip()):
+        raise HTTPException(422, "补译缺页请使用全文模式，并保留已有译文。")
     cfg = glossary.apply(model.config(), paper_id, data.project_id)
     if data.selection.strip():
         return {"translated": translate(data.selection, data.language, cfg)}
-    return enqueue(doc["page_count"] if data.all_pages else 1, lambda job: run(job, doc, data, cfg))
+    return enqueue(
+        doc["page_count"] if data.all_pages else 1,
+        lambda job: run(job, doc, data, cfg, translate_page),
+    )
 
 
 @router.get("/translations")
