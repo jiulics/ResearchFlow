@@ -37,9 +37,9 @@ const valid = computed(() =>
 )
 async function prepare() {
   const selected = handle.value
-  if (selected && !paused.value) await update(true)
-  if (selected !== handle.value) return
-  if (!failure.value && valid.value) snapshot.value = log.value
+  const view = selected && !paused.value ? await update() : log.value
+  if (!view || selected !== handle.value || view !== log.value) return
+  if (!failure.value && valid.value) snapshot.value = view
 }
 function done(run: Run) {
   emit('imported', run)
@@ -78,7 +78,7 @@ onMounted(() => dialog.value?.showModal())
             class="icon"
             :disabled="busy || paused"
             aria-label="立即刷新日志"
-            @click="update(true)"
+            @click="update()"
           >
             <RefreshCw />
           </button>

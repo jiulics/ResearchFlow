@@ -17,19 +17,19 @@ export function useLiveLog() {
   const failure = ref('')
   const manual = ref<HTMLInputElement>()
   let generation = 0
-  let polls = 0
 
-  async function update(force = false, file?: File) {
+  async function update(file?: File) {
     if (busy.value || (!handle.value && !file)) return
     const current = generation
     busy.value = true
     try {
       const input = file ?? (await handle.value!.getFile())
       if (current !== generation) return
-      const state = await readSnapshot(log.value, input, force || ++polls % 15 === 0)
+      const state = await readSnapshot(log.value, input)
       if (current !== generation) return
       log.value = state
       failure.value = ''
+      return state
     } catch (e) {
       if (current !== generation) return
       failure.value =
@@ -50,7 +50,6 @@ export function useLiveLog() {
 
   function reset() {
     stopReading()
-    polls = 0
     path.value = ''
     failure.value = ''
     handle.value = undefined
@@ -62,13 +61,13 @@ export function useLiveLog() {
     reset()
     path.value = item.path
     if ('reader' in item) handle.value = item.reader
-    return update(true, 'file' in item ? item.file : undefined)
+    return update('file' in item ? item.file : undefined)
   }
 
   function pause() {
     paused.value = !paused.value
     if (paused.value) stopReading()
-    else update(true)
+    else update()
   }
 
   async function choose() {
@@ -82,7 +81,7 @@ export function useLiveLog() {
       if (current !== generation) return
       reset()
       handle.value = selected
-      await update(true)
+      await update()
     } catch (e) {
       if (current !== generation) return
       if (e instanceof DOMException && e.name === 'AbortError') return
@@ -98,7 +97,7 @@ export function useLiveLog() {
     else stopReading()
     handle.value = undefined
     paused.value = false
-    update(true, file)
+    update(file)
   }
 
   const timer = window.setInterval(() => {

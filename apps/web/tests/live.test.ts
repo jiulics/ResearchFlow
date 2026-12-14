@@ -35,7 +35,7 @@ describe('live CSV', () => {
     const text = 'epoch,x\n' + Array.from({ length: 600 }, (_, i) => i + ',1\n').join('')
     const original = await readSnapshot(undefined, log(text))
     const rewritten = text.replace('300,1\n', '300,2\n')
-    const next = await readSnapshot(original, log(rewritten), true)
+    const next = await readSnapshot(original, log(rewritten))
     expect(next.csv.rows[300].values.x).toBe(2)
     expect(await freeze(next).text()).toBe(rewritten)
   })
