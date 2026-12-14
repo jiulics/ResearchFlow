@@ -1,4 +1,4 @@
-"""Append-only document revisions and exact restoration of a previous snapshot."""
+"""Append-only revisions. Restoring an old document resolves retired tag IDs."""
 
 import json
 import sqlite3
@@ -7,7 +7,8 @@ from hashlib import sha256
 from fastapi import HTTPException
 
 from ..store import NotFound
-from .document_sources import capture
+from ..workspace.tag_redirects import resolve
+from .document_sources import capture, collect
 
 LINKS = ("papers", "runs", "tags", "evidence")
 FIELDS = ("kind", "title", "body", "project_id", *LINKS)
@@ -110,6 +111,8 @@ def version(db: sqlite3.Connection, key: int, number: int) -> dict:
 
 
 def write(db: sqlite3.Connection, key: int | None, draft: dict) -> int:
+    if draft["tags"]:
+        draft = draft | {"tags": resolve(db, draft["tags"])}
     values = {k: serialize(v) if k in LINKS else v for k, v in draft.items()}
     if key is None:
         return db.execute(
@@ -128,9 +131,15 @@ def write(db: sqlite3.Connection, key: int | None, draft: dict) -> int:
 
 def restore(db: sqlite3.Connection, key: int, number: int, expected: int) -> dict:
     latest = expect_version(db, key, expected)
-    if number == expected:
+    if number == expected and resolve(db, latest["tags"]) == latest["tags"]:
         return latest
     item = version(db, key, number)
+    tags = resolve(db, item["document"]["tags"])
+    if tags != item["document"]["tags"]:
+        item["document"]["tags"] = tags
+        item["sources"]["tags"] = collect(
+            db, "SELECT id,name FROM tags WHERE id IN (SELECT value FROM json_each(?))", tags
+        )
     write(db, key, item["document"])
     snapshot = {"document": item["document"], "sources": item["sources"]}
     append(db, key, snapshot, number)

@@ -13,6 +13,7 @@ import SmartCollections from '../components/papers/SmartCollections.vue'
 import PaperEditor from '../components/papers/PaperEditor.vue'
 import PaperFiles from '../components/papers/PaperFiles.vue'
 import LibrarySidebar from '../components/papers/LibrarySidebar.vue'
+import type { Preview } from '../components/papers/tagMerge/preview'
 import ImportPapers from '../components/papers/ImportPapers.vue'
 import PaperSearch from '../components/papers/PaperSearch.vue'
 import PaperList from '../components/papers/PaperList.vue'
@@ -28,6 +29,17 @@ const message = ref('')
 const error = ref('')
 const busy = ref(false)
 const format = ref('bibtex')
+const mergeRevision = ref(0)
+
+function merged({ source, target }: Preview) {
+  const tags = selectedTags(filters.value)
+  if (tags.includes(source.id)) {
+    const remapped = tags.map((id) => (id === source.id ? target.id : id))
+    apply({ ...filters.value, tag: undefined, tags: remapped })
+  }
+  mergeRevision.value++
+  saved('已将「' + source.name + '」合并到「' + target.name + '」')
+}
 
 async function synchronize() {
   busy.value = true
@@ -127,8 +139,9 @@ watch(
       :folder="folder"
       :tag="tag"
       @navigate="navigate"
+      @merged="merged"
     >
-      <SmartCollections :filters="filters" @apply="apply" />
+      <SmartCollections :key="mergeRevision" :filters="filters" @apply="apply" />
     </LibrarySidebar>
     <section class="panel paper-panel">
       <div v-if="view === 'inbox'" class="section-head inbox-tools">

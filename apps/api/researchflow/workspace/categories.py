@@ -6,10 +6,13 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict
 
 from ..store import database
+from . import tag_merge
 from .links import require, update
 from .projects import Key, Name
+from .tag_redirects import retire
 
 router = APIRouter(prefix="/api", tags=["Organization"])
+router.include_router(tag_merge.router)
 
 
 class Tag(BaseModel):
@@ -65,7 +68,7 @@ def edit_tag(key: int, body: TagEdit) -> dict:
 def delete_tag(key: int) -> Response:
     with database() as db:
         require(db, "tags", key)
-        db.execute("DELETE FROM tags WHERE id=?", (key,))
+        retire(db, key)
     return Response(status_code=204)
 
 

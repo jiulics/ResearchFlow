@@ -7,6 +7,7 @@ from hashlib import sha256
 from fastapi import HTTPException
 
 from ..remote.models import Training
+from .tag_redirects import check_sequence
 
 ARRAYS = {
     "runs": ["metrics"],
@@ -72,3 +73,4 @@ def validate_records(db: sqlite3.Connection) -> None:
         if not isinstance(content, bytes) or sha256(content).hexdigest() != digest:
             raise ValueError("Invalid figure checksum")
     check_jobs(db)
+    check_sequence(db)

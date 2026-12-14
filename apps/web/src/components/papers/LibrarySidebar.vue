@@ -17,6 +17,8 @@ import type { CollectionKind } from '../../types/library'
 import { folderTree } from '../../utils/folders'
 import { useLibrary } from './catalog'
 import CollectionEditor from './CollectionEditor.vue'
+import TagMerge from './tagMerge/TagMerge.vue'
+import type { Preview } from './tagMerge/preview'
 
 const props = defineProps<{
   view: string
@@ -25,8 +27,9 @@ const props = defineProps<{
   tags?: number[]
   folder?: number
 }>()
-const emit = defineEmits<{ navigate: [query?: LocationQueryRaw] }>()
+const emit = defineEmits<{ navigate: [query?: LocationQueryRaw]; merged: [result: Preview] }>()
 const db = useLibrary()
+const merging = ref(false)
 const editor = ref<{ kind: CollectionKind; id?: number }>()
 const sections = computed(() => [
   { name: '全部文献', key: 'all', icon: LibraryBig, total: db.results.stats.all },
@@ -93,6 +96,16 @@ const groups = computed(() => [
       <h3>
         {{ group.label }}
         <button
+          v-if="group.kind === 'tags' && db.tags.length > 1"
+          class="text-button"
+          aria-label="合并重复标签"
+          title="合并重复标签"
+          :disabled="db.loading"
+          @click="merging = true"
+        >
+          合并
+        </button>
+        <button
           class="icon"
           :aria-label="'新建' + group.label"
           :title="'新建' + group.label"
@@ -131,6 +144,12 @@ const groups = computed(() => [
       </div>
     </div>
   </aside>
+  <TagMerge
+    v-if="merging"
+    :selected="tag"
+    @close="merging = false"
+    @merged="emit('merged', $event)"
+  />
   <CollectionEditor
     v-if="editor"
     v-bind="editor"
