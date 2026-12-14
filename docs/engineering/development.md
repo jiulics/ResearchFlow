@@ -1,5 +1,7 @@
 # 开发与验收
 
+可选的[本机模型验收](model-evaluation.md)使用合成论文和实验记录，验证跨论文问答、数字溯源、公式保护与双语 PDF。
+
 以下命令在仓库根目录执行。运行时依赖和测试工具分别锁定在 apps/api/uv.lock、apps/web/package-lock.json、tests/browser/package-lock.json 中。
 
 ## 代码组织

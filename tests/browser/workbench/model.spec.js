@@ -10,6 +10,7 @@ const question = 'Where is Evidence?'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 
 function reply(system, prompt) {
+  if (system.includes('翻译') && prompt.includes('⟦')) return '译文 ' + prompt
   if (system.includes('翻译')) return prompt.includes('Evidence') ? '证据示例' : '引言示例'
   return prompt.includes('证据材料') ? answer : 'OK'
 }
@@ -157,4 +158,34 @@ test('cite a selected paper, edit the answer and export the source in Word', asy
   for (const text of [question, corrected, '引用来源', '[1] ' + title, '第 2 页', 'Evidence']) {
     expect(report).toContain(text)
   }
+})
+
+test('search a translated term locally and open the exact original passage', async ({
+  page,
+  title,
+  paper,
+  localModel,
+}) => {
+  await page.goto('/#/reader/' + paper.id)
+  await button(page, '对照翻译').click()
+  await page.getByLabel('下一页').click()
+  await expect(page.getByLabel('页码')).toHaveValue('2')
+  await button(page, '段落精读').click()
+  await button(page, '分段翻译').click()
+  await expect(page.getByLabel('校订第 1 段')).toHaveValue('证据示例')
+  const requests = localModel.length
+  await page.goto('/#/assistant')
+  await page.locator('summary').filter({ hasText: '文献' }).click()
+  await page.getByRole('checkbox', { name: title }).check()
+  await page.getByPlaceholder('检索论文中的方法', { exact: false }).fill('证据示例')
+  await button(page, '本地检索').click()
+  const first = page.locator('details.rf-card').first()
+  await expect(first.locator('summary')).toContainText('第 2 页 · 第 1 段')
+  await first.locator('summary').click()
+  await expect(first.locator('p')).toContainText('Evidence')
+  await first.getByRole('link').click()
+  await expect(page.locator('.pdf-sheet .is-target')).toBeVisible()
+  await expect(page.locator('.passage.active')).toContainText('Evidence')
+  await expect(page.getByLabel('页码')).toHaveValue('2')
+  expect(localModel).toHaveLength(requests)
 })

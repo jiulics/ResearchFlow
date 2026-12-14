@@ -49,6 +49,7 @@ jobs:
           npx playwright install --with-deps chromium
           npm run test:site
           npm run test:app
+          npx playwright test --config=library-scale/playwright.config.js
       - name: Browser diagnostics for synthetic fixtures
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
