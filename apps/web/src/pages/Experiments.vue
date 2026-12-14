@@ -43,7 +43,13 @@ const deletion = ref<InstanceType<typeof DeleteDialog>>()
         <Activity />
         实时曲线
       </button>
-      <RouterLink class="btn" to="/archive" v-if="runs.length">实验档案</RouterLink>
+      <RouterLink
+        v-if="ready && runs.length && !busy && !error"
+        class="btn"
+        :to="ids.length === 1 ? { name: 'archive', query: { run: ids[0] } } : '/archive'"
+      >
+        实验档案
+      </RouterLink>
       <button
         class="icon"
         title="刷新实验列表"

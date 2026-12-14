@@ -42,6 +42,7 @@ export function useWorkspace() {
   })
 
   watch([ids, metric, epoch], () => {
+    if (error.value) return
     try {
       viewStorage.setItem(
         viewKey,
@@ -69,9 +70,12 @@ export function useWorkspace() {
     const preferred = view?.metric ?? metric.value
     const target = view?.epoch ?? epoch.value
     const hadActive = active.value.length > 0
-    active.value = await Promise.all(
+    const location = route.fullPath
+    const details = await Promise.all(
       next.map((id) => active.value.find((run) => run.id === id) ?? api.get(id)),
     )
+    if (route.fullPath !== location) return
+    active.value = details
     metric.value = common.value.includes(preferred)
       ? preferred
       : (common.value.find((m) => m === exampleSelection.metric) ?? common.value[0] ?? '')
@@ -81,7 +85,13 @@ export function useWorkspace() {
 
   async function load() {
     runs.value = await api.list()
-    const linked = runs.value.find((run) => run.id === Number(route.query.run))
+    const linked = runs.value.find((run) => String(run.id) === route.query.run)
+    if (route.query.run !== undefined && !linked) {
+      active.value = []
+      error.value = '未找到链接中的实验，请从列表重新选择。'
+      ready.value = true
+      return
+    }
     if (linked) {
       const requested = String(route.query.metric || '')
       const target = Number(route.query.epoch)
@@ -150,13 +160,19 @@ export function useWorkspace() {
   function reload() {
     return act(load)
   }
+  // A link can arrive before the previous experiment has finished loading.
+  let pending = false
   onMounted(reload)
-  watch(
-    () => route.fullPath,
-    () => {
-      if (route.name === 'experiments' && route.query.run) void reload()
-    },
-  )
+  watch([() => route.fullPath, busy], ([location, working], [previous]) => {
+    if (route.name !== 'experiments') return
+    if (location !== previous) {
+      pending = true
+      ready.value = false
+    }
+    if (working || !pending) return
+    pending = false
+    void reload()
+  })
   return {
     active,
     runs,

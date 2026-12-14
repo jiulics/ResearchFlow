@@ -21,6 +21,8 @@ const {
   rankError,
   canRank,
   showArchived,
+  missingRun,
+  choose,
   ranked,
   visible,
   metrics,
@@ -51,7 +53,7 @@ const {
           <button
             class="text-button"
             :aria-current="key === r.id ? 'true' : undefined"
-            @click="key = r.id"
+            @click="choose(r.id)"
           >
             {{ r.name }}
           </button>
@@ -61,6 +63,9 @@ const {
       </aside>
       <div class="rf-stack">
         <p v-if="error" role="status">{{ error }}</p>
+        <p v-if="missingRun" role="status" class="notice warning">
+          未找到链接中的实验，请从列表重新选择。
+        </p>
         <section class="rf-stack panel">
           <h2>指标排名与配置差异</h2>
           <div class="rf-actions">
