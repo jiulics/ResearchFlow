@@ -2,29 +2,45 @@
 import { ListChecks, RefreshCw, FileText, Square, RotateCcw } from '@lucide/vue'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import ArtifactForm from './ArtifactForm.vue'
-import { stages, type Action, type Job, type Stage } from './types'
+import JobReceipt from './JobReceipt.vue'
+import TaskOutput from './TaskOutput.vue'
+import { ended, type LogView } from './follow'
+import { stages, type Action, type Job } from './types'
 const props = defineProps<{
   serverId: number
   jobs: Job[]
   busy: boolean
-  log?: { id: string; log: string }
+  log?: LogView
 }>()
 const emit = defineEmits<{ act: [job: Job, action: Action] }>()
-const ended = (state: Stage) => ['succeeded', 'failed', 'stopped'].includes(state)
 const following = ref('')
+const notice = ref('')
 let timer: number | undefined
-watch(following, (id) => {
-  window.clearInterval(timer)
-  if (id)
-    timer = window.setInterval(() => {
-      if (document.hidden || props.busy) return
-      const job = props.jobs.find((item) => item.id === id)
-      if (!job || props.log?.id !== id) {
-        following.value = ''
-        return
+watch(
+  () => props.jobs,
+  (jobs, previous) => {
+    for (const job of jobs) {
+      const old = previous.find((row) => row.id === job.id)
+      if (old && old.state !== job.state) {
+        notice.value = job.name + ' · ' + stages[old.state] + ' → ' + stages[job.state]
       }
-      emit('act', job, 'log')
-    }, 10000)
+    }
+  },
+)
+watch([following, () => props.log, () => props.jobs], ([id, output, jobs]) => {
+  window.clearInterval(timer)
+  if (!id) return
+  const job = jobs.find((item) => item.id === id)
+  if (!job || output?.id !== id || (ended(job.state) && !output.more && !output.waiting)) {
+    following.value = ''
+    return
+  }
+  timer = window.setInterval(
+    () => {
+      if (!document.hidden && !props.busy) emit('act', job, 'log')
+    },
+    output.more && !output.waiting ? 1000 : 10000,
+  )
 })
 onBeforeUnmount(() => window.clearInterval(timer))
 </script>
@@ -37,6 +53,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
       </h2>
       <small>{{ jobs.length }} 个任务</small>
     </div>
+    <p class="notice" role="status" v-if="notice">{{ notice }}</p>
     <p v-if="!jobs.length" class="footnote">
       这里显示由本工作台提交的任务。刷新状态和查看日志时会连接对应服务器。
     </p>
@@ -49,21 +66,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <small>{{ job.template }} · {{ new Date(job.created_at).toLocaleString() }}</small>
       </div>
       <p v-if="job.message" class="notice warning">{{ job.message }}</p>
-      <details>
-        <summary>参数与状态记录 · {{ job.id.slice(0, 8) }}</summary>
-        <div class="stack job-info">
-          <small v-if="job.retry_of">重试来源 {{ job.retry_of.slice(0, 8) }}</small>
-          <code>{{ job.directory }}</code>
-          <code>{{ JSON.stringify(job.argv) }}</code>
-          <small v-for="(digest, name) in job.files" :key="name">
-            {{ name }} · SHA-256 {{ digest }}
-          </small>
-          <small v-for="(event, i) in job.events" :key="i">
-            {{ new Date(event.created_at).toLocaleString() }} · {{ stages[event.state] }}
-            {{ event.message }}
-          </small>
-        </div>
-      </details>
+      <JobReceipt :server-id="serverId" :job="job" />
       <div class="tools-row">
         <button
           class="btn"
@@ -92,20 +95,13 @@ onBeforeUnmount(() => window.clearInterval(timer))
           停止训练
         </button>
       </div>
-      <template v-if="log?.id === job.id">
-        <div class="section-head">
-          <small>上次读取的日志末尾 · 最多 16 KiB</small>
-          <label class="auto">
-            <input
-              type="checkbox"
-              :checked="following === job.id"
-              @change="following = following === job.id ? '' : job.id"
-            />
-            每 10 秒读取日志
-          </label>
-        </div>
-        <pre tabindex="0">{{ log.log || '日志为空' }}</pre>
-      </template>
+      <TaskOutput
+        v-if="log?.id === job.id"
+        :output="log"
+        :done="ended(job.state)"
+        :following="following === job.id"
+        @toggle="following = following === job.id ? '' : job.id"
+      />
       <ArtifactForm :server-id="serverId" :job-id="job.id" />
     </article>
   </section>

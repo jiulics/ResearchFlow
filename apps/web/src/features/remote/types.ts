@@ -33,6 +33,12 @@ export type Job = {
   directory: string
   argv: string[]
   files: Record<string, string>
+  context?: {
+    code_sha256?: string | null
+    git_commit?: string
+    environment?: Record<string, string>
+  }
+  results?: { run_id: number; relative_path: string; sha256: string }[]
   message: string
   created_at: string
   retry_of: string | null

@@ -1,6 +1,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { json, request, errorText } from '../../api/http'
 import { send } from '../shared'
+import { current, follow, type LogView } from './follow'
 import { endpoint, type Profile, type Job, type Sample, type Action } from './types'
 
 export function useRemote() {
@@ -10,7 +11,7 @@ export function useRemote() {
   const history = ref<Sample[]>([])
   const data = computed(() => history.value.at(-1))
   const jobs = ref<Job[]>([])
-  const log = ref<{ id: string; log: string }>()
+  const log = ref<LogView>()
   const busy = ref(false)
   const automatic = ref(false)
   const error = ref('')
@@ -26,7 +27,6 @@ export function useRemote() {
       await fn()
     } catch (e) {
       error.value = errorText(e)
-      automatic.value = false
     } finally {
       busy.value = false
     }
@@ -91,13 +91,21 @@ export function useRemote() {
     )
       return
     return execute(async () => {
-      const path = base.value + '/jobs/' + job.id + '/' + action
+      const path = base.value + '/jobs/' + job.id
       if (action === 'log') {
-        const result = await send<{ log: string }>(path, {})
-        log.value = { id: job.id, log: result.log }
+        const previous = current(job.id, log.value)
+        try {
+          const result = await follow(path, previous)
+          log.value = result.view
+          jobs.value = jobs.value.map((item) => (item.id === job.id ? result.job : item))
+        } catch (e) {
+          log.value = { ...previous, waiting: true }
+          jobs.value = await json<Job[]>(base.value + '/jobs')
+          throw e
+        }
       } else {
         try {
-          await send<Job>(path, { confirmed: true })
+          await send<Job>(path + '/' + action, { confirmed: true })
         } finally {
           jobs.value = await json<Job[]>(base.value + '/jobs')
         }

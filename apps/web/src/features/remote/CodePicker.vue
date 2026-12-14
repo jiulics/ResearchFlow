@@ -120,8 +120,10 @@ watch(base, () => {
           {{ plan.reuse.length }} 个 · 略过 {{ plan.ignored }} 个
         </summary>
         <div>
-          <code v-for="path in plan.upload" :key="path">上传 {{ path }}</code>
+          <code v-for="path in plan.added" :key="path">新增 {{ path }}</code>
+          <code v-for="path in plan.modified" :key="path">修改 {{ path }}</code>
           <code v-for="path in plan.reuse" :key="path">复用 {{ path }}</code>
+          <code v-for="path in plan.removed" :key="path">仅旧版本保留 {{ path }}</code>
         </div>
       </details>
     </template>

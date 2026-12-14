@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import CodePicker from './CodePicker.vue'
+import TrainingDraft from './TrainingDraft.vue'
+import type { Template } from './trainingDraft'
 import type { Preview } from './manifest'
 import { Play } from '@lucide/vue'
 import { endpoint, type Profile, type Job } from './types'
 const props = defineProps<{ profile: Profile; busy: boolean; jobs: Job[] }>()
 const emit = defineEmits<{ submit: [data: FormData] }>()
 const name = ref('')
-const template = ref('python')
+const template = ref<Template>('python')
 const executable = ref('')
+const commit = ref('')
 const files = ref<File[]>([])
 const entry = ref('')
 const args = ref('')
@@ -43,6 +46,7 @@ function submit() {
     template: template.value,
     entry: entry.value,
     executable: executable.value,
+    git_commit: commit.value,
     arguments: parameters,
   }
   warning.value = ''
@@ -58,7 +62,8 @@ function submit() {
     : [executable.value || 'python3', '-u', entry.value]
   const summary = [
     '确认在 ' + target + ' 的独立目录启动训练「' + name.value + '」？',
-    '上传文件 ' + list,
+    '代码快照 ' + list,
+    ...(commit.value ? ['填写的 Git 提交号 ' + commit.value] : []),
     '程序和参数 ' + JSON.stringify([...command, ...parameters]),
     '请确认文件和参数不含密钥或私人数据。',
   ]
@@ -93,6 +98,15 @@ function submit() {
         程序名称或绝对路径
         <input v-model.trim="executable" :placeholder="yolo ? 'yolo' : 'python3'" />
       </label>
+      <label>
+        Git 提交号（可选）
+        <input
+          v-model.trim="commit"
+          pattern="[a-fA-F0-9]{7,64}"
+          maxlength="64"
+          placeholder="7 至 64 位哈希，代码快照会单独校验"
+        />
+      </label>
       <CodePicker
         :server-id="profile.id"
         :jobs="jobs"
@@ -107,6 +121,7 @@ function submit() {
           <option v-for="file in scripts" :key="file">{{ file }}</option>
         </select>
       </label>
+      <TrainingDraft :template="template" v-model="args" />
       <label>
         训练参数 · 每行一个参数
         <textarea

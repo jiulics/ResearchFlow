@@ -1,6 +1,13 @@
 import { send } from '../shared'
 
-type Selection = { upload: string[]; reuse: string[]; excluded: string[] }
+type Selection = {
+  upload: string[]
+  reuse: string[]
+  excluded: string[]
+  added: string[]
+  modified: string[]
+  removed: string[]
+}
 export type Preview = Selection & { files: File[]; manifest: string; size: number; ignored: number }
 const code = /\.(py|yaml|yml|cfg|txt|toml|json)$/
 const blocked =
