@@ -98,6 +98,15 @@ def two_columns(blocks, width, height):
     return overlap >= height * 0.055
 
 
+def spans_columns(block: Block, width: float) -> bool:
+    left, right = block.x / width, (block.x + block.width) / width
+    if left < 0.45 and right > 0.58:
+        return True
+    # A short, centered caption can separate two pairs of columns. A caption
+    # aligned to either edge of the gutter should remain with its own column.
+    return left < 0.48 and right > 0.52 and abs((left + right) / 2 - 0.5) < 0.02
+
+
 def ordered_blocks(blocks, width):
     # A spanning heading ends the previous pair of columns.
     ordered = []
@@ -108,7 +117,7 @@ def ordered_blocks(blocks, width):
         group.clear()
 
     for b in sorted(blocks, key=lambda x: (-x.y, x.x)):
-        if b.x < 0.45 * width and b.x + b.width > 0.58 * width:
+        if spans_columns(b, width):
             flush()
             ordered.append(b)
         else:
