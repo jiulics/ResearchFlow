@@ -5,7 +5,7 @@
 <!-- prettier-ignore -->
 | 方法 | 路径 | 请求与返回 |
 | --- | --- | --- |
-| POST | `/api/papers/fulltext/search` | 传入 `{filters, q, page}`，返回 `{coverage, total, page, page_size, items}`。只读取已经缓存的原生文本和 OCR |
+| POST | `/api/papers/fulltext/search` | 传入 `{filters, q, page, source, language}`，返回 `{coverage, total, page, page_size, items}`。可检索已缓存的原文或已保存的译文 |
 | POST | `/api/papers/fulltext/cache` | 传入 `{filters, after}`，返回 `{next, processed, failed}`。每批最多补齐一篇 PDF 中的 32 个缺页，只提取原生文本 |
 
 ## 检索和覆盖量
@@ -21,10 +21,28 @@
 ```
 
 - `q` 默认为空，最多 1,000 个字符。查询和正文均采用阅读器的 NFKC 规范化，去除软连字符及相邻汉字间的空白，其他连续空白折叠成单个空格。忽略大小写，按字面匹配，保留命中处的原有大小写。
-- 空查询只统计覆盖量，返回空列表。没有匹配时也会返回覆盖量。查询不会打开 PDF、自动提取缺页或启动 OCR。
-- `coverage.papers` 是符合条件且有当前 PDF 的文献数，`pages` 是这些 PDF 的总页数。`cached` 包含已缓存空页，`empty` 为其中没有文字的页数。剩余待处理页数为 `pages - cached`。
+- 空查询只统计覆盖量，返回空列表。没有匹配时也会返回覆盖量。检索不写入原文缓存，不启动 OCR 或翻译模型。
+- `coverage.papers` 是符合条件且有当前 PDF 的文献数，`pages` 是这些 PDF 的总页数。`source` 默认为 `original`，检索原文时不会打开 PDF。`cached` 包含已缓存空页，`empty` 为其中没有文字的页数。剩余待处理页数为 `pages - cached`。
 - 每个命中页只返回首个匹配。`total` 统计命中页数。结果按文献筛选的排序规则排列，同一 PDF 内按页码升序。`page` 从 1 开始，超出末页时返回末页，`page_size` 固定为 20。
 - 每项含 `paper_id, version_id, title, page, ocr, before, match, after`。项内的 `page` 为 PDF 页码，从 1 开始。`ocr` 标识已保存的 OCR 文本。规范化后的上下文分别最多 42 和 60 个字符。界面应将三段文字按纯文本显示，单独突出 `match`。
+
+## 检索已保存的译文
+
+指定 `source: "translation"` 后，`language` 可选中文、英文、日文、德文、法文，默认中文。例如，以下请求在项目 3 的当前文献中查找中文译文。
+
+```json
+{
+  "filters": { "project": 3 },
+  "source": "translation",
+  "language": "中文",
+  "q": "验证集"
+}
+```
+
+- 按当前 PDF、页码和目标语言选取最新保存稿，包含用户保存的校订。同一时间以 SQLite 的 `rowid` 较大者为准。最新稿为空白或原文已更新时，跳过该页，不回退到历史稿。
+- `coverage.cached` 为原文仍匹配的非空已译页数，`stale` 单列原文已更新的译文页数，`empty` 固定为 0。原文检索的返回中不含 `stale`。
+- 每项增加 `language` 和 `translation_hash`。后者对保存的整页译文直接按 UTF-8 编码计算 SHA-256，返回小写十六进制。打开阅读器时可用它核对译文是否又被修改。片段仍按规范化后文本返回，`ocr` 指原文是否来自已保存的识别结果。
+- 与阅读器一样，逐段翻译可依据 PDF 文件摘要和页码匹配未缓存的原生页。若缓存的原生文字和译文所用原文可能仅有排版顺序差异，检索会按需打开该 PDF 核对段落顺序，每份 PDF 在一次请求内最多打开一次。
 
 ## 分批补齐文本
 

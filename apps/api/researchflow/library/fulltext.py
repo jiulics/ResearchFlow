@@ -1,15 +1,19 @@
-"""Cross-document literal search over cached native text and OCR, with coverage."""
+"""Cross-document literal search over cached pages or saved translations."""
 
 import re
+from hashlib import sha256
 from sqlite3 import Connection
+from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import Field
 
 from ..services.reading import searchable
+from ..services.translation import Language
 from ..store import database
 from .fulltext_cache import Cursor, fill
 from .fulltext_scope import PDF, documents
+from .fulltext_translations import translated_pages
 from .search import Criteria
 
 router = APIRouter(prefix="/fulltext")
@@ -20,6 +24,8 @@ PAGES = "FROM paper_text WHERE sha=? AND page BETWEEN 1 AND ?"
 class Query(Criteria):
     q: str = Field("", max_length=1000)
     page: int = Field(1, ge=1, le=2**31 - 1, strict=True)
+    source: Literal["original", "translation"] = "original"
+    language: Language = "中文"
 
 
 class Cache(Criteria):
@@ -48,47 +54,78 @@ def snippet(doc: PDF, page: int, ocr: bool, match: re.Match[str]) -> dict:
     }
 
 
+class Matches:
+    """Keep at most one window and clamp an out-of-range request to the last page."""
+
+    def __init__(self, body: Query):
+        query = searchable(body.q)
+        self.body = body
+        self.pattern = re.compile(re.escape(query), re.IGNORECASE) if query else None
+        self.items = []
+        self.total = 0
+        self.page = 1
+
+    def add(self, doc: PDF, number: int, ocr: bool, text: str) -> None:
+        if not self.pattern or not (found := self.pattern.search(normalize_page(text))):
+            return
+        window = self.total // PAGE_SIZE + 1
+        self.total += 1
+        if window > self.body.page:
+            return
+        if window != self.page:
+            self.page = window
+            self.items.clear()
+        item = snippet(doc, number, ocr, found)
+        if self.body.source == "translation":
+            item.update(
+                language=self.body.language, translation_hash=sha256(text.encode()).hexdigest()
+            )
+        self.items.append(item)
+
+
+def scan_original(db: Connection, doc: PDF, matches: Matches, coverage: dict) -> None:
+    args = (doc.sha, doc.pages)
+    if not matches.pattern:
+        cached, empty = db.execute(
+            "SELECT count(*),count(*) FILTER(WHERE rf_empty_page(body)) " + PAGES, args
+        ).fetchone()
+        coverage["cached"] += cached
+        coverage["empty"] += empty
+        return
+    rows = db.execute("SELECT page,ocr,body " + PAGES + " ORDER BY page", args)
+    for number, ocr, text in rows:
+        coverage["cached"] += 1
+        if empty_page(text):
+            coverage["empty"] += 1
+        else:
+            matches.add(doc, number, bool(ocr), text)
+
+
 def scan(db: Connection, body: Query) -> dict:
-    query = searchable(body.q)
-    pattern = re.compile(re.escape(query), re.IGNORECASE) if query else None
-    if not pattern:
-        db.create_function("rf_empty_page", 1, empty_page, deterministic=True)
+    matches = Matches(body)
     coverage = {"papers": 0, "pages": 0, "cached": 0, "empty": 0}
-    items = []
-    total = 0
-    page = 1
+    if body.source == "translation":
+        coverage["stale"] = 0
+    elif not matches.pattern:
+        db.create_function("rf_empty_page", 1, empty_page, deterministic=True)
     for doc in documents(db, body.filters):
         coverage["papers"] += 1
         coverage["pages"] += doc.pages
-        args = (doc.sha, doc.pages)
-        if not pattern:
-            cached, empty = db.execute(
-                "SELECT count(*),count(*) FILTER(WHERE rf_empty_page(body)) " + PAGES, args
-            ).fetchone()
-            coverage["cached"] += cached
-            coverage["empty"] += empty
+        if body.source == "original":
+            scan_original(db, doc, matches, coverage)
             continue
-        rows = db.execute("SELECT page,ocr,body " + PAGES + " ORDER BY page", args)
-        for number, ocr, text in rows:
-            coverage["cached"] += 1
-            if empty_page(text):
-                coverage["empty"] += 1
-                continue
-            if found := pattern.search(normalize_page(text)):
-                # Retain only the requested window, clamping out-of-range requests like /search.
-                window = total // PAGE_SIZE + 1
-                if window <= body.page:
-                    if window != page:
-                        page = window
-                        items.clear()
-                    items.append(snippet(doc, number, bool(ocr), found))
-                total += 1
+        for number, ocr, text in translated_pages(db, doc, body.language):
+            if text is None:
+                coverage["stale"] += 1
+            else:
+                coverage["cached"] += 1
+                matches.add(doc, number, ocr, text)
     return {
         "coverage": coverage,
-        "total": total,
-        "page": page,
+        "total": matches.total,
+        "page": matches.page,
         "page_size": PAGE_SIZE,
-        "items": items,
+        "items": matches.items,
     }
 
 
