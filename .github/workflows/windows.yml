@@ -50,6 +50,8 @@ jobs:
           "RF_RUNNER_ENVIRONMENT=${{ runner.environment }}" >> $env:GITHUB_ENV
           npm ci
           npx playwright install chromium --no-shell
+      - name: Package browser extension with its license and attribution
+        run: python scripts/package_extension.py
       - name: Verify packaged Native Messaging in Chromium
         run: python scripts/verify_capture_windows.py chromium
       - name: Check Edge compatibility when the runner supports unpacked extensions
@@ -71,3 +73,4 @@ jobs:
             dist/*-setup.exe
             dist/*-setup.exe.sha256
             dist/*_notices.zip
+            dist/ResearchFlow-extension-*.zip

@@ -30,12 +30,16 @@ def verify_example(port: int, secret: str) -> None:
         translations = json.loads(fetch("/reading/1/1/translations"))
         if "验证集划分" not in translations[0]["translated"]:
             raise RuntimeError("Translation did not match the example paper")
-        report = fetch(f"/documents/{guide['report']}/export?format=docx")
+        export = f"/documents/{guide['report']}/export?format="
+        if not fetch(export + "pdf").startswith(b"%PDF"):
+            raise RuntimeError("The packaged comparison report could not be typeset")
+        report = fetch(export + "docx")
         with ZipFile(BytesIO(report)) as archive:
             if not any(name.startswith("word/media/") for name in archive.namelist()):
                 raise RuntimeError("The packaged figure is missing from Word")
-            if b"0.1166" not in archive.read("word/document.xml"):
-                raise RuntimeError("Example report lost its original result")
+            xml = archive.read("word/document.xml")
+            if not all(item in xml for item in (b"<w:tbl>", b"0.1166", b"0.7264", b"0.6098")):
+                raise RuntimeError("The editable table or one of its original results is missing")
     finally:
         fetch("/example", "DELETE")
         del headers["X-ResearchFlow-Example"]

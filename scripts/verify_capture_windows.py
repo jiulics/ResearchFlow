@@ -9,8 +9,9 @@ import sys
 import tempfile
 from pathlib import Path
 from urllib.request import ProxyHandler, Request, build_opener
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZipFile
 
+from package_extension import filename
 from verify_windows import read_ready
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,14 +38,8 @@ def check_registration(expected: Path | None) -> None:
 
 
 def unpack_extension(folder: Path) -> Path:
-    source = ROOT / "apps/extension"
-    archive = folder / "extension.zip"
-    with ZipFile(archive, "w", ZIP_DEFLATED) as output:
-        for item in source.iterdir():
-            if item.is_file() and item.suffix in {".js", ".css", ".html", ".json"}:
-                output.write(item, item.name)
     unpacked = folder / "extension"
-    with ZipFile(archive) as package:
+    with ZipFile(ROOT / "dist" / filename()) as package:
         package.extractall(unpacked)
     return unpacked
 
