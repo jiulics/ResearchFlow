@@ -12,6 +12,7 @@
   font-size: clamp(28px, 2.65vw, 38px);
   margin: 13px 0 0;
   letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 .steps {
   display: grid;

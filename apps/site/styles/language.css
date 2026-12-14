@@ -1,0 +1,70 @@
+nav {
+  margin-inline: auto;
+  gap: clamp(16px, 3vw, 44px);
+}
+#language {
+  font-size: 14px;
+  font-weight: 600;
+  color: #354663;
+  min-width: 40px;
+  min-height: 40px;
+  margin-right: 12px;
+  border-radius: 8px;
+}
+#language:hover {
+  background: #edf2ff;
+  color: var(--blue);
+}
+html:lang(en) .kicker {
+  letter-spacing: 0.02em;
+}
+html:lang(en) h1 {
+  font-size: clamp(36px, 4vw, 54px);
+  line-height: 1.18;
+}
+html:lang(en) .lead {
+  line-height: 1.65;
+}
+@media (max-width: 910px) {
+  html:lang(en) h1 {
+    font-size: clamp(30px, 8.5vw, 50px);
+  }
+  nav {
+    gap: 16px;
+  }
+  .github {
+    padding-inline: 9px;
+  }
+  #language {
+    margin-right: 6px;
+  }
+}
+@media (min-width: 721px) and (max-width: 800px) {
+  .nav .brand span {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  #language {
+    margin-left: auto;
+    margin-right: 0;
+  }
+  .github {
+    margin-left: 0;
+  }
+}
+@media (max-width: 420px) {
+  .brand span {
+    display: none;
+  }
+  #language {
+    min-width: 36px;
+    font-size: 12px;
+  }
+  .github {
+    padding-inline: 5px;
+  }
+  html:lang(en) .kicker {
+    font-size: 11px;
+  }
+}
