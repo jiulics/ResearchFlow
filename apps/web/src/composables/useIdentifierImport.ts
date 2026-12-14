@@ -1,10 +1,8 @@
 import { ref } from 'vue'
 import { libraryApi } from '../api/library'
 import { errorText } from '../api/http'
-import { useCatalog } from '../stores/catalog'
 
-export function useIdentifierImport() {
-  const db = useCatalog()
+export function useIdentifierImport(reload: () => Promise<void>) {
   const identifiers = ref('')
   const summary = ref('')
   const failed = ref<string[]>([])
@@ -14,7 +12,7 @@ export function useIdentifierImport() {
     stop = true
   }
 
-  async function importIds(project?: number, folder?: number) {
+  async function importIds(project?: number, folder?: number, tags?: number[]) {
     const ids = Array.from(
       new Set(
         identifiers.value
@@ -44,6 +42,7 @@ export function useIdentifierImport() {
             ...match,
             project_ids: project ? [project] : [],
             folder_ids: folder ? [folder] : [],
+            tag_ids: tags,
           })
           if ('duplicate' in result && result.duplicate) duplicates++
           else added++
@@ -54,7 +53,7 @@ export function useIdentifierImport() {
       }
       identifiers.value = pending.join('\n')
       summary.value = '新增 ' + added + ' 篇，重复 ' + duplicates + ' 篇'
-      await db.reload()
+      await reload()
       if (pending.length)
         throw new Error('还有 ' + pending.length + ' 个编号未导入，可继续处理剩余条目。')
       return summary.value

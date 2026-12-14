@@ -1,16 +1,30 @@
 """Zotero-compatible reference exchange, plus opt-in DOI and arXiv queries."""
 
+from sqlite3 import Connection
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Form, HTTPException, Query, Response, UploadFile
+from pydantic import BaseModel, ConfigDict
 
 from ..middleware import MAX_CSV_BYTES
 from ..store import database
-from ..workspace.links import associate
+from ..workspace.projects import Key
 from .files import read_upload
+from .filter_sql import matching_ids
 from .formats import decode, encode
+from .listing import get_papers
 from .lookup import lookup
-from .papers import create_paper, get_paper, list_papers
+from .organize import Filters
+from .papers import list_papers, upsert_paper
+
+Format = Literal["bibtex", "ris", "json", "csl-json"]
+
+
+class Export(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    filters: Filters
+    format: Format = "bibtex"
+
 
 router = APIRouter(prefix="/api/bibliography", tags=["Bibliography"])
 
@@ -20,16 +34,28 @@ def lookup_metadata(identifier: Annotated[str, Query(min_length=1, max_length=51
     return lookup(identifier)
 
 
+def _tag_id(db: Connection, cache: dict[str, int], name: str) -> int:
+    if name not in cache:
+        db.execute("INSERT OR IGNORE INTO tags(name,color) VALUES (?,?)", (name, "#2855eb"))
+        cache[name] = db.execute("SELECT id FROM tags WHERE name=?", (name,)).fetchone()[0]
+    return cache[name]
+
+
 @router.post("/import", status_code=201)
 def import_bibliography(
-    file: UploadFile, project_id: int | None = Form(None), folder_id: int | None = Form(None)
+    file: UploadFile,
+    project_id: int | None = Form(None),
+    folder_id: int | None = Form(None),
+    tag_id: list[Key] | None = Form(None),
+    summary: bool = False,
 ) -> dict:
     filename, content = read_upload(file, MAX_CSV_BYTES)
     try:
         entries = decode(filename, content)
     except Exception as exc:
         raise HTTPException(422, "书目解析失败，请检查文件编码、格式和文献标题") from exc
-    papers = []
+    ids = []
+    tag_ids = {}
     count = 0
     with database() as db:
         for entry, tags in entries:
@@ -37,19 +63,32 @@ def import_bibliography(
                 entry.project_ids = [project_id]
             if folder_id is not None:
                 entry.folder_ids = [folder_id]
-            paper = create_paper(db, entry)
-            count += int(not paper["duplicate"])
-            for tag in tags:
-                db.execute("INSERT OR IGNORE INTO tags(name,color) VALUES (?,?)", (tag, "#2855eb"))
-                tag_id = db.execute("SELECT id FROM tags WHERE name=?", (tag,)).fetchone()[0]
-                associate(db, "paper", paper["id"], "tag", [tag_id], merge=True)
-            papers.append(get_paper(db, paper["id"]))
-    return {"imported": count, "duplicates": len(papers) - count, "papers": papers}
+            entry.tag_ids = tag_id or []
+            match = upsert_paper(db, entry)
+            count += int(not match.duplicate)
+            ids.append(match.key)
+            if tags and not match.trashed:
+                db.executemany(
+                    "INSERT OR IGNORE INTO paper_tags(paper_id,tag_id) VALUES (?,?)",
+                    [(match.key, _tag_id(db, tag_ids, tag)) for tag in tags],
+                )
+        result = {"imported": count, "duplicates": len(ids) - count}
+        if not summary:
+            result["papers"] = get_papers(db, ids)
+        return result
+
+
+@router.post("/export", response_class=Response)
+def export_selection(body: Export) -> Response:
+    with database() as db:
+        papers = get_papers(db, matching_ids(db, body.filters))
+        tags = dict(db.execute("SELECT id,name FROM tags"))
+    return _export(papers, tags, body.format)
 
 
 @router.get("/export", response_class=Response)
 def export_bibliography(
-    format: Literal["bibtex", "ris", "json", "csl-json"] = "bibtex",
+    format: Format = "bibtex",
     project_id: int | None = None,
     folder_id: int | None = None,
     paper_id: Annotated[list[int] | None, Query()] = None,
@@ -60,6 +99,10 @@ def export_bibliography(
     if paper_id:
         selected = set(paper_id)
         papers = [p for p in papers if p["id"] in selected]
+    return _export(papers, tags, format)
+
+
+def _export(papers: list[dict], tags: dict[int, str], format: Format) -> Response:
     for paper in papers:
         paper["tags"] = [tags[key] for key in paper["tag_ids"]]
     content, suffix = encode(papers, format)

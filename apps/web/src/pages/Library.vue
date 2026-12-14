@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { Plus, Upload, Download, RefreshCw, X } from '@lucide/vue'
 import { useRoute } from 'vue-router'
-import { useCatalog } from '../stores/catalog'
+import { provideLibrary } from '../components/papers/catalog'
+import { selectedTags } from '../utils/paperFilters'
 import { usePaperFilters } from '../composables/usePaperFilters'
 import { libraryApi } from '../api/library'
 import { errorText } from '../api/http'
@@ -16,10 +17,9 @@ import ImportPapers from '../components/papers/ImportPapers.vue'
 import PaperSearch from '../components/papers/PaperSearch.vue'
 import PaperList from '../components/papers/PaperList.vue'
 
-const db = useCatalog()
 const route = useRoute()
-const { filters, view, project, folder, tag, deleted, navigate, apply, filtered } =
-  usePaperFilters()
+const { filters, view, project, folder, tag, deleted, navigate, apply } = usePaperFilters()
+const db = provideLibrary(filters)
 const editor = ref<Paper | null>()
 const details = ref<number>()
 const importing = ref(false)
@@ -43,16 +43,27 @@ async function synchronize() {
 }
 
 async function exportReferences() {
-  const params = new URLSearchParams({ format: format.value })
-  if (filtered.value.length !== db.papers.length)
-    filtered.value.forEach((p) => params.append('paper_id', String(p.id)))
   busy.value = true
   error.value = ''
   try {
     await download(
-      '/bibliography/export?' + params,
+      '/bibliography/export',
       'references.' + (format.value === 'bibtex' ? 'bib' : format.value),
+      { filters: filters.value, format: format.value },
     )
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function edit(id: number) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    editor.value = await libraryApi.detail(id)
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -66,11 +77,15 @@ function saved(summary: string) {
   db.reload()
 }
 
-onMounted(async () => {
-  await db.reload()
-  const id = Number(route.query.paper)
-  if (db.papers.some((p) => p.id === id)) details.value = id
-})
+onMounted(() => db.reload())
+watch(
+  () => route.query.paper,
+  (key) => {
+    const id = Number(key)
+    details.value = Number.isSafeInteger(id) && id > 0 ? id : undefined
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -115,7 +130,8 @@ onMounted(async () => {
       </div>
       <PaperSearch :filters="filters" @apply="apply" />
       <div class="section-head paper-export">
-        <small>{{ filtered.length }} 篇文献</small>
+        <small v-if="db.searching" role="status">正在检索…</small>
+        <small v-else>{{ db.results.total }} 篇文献</small>
         <div class="tools-row" v-if="!deleted">
           <select v-model="format" aria-label="书目格式">
             <option value="bibtex">BibTeX</option>
@@ -124,7 +140,7 @@ onMounted(async () => {
           </select>
           <button
             class="text-button"
-            :disabled="!filtered.length || busy"
+            :disabled="!db.results.total || db.searching || busy"
             @click="exportReferences"
           >
             <Download />
@@ -132,12 +148,7 @@ onMounted(async () => {
           </button>
         </div>
       </div>
-      <PaperList
-        :items="filtered"
-        :trash="deleted"
-        @edit="editor = $event"
-        @detail="details = $event"
-      />
+      <PaperList :trash="deleted" @edit="edit" @detail="details = $event" />
     </section>
   </div>
   <PaperEditor
@@ -145,7 +156,7 @@ onMounted(async () => {
     :paper="editor ?? undefined"
     :project="project"
     :folder="folder"
-    :tag="tag"
+    :tags="selectedTags(filters)"
     @saved="saved"
     @close="editor = undefined"
   />
@@ -153,8 +164,9 @@ onMounted(async () => {
     v-if="importing"
     :project="project"
     :folder="folder"
+    :tags="selectedTags(filters)"
     @imported="message = $event"
     @close="importing = false"
   />
-  <PaperFiles v-if="details" :id="details" @close="details = undefined" />
+  <PaperFiles v-if="details" :key="details" :id="details" @close="details = undefined" />
 </template>

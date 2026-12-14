@@ -6,14 +6,16 @@ from fastapi import APIRouter, Form, HTTPException, Response, UploadFile
 
 from ..store import database
 from ..workspace.links import associate, now, require, update
-from . import organize
+from ..workspace.projects import Key
+from . import organize, search
 from .files import add_version, get_pdf, parse_pdf, version_info
 from .merges import active_id, undo
 from .models import PaperData, PaperEdit
-from .papers import create_paper, edit_paper, get_paper, list_papers
+from .papers import create_paper, edit_paper, get_paper, is_trashed, list_papers, upsert_paper
 
 router = APIRouter(prefix="/api/papers", tags=["Literature"])
 router.include_router(organize.router)
+router.include_router(search.router)
 
 
 @router.get("")
@@ -44,6 +46,7 @@ def import_pdf(
     project_id: int | None = Form(None),
     folder_id: int | None = Form(None),
     title: str | None = Form(None, max_length=500),
+    tag_id: list[Key] | None = Form(None),
 ) -> dict:
     doc = parse_pdf(file)
     with database() as db:
@@ -52,16 +55,20 @@ def import_pdf(
         ).fetchone()
         if duplicate:
             key = active_id(db, duplicate[0])
+            if is_trashed(db, key):
+                return {**get_paper(db, key), "duplicate": True}
         else:
-            paper = create_paper(
+            match = upsert_paper(
                 db, PaperData(title=(title or "").strip() or doc.title, authors=doc.authors)
             )
-            key = paper["id"]
+            key = match.key
             add_version(db, key, doc)
         if project_id is not None:
             associate(db, "paper", key, "project", [project_id], merge=True)
         if folder_id is not None:
             associate(db, "paper", key, "folder", [folder_id], merge=True)
+        if tag_id:
+            associate(db, "paper", key, "tag", tag_id, merge=True)
         return {**get_paper(db, key), "duplicate": bool(duplicate)}
 
 

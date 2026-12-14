@@ -3,18 +3,20 @@ import { computed, ref, shallowRef } from 'vue'
 import { libraryApi } from '../../api/library'
 import { errorText } from '../../api/http'
 import { useIdentifierImport } from '../../composables/useIdentifierImport'
-import { useCatalog } from '../../stores/catalog'
+import { useLibrary } from './catalog'
 import { folderTree } from '../../utils/folders'
+import RelationPicker from '../RelationPicker.vue'
 import EditorDialog from '../dialogs/EditorDialog.vue'
-const props = defineProps<{ project?: number; folder?: number }>()
+const props = defineProps<{ project?: number; folder?: number; tags: number[] }>()
 const emit = defineEmits<{ close: []; imported: [summary: string] }>()
-const db = useCatalog()
+const db = useLibrary()
 const targetProject = ref(props.project)
 const targetFolder = ref(props.folder)
+const targetTags = ref([...props.tags])
 const files = shallowRef<File[]>([])
 const mode = ref<'files' | 'directory' | 'ids'>('files')
 const directory = computed(() => mode.value === 'directory')
-const { identifiers, summary, failed, running, cancel, importIds } = useIdentifierImport()
+const { identifiers, summary, failed, running, cancel, importIds } = useIdentifierImport(db.reload)
 const progress = ref('')
 const failures = ref<string[]>([])
 function switchInput(value: 'files' | 'directory' | 'ids') {
@@ -33,7 +35,7 @@ function select(event: Event) {
 }
 async function submit() {
   if (mode.value === 'ids') {
-    emit('imported', await importIds(targetProject.value, targetFolder.value))
+    emit('imported', await importIds(targetProject.value, targetFolder.value, targetTags.value))
     return
   }
   if (!files.value.length) throw new Error('请选择 PDF、BibTeX、RIS 或 JSON 文件。')
@@ -57,11 +59,16 @@ async function submit() {
         folder = match.id
       }
       if (/\.pdf$/i.test(file.name)) {
-        const p = await libraryApi.file(file, targetProject.value, folder)
+        const p = await libraryApi.file(file, targetProject.value, folder, targetTags.value)
         if (p.duplicate) duplicates++
         else added++
       } else {
-        const result = await libraryApi.bibliography(file, targetProject.value, folder)
+        const result = await libraryApi.bibliography(
+          file,
+          targetProject.value,
+          folder,
+          targetTags.value,
+        )
         added += result.imported
         duplicates += result.duplicates
       }
@@ -148,6 +155,7 @@ async function submit() {
         <option v-for="f in folderTree(db.folders)" :key="f.id" :value="f.id">{{ f.name }}</option>
       </select>
     </label>
+    <RelationPicker title="导入标签" v-model="targetTags" :items="db.tags" />
     <p v-if="progress" role="status">{{ progress }}</p>
     <p v-for="(message, index) in failures" :key="index" class="footnote">{{ message }}</p>
     <template #actions>

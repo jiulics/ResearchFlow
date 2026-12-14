@@ -8,11 +8,12 @@ function save<T>(path: string, data: unknown, id?: number) {
     body: JSON.stringify(data),
   })
 }
-function upload<T>(path: string, file: File, project?: number, folder?: number) {
+function upload<T>(path: string, file: File, project?: number, folder?: number, tags?: number[]) {
   const data = new FormData()
   data.append('file', file)
   if (project) data.append('project_id', String(project))
   if (folder) data.append('folder_id', String(folder))
+  for (const tag of tags ?? []) data.append('tag_id', String(tag))
   return json<T>(path, { method: 'POST', body: data })
 }
 
@@ -25,6 +26,7 @@ export const libraryApi = {
   project: (data: Partial<Project>, id?: number) => save<Project>('/projects', data, id),
   folder: (data: Partial<Folder>, id?: number) => save<Folder>('/folders', data, id),
   tag: (data: Partial<Tag>, id?: number) => save<Tag>('/tags', data, id),
+  detail: (id: number) => json<Paper>('/papers/' + id),
   paper: (data: Partial<Paper>, id?: number) => save<Paper>('/papers', data, id),
   remove: (
     kind: 'projects' | 'folders' | 'papers' | 'tags' | 'attachments',
@@ -32,14 +34,15 @@ export const libraryApi = {
     permanent = false,
   ) => request(`/${kind}/${id}` + (permanent ? '?permanent=true' : ''), { method: 'DELETE' }),
   restore: (id: number) => request(`/papers/${id}/restore`, { method: 'POST' }),
-  file: (file: File, project?: number, folder?: number) =>
-    upload<Paper & { duplicate?: boolean }>('/papers/import', file, project, folder),
-  bibliography: (file: File, project?: number, folder?: number) =>
-    upload<{ imported: number; duplicates: number; papers: Paper[] }>(
-      '/bibliography/import',
+  file: (file: File, project?: number, folder?: number, tags?: number[]) =>
+    upload<Paper & { duplicate?: boolean }>('/papers/import', file, project, folder, tags),
+  bibliography: (file: File, project?: number, folder?: number, tags?: number[]) =>
+    upload<{ imported: number; duplicates: number }>(
+      '/bibliography/import?summary=true',
       file,
       project,
       folder,
+      tags,
     ),
   lookup: (identifier: string) =>
     json<Citation>('/bibliography/lookup?' + new URLSearchParams({ identifier })),

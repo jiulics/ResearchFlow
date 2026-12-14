@@ -15,7 +15,7 @@ import {
 import type { LocationQueryRaw } from 'vue-router'
 import type { CollectionKind } from '../../types/library'
 import { folderTree } from '../../utils/folders'
-import { useCatalog } from '../../stores/catalog'
+import { useLibrary } from './catalog'
 import CollectionEditor from './CollectionEditor.vue'
 
 const props = defineProps<{
@@ -26,26 +26,26 @@ const props = defineProps<{
   folder?: number
 }>()
 const emit = defineEmits<{ navigate: [query?: LocationQueryRaw] }>()
-const db = useCatalog()
+const db = useLibrary()
 const editor = ref<{ kind: CollectionKind; id?: number }>()
 const sections = computed(() => [
-  { name: '全部文献', key: 'all', icon: LibraryBig, total: db.papers.length },
+  { name: '全部文献', key: 'all', icon: LibraryBig, total: db.results.stats.all },
   {
     name: '收件箱',
     key: 'inbox',
     icon: Inbox,
-    total: db.papers.filter((p) => !p.folder_ids.length).length,
+    total: db.results.stats.inbox,
   },
   {
     name: '我的收藏',
     key: 'favorite',
     icon: Star,
-    total: db.papers.filter((p) => p.favorite).length,
+    total: db.results.stats.favorite,
   },
   { name: '未读', key: 'unread', icon: Bookmark },
   { name: '在读', key: 'reading', icon: BookOpen },
   { name: '已读', key: 'read', icon: CheckCheck },
-  { name: '回收站', key: 'trash', icon: Trash2, total: db.trash.length },
+  { name: '回收站', key: 'trash', icon: Trash2, total: db.results.stats.trash },
 ])
 const groups = computed(() => [
   {

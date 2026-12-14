@@ -2,21 +2,21 @@
 import { ref, reactive } from 'vue'
 import { libraryApi } from '../../api/library'
 import { errorText } from '../../api/http'
-import { useCatalog } from '../../stores/catalog'
+import { useLibrary } from './catalog'
 import { folderTree } from '../../utils/folders'
 import type { Paper } from '../../types/library'
 import { statusLabel } from '../../utils/display'
 import EditorDialog from '../dialogs/EditorDialog.vue'
 import RelationPicker from '../RelationPicker.vue'
 
-const { paper, project, folder, tag } = defineProps<{
+const { paper, project, folder, tags } = defineProps<{
   paper?: Paper
   project?: number
   folder?: number
-  tag?: number
+  tags: number[]
 }>()
 const emit = defineEmits<{ close: []; saved: [summary: string] }>()
-const db = useCatalog()
+const db = useLibrary()
 const identifier = ref('')
 const searching = ref(false)
 const lookupError = ref('')
@@ -33,7 +33,7 @@ const data = reactive({
   status: paper?.status ?? 'unread',
   project_ids: paper?.project_ids.slice() ?? (project ? [project] : []),
   folder_ids: paper?.folder_ids.slice() ?? (folder ? [folder] : []),
-  tag_ids: paper?.tag_ids.slice() ?? (tag ? [tag] : []),
+  tag_ids: paper?.tag_ids.slice() ?? tags.slice(),
   run_ids: paper?.run_ids.slice() ?? [],
 })
 

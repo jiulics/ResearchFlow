@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import type { Paper } from '../../types/library'
+import { ref, onMounted } from 'vue'
 import { X, Download, Trash2 } from '@lucide/vue'
-import { useCatalog } from '../../stores/catalog'
+import { useLibrary } from './catalog'
 import { libraryApi } from '../../api/library'
 import { errorText } from '../../api/http'
 import { bytes, displayDate } from '../../utils/display'
 import { download } from '../../features/shared'
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ close: [] }>()
-const db = useCatalog()
-const paper = computed(() => db.papers.find((p) => p.id === props.id))
+const db = useLibrary()
+const paper = ref<Paper>()
 const modal = ref<HTMLDialogElement>()
 const failure = ref('')
 const busy = ref(false)
@@ -18,7 +19,7 @@ async function action(fn: () => Promise<unknown>) {
   failure.value = ''
   try {
     await fn()
-    await db.reload()
+    await Promise.all([load(), db.reload()])
   } catch (e) {
     failure.value = errorText(e)
   } finally {
@@ -34,7 +35,19 @@ function upload(event: Event, kind: 'versions' | 'attachments') {
 function remove(id: number) {
   if (window.confirm('确定删除这份附件？')) action(() => libraryApi.remove('attachments', id))
 }
-onMounted(() => modal.value?.showModal())
+async function load() {
+  try {
+    const result = await libraryApi.detail(props.id)
+    if (result.deleted_at) throw new Error('这篇文献已在回收站，请先恢复。')
+    paper.value = result
+  } catch (e) {
+    failure.value = errorText(e)
+  }
+}
+onMounted(() => {
+  modal.value?.showModal()
+  void load()
+})
 </script>
 <template>
   <dialog class="paper-files" ref="modal" aria-label="文献详情" @close="emit('close')">
@@ -141,7 +154,8 @@ onMounted(() => modal.value?.showModal())
           @change="upload($event, 'attachments')"
         />
       </label>
-      <p v-if="failure" class="notice error" role="alert">{{ failure }}</p>
     </section>
+    <p v-else-if="!failure" class="modal-content">正在读取文献…</p>
+    <p v-if="failure" class="notice error" role="alert">{{ failure }}</p>
   </dialog>
 </template>

@@ -2,31 +2,38 @@
 import BatchTags from './BatchTags.vue'
 import DuplicatePapers from './DuplicatePapers.vue'
 import PaperPager from './PaperPager.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { Star, Pencil, Trash2, RotateCcw, BookOpen, FileText, LibraryBig } from '@lucide/vue'
-import { useCatalog } from '../../stores/catalog'
+import { useLibrary } from './catalog'
 import { libraryApi } from '../../api/library'
-import type { Paper } from '../../types/library'
+import type { PaperRow } from './catalog'
 import { statusLabel } from '../../utils/display'
 import { errorText } from '../../api/http'
 
-const props = defineProps<{ items: Paper[]; trash: boolean }>()
-const page = ref(1)
-const pages = computed(() => Math.ceil(props.items.length / 50))
-const rows = computed(() => props.items.slice((page.value - 1) * 50, page.value * 50))
-const selected = ref<number[]>()
+defineProps<{ trash: boolean }>()
+const emit = defineEmits<{ edit: [id: number]; detail: [id: number] }>()
+const db = useLibrary()
+const page = computed({
+  get: () => db.results.page,
+  set: (value: number) => {
+    void db.goTo(value)
+  },
+})
+const pages = computed(() => Math.ceil(db.results.total / db.results.page_size))
+const rows = computed(() => db.results.items)
+const tags = computed(() => new Map(db.tags.map((tag) => [tag.id, tag])))
+function rowTags(row: PaperRow) {
+  return row.tag_ids.flatMap((id) => tags.value.get(id) ?? [])
+}
+const selected = shallowRef<Set<number>>()
+const batchPending = ref(false)
 const duplicates = ref(false)
 watch(
-  () => props.items,
-  (items, prev) => {
-    if (items.length !== prev.length || items.some((p, i) => p.id !== prev[i]?.id)) {
-      page.value = 1
-      if (selected.value) selected.value = []
-    }
+  () => db.selectionKey,
+  () => {
+    if (selected.value) selected.value = new Set<number>()
   },
 )
-const emit = defineEmits<{ edit: [paper: Paper]; detail: [id: number] }>()
-const db = useCatalog()
 const busy = ref(false)
 const error = ref('')
 async function update(fn: () => Promise<unknown>) {
@@ -41,7 +48,7 @@ async function update(fn: () => Promise<unknown>) {
     busy.value = false
   }
 }
-function remove(p: Paper) {
+function remove(p: PaperRow) {
   const permanent = !!p.deleted_at
   if (
     window.confirm(
@@ -57,17 +64,18 @@ function remove(p: Paper) {
 
 <template>
   <p v-if="error" class="notice error" role="alert">{{ error }}</p>
-  <div class="section-head paper-organize" v-if="!trash && db.papers.length">
-    <BatchTags v-model="selected" :items="items" />
+  <div class="section-head paper-organize" v-if="!trash && db.results.stats.all">
+    <BatchTags v-model="selected" v-model:busy="batchPending" />
     <button class="text-button" v-if="!selected" @click="duplicates = true">查找相似文献</button>
     <DuplicatePapers v-if="duplicates" @close="duplicates = false" />
   </div>
-  <PaperPager v-model="page" :pages="pages" />
-  <ul class="paper-list">
+  <PaperPager v-model="page" :pages="pages" :busy="db.searching" />
+  <ul class="paper-list" :inert="db.searching" :aria-busy="db.searching">
     <li v-for="p in rows" :key="p.id" :data-paper-id="p.id">
       <input
         v-if="selected && !trash"
         type="checkbox"
+        :disabled="batchPending"
         v-model="selected"
         :value="p.id"
         :aria-label="'选择 ' + p.title"
@@ -88,11 +96,7 @@ function remove(p: Paper) {
             {{ statusLabel[p.status] }}
             {{ p.page_count ? '· ' + p.page + ' / ' + p.page_count + ' 页' : '' }}
           </small>
-          <span
-            class="badge"
-            v-for="tag in db.tags.filter((t) => p.tag_ids.includes(t.id))"
-            :key="tag.id"
-          >
+          <span class="badge" v-for="tag in rowTags(p)" :key="tag.id">
             <i class="color-dot" :style="{ backgroundColor: tag.color }"></i>
             {{ tag.name }}
           </span>
@@ -129,7 +133,7 @@ function remove(p: Paper) {
             title="编辑文献"
             aria-label="编辑文献"
             :disabled="busy"
-            @click="emit('edit', p)"
+            @click="emit('edit', p.id)"
           >
             <Pencil />
           </button>
@@ -146,8 +150,8 @@ function remove(p: Paper) {
       </div>
     </li>
   </ul>
-  <PaperPager v-model="page" :pages="pages" />
-  <p v-if="!items.length && !db.loading" class="empty">
+  <PaperPager v-model="page" :pages="pages" :busy="db.searching" />
+  <p v-if="!rows.length && !db.loading && !db.searching && !db.error" class="empty">
     <LibraryBig />
     {{ trash ? '回收站为空' : '还没有匹配的文献' }}
   </p>

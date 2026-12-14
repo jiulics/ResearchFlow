@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { Bookmark, Plus, X } from '@lucide/vue'
 import { errorText, json, request } from '../../api/http'
 import { send } from '../../features/shared'
-import { useCatalog } from '../../stores/catalog'
+import { useLibrary } from './catalog'
 import { canonicalFilters, selectedTags } from '../../utils/paperFilters'
 import type { LibraryFilters } from '../../types/library'
 import EditorDialog from '../dialogs/EditorDialog.vue'
@@ -11,7 +11,7 @@ import EditorDialog from '../dialogs/EditorDialog.vue'
 type Collection = { id: number; name: string; filters: LibraryFilters }
 const props = defineProps<{ filters: LibraryFilters }>()
 const emit = defineEmits<{ apply: [filters: LibraryFilters] }>()
-const db = useCatalog()
+const db = useLibrary()
 const views = ref<Collection[]>([])
 const name = ref('')
 const editing = ref(false)
@@ -67,7 +67,7 @@ async function remove(item: Collection) {
         class="icon"
         aria-label="保存当前筛选"
         title="保存当前筛选"
-        :disabled="filters.view === 'trash' || db.loading || !!db.error"
+        :disabled="filters.view === 'trash' || db.loading || db.searching || !!db.error"
         @click="editing = true"
       >
         <Plus />
@@ -78,7 +78,7 @@ async function remove(item: Collection) {
         <button
           :title="item.name"
           :aria-pressed="active === item.id"
-          :disabled="db.loading || !!db.error"
+          :disabled="db.loading || db.searching || !!db.error"
           @click="apply(item.filters)"
         >
           <Bookmark />

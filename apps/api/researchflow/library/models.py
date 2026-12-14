@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..workspace.projects import Key, Name
+from .identifiers import arxiv_key, doi_key
 
 
 class PaperData(BaseModel):
@@ -39,21 +40,12 @@ class PaperData(BaseModel):
     @field_validator("doi")
     @classmethod
     def canonical_doi(cls, value: str) -> str:
-        value = value.strip().lower()
-        for prefix in (
-            "doi:",
-            "https://doi.org/",
-            "http://doi.org/",
-            "https://dx.doi.org/",
-            "http://dx.doi.org/",
-        ):
-            value = value.removeprefix(prefix)
-        return value.strip()
+        return doi_key(value)
 
     @field_validator("arxiv_id")
     @classmethod
     def canonical_arxiv(cls, value: str) -> str:
-        return value.strip().removeprefix("arXiv:").removeprefix("https://arxiv.org/abs/").strip()
+        return arxiv_key(value)
 
 
 class PaperEdit(PaperData):

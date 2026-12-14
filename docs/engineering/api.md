@@ -130,6 +130,8 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 
 ## 文献、版本和引用
 
+[文献检索与批量处理](library-api.md)说明了按页查询、跨页选择、批量导入和导出。
+
 项目和文献的 PATCH 可单独提交变更字段。提交关联 ID 数组会替换该组关联，空数组清空，省略则保留。
 
 | 方法 | 路径 | 参数与结果 |

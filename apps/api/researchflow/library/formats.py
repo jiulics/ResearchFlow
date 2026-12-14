@@ -6,11 +6,12 @@ import re
 import bibtexparser
 import rispy
 
+from .identifiers import from_source_link
 from .models import PaperData
 
 
 def year(value) -> int | None:
-    match = re.search(r"\b([12][0-9]{3})\b", str(value))
+    match = re.search(r"(?<!\d)([12][0-9]{3})(?!\d)", str(value))
     return int(match[0]) if match else None
 
 
@@ -27,7 +28,8 @@ def _fields(entry: dict) -> tuple[PaperData, list[str]]:
         entry.get("author")
         or entry.get("authors")
         or entry.get("creators")
-        or entry.get("first_authors", [])
+        or entry.get("first_authors")
+        or []
     )
     if isinstance(authors, str):
         authors = re.split(r"\s+and\s+", authors, flags=re.IGNORECASE)
@@ -36,9 +38,9 @@ def _fields(entry: dict) -> tuple[PaperData, list[str]]:
         for a in authors
         if not isinstance(a, dict) or a.get("creatorType", "author") == "author"
     ]
-    tags = entry.get("tags") or entry.get("keywords") or entry.get("keyword", [])
+    tags = entry.get("tags") or entry.get("keywords") or entry.get("keyword") or []
     if isinstance(tags, str):
-        tags = re.split("[;,]", tags)
+        tags = re.split("[;,；，、]", tags)
     tags = [t.get("tag", "") if isinstance(t, dict) else t for t in tags]
     notes = entry.get("notes") or entry.get("note") or ""
     if isinstance(notes, list):
@@ -57,18 +59,20 @@ def _fields(entry: dict) -> tuple[PaperData, list[str]]:
         or entry.get("secondary_title")
     )
     arxiv = entry.get("arxiv_id") or entry.get("eprint") or entry.get("custom1")
+    link = entry.get("url") or entry.get("URL") or (entry.get("urls") or [""])[0]
+    link_doi, link_arxiv = from_source_link(link)
     data = PaperData(
         title=entry.get("title") or entry.get("primary_title"),
         authors=authors,
         year=year(raw_year),
-        doi=entry.get("DOI") or entry.get("doi") or "",
-        arxiv_id=arxiv or "",
+        doi=entry.get("DOI") or entry.get("doi") or link_doi,
+        arxiv_id=arxiv or link_arxiv,
         journal=journal or "",
         abstract=entry.get("abstract") or entry.get("abstractNote") or "",
-        url=entry.get("url") or entry.get("URL") or (entry.get("urls") or [""])[0],
+        url=link.strip(),
         notes=notes,
     )
-    return data, [t.strip() for t in tags if t.strip()]
+    return data, list(dict.fromkeys(t.strip() for t in tags if t and t.strip()))
 
 
 def decode(filename: str, content: bytes) -> list[tuple[PaperData, list[str]]]:

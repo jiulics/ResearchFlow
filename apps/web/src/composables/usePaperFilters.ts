@@ -1,11 +1,9 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
-import { useCatalog } from '../stores/catalog'
 import type { LibraryFilters } from '../types/library'
-import { canonicalFilters, matchingPapers, readStatus } from '../utils/paperFilters'
+import { canonicalFilters, readStatus } from '../utils/paperFilters'
 
 export function usePaperFilters() {
-  const db = useCatalog()
   const route = useRoute()
   const router = useRouter()
   const search = ref('')
@@ -50,8 +48,5 @@ export function usePaperFilters() {
     if (JSON.stringify(current) !== JSON.stringify(query))
       router.replace({ path: '/library', query })
   }
-  const filtered = computed(() =>
-    matchingPapers(deleted.value ? db.trash : db.papers, filters.value, db.folders, db.tags),
-  )
-  return { filters, view, project, folder, tag, deleted, navigate, apply, filtered }
+  return { filters, view, project, folder, tag, deleted, navigate, apply }
 }

@@ -2,14 +2,14 @@
 import { ref, computed } from 'vue'
 import { libraryApi } from '../../api/library'
 import { errorText } from '../../api/http'
-import { useCatalog } from '../../stores/catalog'
+import { useLibrary } from './catalog'
 import { folderTree, descendants } from '../../utils/folders'
 import type { CollectionKind } from '../../types/library'
 import EditorDialog from '../dialogs/EditorDialog.vue'
 
 const props = defineProps<{ kind: CollectionKind; id?: number }>()
 const emit = defineEmits<{ close: []; removed: [] }>()
-const db = useCatalog()
+const db = useLibrary()
 const folder = db.folders.find((f) => f.id === props.id)
 const tag = db.tags.find((t) => t.id === props.id)
 const isTag = props.kind === 'tags'

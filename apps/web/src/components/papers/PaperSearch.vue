@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { SlidersHorizontal, X } from '@lucide/vue'
-import { useCatalog } from '../../stores/catalog'
+import { useLibrary } from './catalog'
 import type { LibraryFilters } from '../../types/library'
 import { selectedTags } from '../../utils/paperFilters'
 import { statusLabel } from '../../utils/display'
@@ -10,7 +10,7 @@ import './paperFilters.css'
 const props = defineProps<{ filters: LibraryFilters }>()
 const emit = defineEmits<{ apply: [value: LibraryFilters] }>()
 const open = ref(false)
-const db = useCatalog()
+const db = useLibrary()
 function update(fields: Partial<LibraryFilters>) {
   emit('apply', { ...props.filters, ...fields })
 }
@@ -52,9 +52,15 @@ const chips = computed(() => {
       type="search"
       aria-label="搜索文献"
       maxlength="1000"
-      placeholder="搜索标题、作者、DOI、摘要与笔记"
+      placeholder="搜索标题、作者、DOI、标签或文件名"
     />
-    <button class="btn" id="paper-filters" aria-haspopup="dialog" @click="open = true">
+    <button
+      class="btn"
+      id="paper-filters"
+      :disabled="db.loading"
+      aria-haspopup="dialog"
+      @click="open = true"
+    >
       <SlidersHorizontal />
       组合筛选
       <span v-if="chips.length">{{ chips.length }}</span>

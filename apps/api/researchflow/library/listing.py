@@ -4,12 +4,12 @@ import json
 from sqlite3 import Connection
 
 from ..store import NotFound
+from .keywords import keyword_predicate
 
 MEMBERSHIPS = ("project", "folder", "tag", "run")
-FIELDS = ("title", "authors", "year", "doi", "arxiv_id", "journal", "abstract", "filename", "notes")
-SELECT = """SELECT p.*, own.source_id AS merged_from, archived.keep_id AS merged_into
-    FROM papers p LEFT JOIN paper_merges own ON own.keep_id=p.id
+JOINS = """FROM papers p LEFT JOIN paper_merges own ON own.keep_id=p.id
     LEFT JOIN paper_merges archived ON archived.source_id=p.id WHERE """
+SELECT = "SELECT p.*, own.source_id AS merged_from, archived.keep_id AS merged_into " + JOINS
 
 
 def _hydrate(db: Connection, records: list[dict]) -> list[dict]:
@@ -71,14 +71,15 @@ def list_papers(db: Connection, filters: dict, query: str, trash: bool) -> list[
         if related is not None and key in MEMBERSHIPS:
             sql += f" AND p.id IN (SELECT paper_id FROM paper_{key}s WHERE {key}_id=?)"
             values.append(related)
+    if query.strip():
+        sql += " AND " + keyword_predicate(db, query)
     rows = db.execute(sql + " ORDER BY p.updated_at DESC,p.id DESC", values)
+    return _hydrate(db, [dict(row) for row in rows])
+
+
+def get_papers(db: Connection, ids: list[int]) -> list[dict]:
+    """Fetch each record once, preserving the caller's order and duplicate references."""
+    rows = db.execute(SELECT + "p.id IN (SELECT value FROM json_each(?))", (json.dumps(ids),))
     papers = _hydrate(db, [dict(row) for row in rows])
-    terms = query.casefold().split()
-    if not terms:
-        return papers
-    result = []
-    for paper in papers:
-        text = " ".join(str(paper[f] or "") for f in FIELDS).casefold()
-        if all(t in text for t in terms):
-            result.append(paper)
-    return result
+    by_id = {paper["id"]: paper for paper in papers}
+    return [by_id[key] for key in ids]

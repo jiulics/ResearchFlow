@@ -1,6 +1,5 @@
 """Explicit metadata lookups. The input is an identifier, never a user-provided host."""
 
-import re
 from urllib.parse import quote
 from xml.etree import ElementTree
 
@@ -8,9 +7,8 @@ import httpx
 from fastapi import HTTPException
 
 from .formats import year
-
-DOI = re.compile(r"10\.\d{4,9}/\S+", re.I)
-ARXIV = re.compile(r"(?:\d{4}\.\d{4,5}|[a-z.-]+/\d{7})(?:v[1-9]\d*)?", re.I)
+from .identifiers import ARXIV, DOI
+from .identifiers import identifier as normalize_identifier
 
 
 def _doi(identifier: str) -> dict:
@@ -54,12 +52,7 @@ def _arxiv(identifier: str) -> dict:
 
 
 def lookup(identifier: str) -> dict:
-    identifier = re.sub(
-        r"^(?:doi:|arxiv:|https?://(?:(?:dx\.)?doi.org/|arxiv.org/abs/))",
-        "",
-        identifier.strip(),
-        flags=re.I,
-    ).strip()
+    identifier = normalize_identifier(identifier)
     try:
         if DOI.fullmatch(identifier):
             return _doi(identifier)

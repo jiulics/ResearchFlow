@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useCatalog } from '../../stores/catalog'
+import { computed, ref, watch } from 'vue'
+import { useLibrary, previewCount } from './catalog'
 import type { LibraryFilters } from '../../types/library'
 import { folderTree } from '../../utils/folders'
-import { canonicalFilters, matchingPapers, selectedTags } from '../../utils/paperFilters'
+import { canonicalFilters, selectedTags } from '../../utils/paperFilters'
 import { statusLabel } from '../../utils/display'
 import EditorDialog from '../dialogs/EditorDialog.vue'
 const props = defineProps<{ filters: LibraryFilters }>()
 const emit = defineEmits<{ apply: [value: LibraryFilters]; close: [] }>()
-const db = useCatalog()
+const db = useLibrary()
 const draft = ref({ ...props.filters, tag: undefined, tags: selectedTags(props.filters) })
 const folders = computed(() => folderTree(db.folders))
 const normalized = computed(() => canonicalFilters(draft.value))
@@ -17,14 +17,28 @@ const invalid = computed(() =>
     draft.value.year_from && draft.value.year_to && draft.value.year_from > draft.value.year_to,
   ),
 )
-const count = computed(
-  () =>
-    matchingPapers(
-      draft.value.view === 'trash' ? db.trash : db.papers,
-      normalized.value,
-      db.folders,
-      db.tags,
-    ).length,
+const count = ref<number>()
+watch(
+  normalized,
+  (filters, _, onCleanup) => {
+    count.value = undefined
+    if (invalid.value) return
+    let active = true
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await previewCount(filters)
+        if (active) count.value = result.total
+      } catch {
+        // Applying still runs the full query and presents any error in the list.
+        if (active) count.value = undefined
+      }
+    }, 80)
+    onCleanup(() => {
+      active = false
+      window.clearTimeout(timer)
+    })
+  },
+  { immediate: true },
 )
 async function apply() {
   if (invalid.value) throw new Error('起始年份应早于或等于结束年份')
@@ -44,7 +58,7 @@ function clear() {
   <EditorDialog
     title="组合筛选"
     :save="apply"
-    :submit="invalid ? '应用筛选' : '查看 ' + count + ' 篇'"
+    :submit="count === undefined ? '应用筛选' : '查看 ' + count + ' 篇'"
     @close="emit('close')"
   >
     <div class="paper-filter-fields">

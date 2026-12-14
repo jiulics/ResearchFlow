@@ -3,12 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 import { ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import { errorText, json } from '../../api/http'
 import { send } from '../../features/shared'
-import { useCatalog } from '../../stores/catalog'
+import { libraryApi } from '../../api/library'
+import { useLibrary } from './catalog'
 import type { Paper } from '../../types/library'
 
 type Pair = { first: number; second: number; score: number }
 const emit = defineEmits<{ close: [] }>()
-const db = useCatalog()
+const db = useLibrary()
 const modal = ref<HTMLDialogElement>()
 const pairs = ref<Pair[]>([])
 const index = ref(0)
@@ -16,16 +17,20 @@ const busy = ref(false)
 const message = ref('')
 const error = ref('')
 const current = computed(() => pairs.value[index.value])
-const options = computed(() => {
-  const ids = [current.value?.first, current.value?.second]
-  return ids.map((id) => db.papers.find((p) => p.id === id)).filter((p): p is Paper => !!p)
-})
+const options = ref<Paper[]>([])
 
-async function load() {
+async function load(position?: number) {
   busy.value = true
+  error.value = ''
+  options.value = []
   try {
-    pairs.value = await json<Pair[]>('/papers/duplicates')
-    index.value = 0
+    if (position === undefined) pairs.value = await json<Pair[]>('/papers/duplicates')
+    index.value = position ?? 0
+    const pair = current.value
+    if (pair)
+      options.value = await Promise.all(
+        [pair.first, pair.second].map((id) => libraryApi.detail(id)),
+      )
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -71,7 +76,7 @@ onMounted(() => {
         <div class="section-head">
           <strong>题名相似度 {{ Math.round(current.score * 100) }}%</strong>
           <div class="tools-row">
-            <button class="icon" aria-label="上一组" :disabled="!index" @click="index--">
+            <button class="icon" aria-label="上一组" :disabled="!index" @click="load(index - 1)">
               <ChevronLeft />
             </button>
             <small>{{ index + 1 }} / {{ pairs.length }}</small>
@@ -79,7 +84,7 @@ onMounted(() => {
               class="icon"
               aria-label="下一组"
               :disabled="index + 1 === pairs.length"
-              @click="index++"
+              @click="load(index + 1)"
             >
               <ChevronRight />
             </button>

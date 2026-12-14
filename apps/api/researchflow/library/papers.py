@@ -2,6 +2,7 @@
 
 import json
 from sqlite3 import Connection
+from typing import NamedTuple
 
 from fastapi import HTTPException
 
@@ -17,6 +18,8 @@ from .models import PaperData, PaperEdit
 def find_duplicate(
     db: Connection, doi: str, arxiv_id: str, exclude: int | None = None
 ) -> int | None:
+    if not doi and not arxiv_id:
+        return None
     candidates = db.execute(
         """SELECT coalesce(m.keep_id,p.id), doi, arxiv_id FROM papers p
         LEFT JOIN paper_merges m ON m.source_id=p.id
@@ -24,9 +27,9 @@ def find_duplicate(
         (exclude, doi, arxiv_id),
     )
     for key, known_doi, known_arxiv in candidates:
-        if arxiv_id and known_arxiv and arxiv_id != known_arxiv:
+        if arxiv_id and known_arxiv and arxiv_id.casefold() != known_arxiv.casefold():
             continue
-        if doi and known_doi and doi != known_doi:
+        if doi and known_doi and doi.casefold() != known_doi.casefold():
             continue
         return key
     return None
@@ -38,10 +41,25 @@ def memberships(db: Connection, paper_id: int, values: dict, merge=False) -> Non
             associate(db, "paper", paper_id, target, values.pop(f"{target}_ids"), merge=merge)
 
 
-def create_paper(db: Connection, data: PaperData) -> dict:
+class PaperMatch(NamedTuple):
+    key: int
+    duplicate: bool
+    trashed: bool = False
+
+
+def is_trashed(db: Connection, key: int) -> bool:
+    return (
+        db.execute("SELECT deleted_at IS NOT NULL FROM papers WHERE id=?", (key,)).fetchone()[0]
+        == 1
+    )
+
+
+def upsert_paper(db: Connection, data: PaperData) -> PaperMatch:
     values = data.model_dump()
     key = find_duplicate(db, data.doi, data.arxiv_id)
     duplicate = key is not None
+    if key is not None and is_trashed(db, key):
+        return PaperMatch(key, True, True)
     if not duplicate:
         values["authors"] = json.dumps(data.authors, ensure_ascii=False)
         values["created_at"] = now()
@@ -53,7 +71,12 @@ def create_paper(db: Connection, data: PaperData) -> dict:
             values,
         ).lastrowid
     memberships(db, key, values, merge=True)
-    return {**get_paper(db, key), "duplicate": duplicate}
+    return PaperMatch(key, duplicate)
+
+
+def create_paper(db: Connection, data: PaperData) -> dict:
+    match = upsert_paper(db, data)
+    return {**get_paper(db, match.key), "duplicate": match.duplicate}
 
 
 def edit_paper(db: Connection, paper_id: int, body: PaperEdit) -> dict:
