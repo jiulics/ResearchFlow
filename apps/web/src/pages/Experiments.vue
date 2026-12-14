@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Plus, RefreshCw } from '@lucide/vue'
+import { ref, defineAsyncComponent } from 'vue'
+import { Activity, Plus, RefreshCw } from '@lucide/vue'
 import { useWorkspace } from '../composables/useWorkspace'
 import WelcomePanel from '../components/WelcomePanel.vue'
 import RunLibrary from '../components/RunLibrary.vue'
@@ -27,6 +27,10 @@ const {
   reload,
 } = useWorkspace()
 
+const LiveTraining = defineAsyncComponent(
+  () => import('../features/experiments/live/LiveTraining.vue'),
+)
+const tracking = ref(false)
 const importer = ref<InstanceType<typeof ImportDialog>>()
 const deletion = ref<InstanceType<typeof DeleteDialog>>()
 </script>
@@ -35,6 +39,10 @@ const deletion = ref<InstanceType<typeof DeleteDialog>>()
   <div class="page-heading">
     <h1>实验中心</h1>
     <div class="page-actions">
+      <button class="btn" id="open-live" :disabled="busy || !ready" @click="tracking = true">
+        <Activity />
+        实时曲线
+      </button>
       <RouterLink class="btn" to="/archive" v-if="runs.length">实验档案</RouterLink>
       <button
         class="icon"
@@ -88,6 +96,7 @@ const deletion = ref<InstanceType<typeof DeleteDialog>>()
       />
     </div>
   </section>
+  <LiveTraining v-if="tracking" @close="tracking = false" @imported="imported" />
   <ImportDialog ref="importer" @imported="imported" />
   <DeleteDialog ref="deletion" :remove="remove" />
 </template>

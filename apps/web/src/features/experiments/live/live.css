@@ -1,0 +1,152 @@
+.live-monitor {
+  width: min(850px, 94vw);
+  max-height: 92dvh;
+}
+.live-monitor .modal-head {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+#live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 30px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--soft);
+}
+#live-status.watching {
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 10%, transparent);
+}
+#live-status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.live-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px 24px 24px;
+  font-size: 14px;
+  color: var(--body);
+}
+.live-tools,
+.live-axis,
+.live-footer,
+.live-file-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.live-tools {
+  justify-content: flex-start;
+}
+.live-pause {
+  margin-left: auto;
+}
+.live-file-info strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.live-empty {
+  padding: 42px 20px;
+  border-radius: 10px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  line-height: 1.8;
+  text-align: center;
+  background: var(--soft);
+}
+.live-empty .lucide {
+  width: 36px;
+  height: 36px;
+  color: var(--blue);
+}
+.live-empty p,
+.live-empty small {
+  max-width: 52ch;
+}
+.live-empty h3 {
+  font-size: 19px;
+  color: var(--ink);
+}
+.live-monitor small {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.live-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  background: var(--soft);
+  padding: 15px;
+  border-radius: 10px;
+  gap: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.live-readings strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+#live-value {
+  color: var(--blue);
+}
+.live-axis {
+  padding-top: 16px;
+}
+.live-axis select {
+  max-width: 100%;
+}
+#live-chart {
+  height: clamp(215px, 32vh, 340px);
+}
+.live-footer {
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+}
+#live-pending {
+  color: var(--teal);
+}
+@media (max-width: 600px) {
+  .live-body {
+    padding: 14px;
+  }
+  .live-monitor .modal-head {
+    padding: 10px 12px;
+  }
+  .live-monitor .modal-head h2 {
+    font-size: 16px;
+  }
+  .live-tools .btn {
+    padding-inline: 10px;
+  }
+  .live-pause {
+    margin-left: 0;
+  }
+  .live-readings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px;
+  }
+  .live-readings strong {
+    font-size: 18px;
+  }
+  .live-footer .btn {
+    width: 100%;
+  }
+}
