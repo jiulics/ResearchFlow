@@ -11,5 +11,6 @@ export function displayDate(iso: string) {
 export function bytes(size: number) {
   if (size < 1024) return size + ' B'
   if (size < 1048576) return (size / 1024).toFixed(1) + ' KB'
+  if (size >= 1024 ** 3) return (size / 1024 ** 3).toFixed(2) + ' GiB'
   return (size / 1048576).toFixed(1) + ' MB'
 }

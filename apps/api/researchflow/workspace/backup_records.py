@@ -13,6 +13,7 @@ ARRAYS = {
     "observations": ["readings"],
     "papers": ["authors"],
     "annotations": ["rects"],
+    "annotation_origins": ["rects"],
     "documents": ["papers", "runs", "tags", "evidence"],
     "analyses": ["evidence"],
     "training_jobs": ["argv"],
@@ -20,6 +21,8 @@ ARRAYS = {
 }
 OBJECTS = {
     "run_meta": ["metadata"],
+    "external_watches": ["binding"],
+    "external_samples": ["payload"],
     "training_jobs": ["files"],
     "training_context": ["data"],
     "document_versions": ["snapshot"],

@@ -17,15 +17,17 @@ from .middleware import install_guards
 from .routes import router
 from .store import NotFound
 from .workspace import backups, categories, projects
+from .workspace.transfer_pool import Transfers
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    try:
-        yield
-    finally:
-        services.stop()
-        _app.state.examples.shutdown()
+    async with _app.state.transfers.lifetime():
+        try:
+            yield
+        finally:
+            services.stop()
+            _app.state.examples.shutdown()
 
 
 def create_app() -> FastAPI:
@@ -33,6 +35,7 @@ def create_app() -> FastAPI:
         title="ResearchFlow", version="0.3.0", lifespan=lifespan, docs_url=None, redoc_url=None
     )
     app.state.examples = Sessions()
+    app.state.transfers = Transfers()
     app.middleware("http")(route_example)
     install_guards(app)
     app.include_router(example_router)

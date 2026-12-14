@@ -42,11 +42,11 @@ def read_only(path: Path) -> Iterator[sqlite3.Connection]:
             db.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION, False)
         db.setlimit(sqlite3.SQLITE_LIMIT_ATTACHED, 0)
         db.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 100_000)
-        db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_FILE_BYTES)
+        db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_FILE_BYTES + 1024**2)
         db.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, 128)
         db.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, 50)
         db.execute("PRAGMA query_only=ON")
-        deadline = monotonic() + 45
+        deadline = monotonic() + 45 + path.stat().st_size / (16 * 1024**2)
         db.set_progress_handler(lambda: int(monotonic() > deadline), 10_000)
         yield db
 

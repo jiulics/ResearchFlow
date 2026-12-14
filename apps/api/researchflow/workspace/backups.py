@@ -8,9 +8,11 @@ from fastapi.responses import FileResponse
 from ..migrations import LOCK, restore, snapshots
 from ..store import database, database_path
 from .backup_import import router as import_router
+from .transfer_routes import router as transfer_router
 
 router = APIRouter(prefix="/api/backups", tags=["Backups"])
 router.include_router(import_router)
+router.include_router(transfer_router)
 
 
 @router.get("")

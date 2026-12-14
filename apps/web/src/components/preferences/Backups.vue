@@ -8,7 +8,7 @@ import BackupImport from './BackupImport.vue'
 import { confirmRestore } from './backupImport'
 import type { Backup } from '../../types/library'
 import { bytes, displayDate } from '../../utils/display'
-import { download } from '../../features/shared'
+import { saveBackup } from './largeBackup'
 const entries = ref<Backup[]>([])
 const busy = ref(false)
 const failure = ref('')
@@ -78,11 +78,7 @@ onMounted(() => refresh())
         <small>{{ displayDate(entry.created_at) }} · {{ bytes(entry.size) }}</small>
       </span>
       <div class="tools-row">
-        <button
-          class="text-button"
-          :disabled="locked"
-          @click="refresh(() => download('/backups/' + encodeURIComponent(entry.name), entry.name))"
-        >
+        <button class="text-button" :disabled="locked" @click="refresh(() => saveBackup(entry))">
           <Download />
           下载
         </button>

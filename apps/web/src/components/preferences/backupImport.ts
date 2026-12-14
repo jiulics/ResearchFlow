@@ -15,6 +15,7 @@ export type Preview = {
   size: number
   sha256: string
   ticket: string
+  staged?: boolean
   counts: Record<keyof typeof countLabels, number>
 }
 

@@ -1,68 +1,16 @@
 <script setup lang="ts">
-import { ref, shallowRef } from 'vue'
 import { FolderOpen } from '@lucide/vue'
-import { errorText } from '../../api/http'
 import { bytes } from '../../utils/display'
-import {
-  countLabels,
-  confirmRestore,
-  inspectBackup,
-  restoreExternal,
-  type Preview,
-} from './backupImport'
+import { countLabels } from './backupImport'
+import { useImport } from './useImport'
 
 defineProps<{ disabled: boolean }>()
 const emit = defineEmits<{ busy: [value: boolean]; restored: [previous: string] }>()
-const picker = ref<HTMLInputElement>()
-const selected = shallowRef<File>()
-const preview = ref<Preview>()
-const progress = ref('')
-const error = ref('')
-
-function clear() {
-  preview.value = undefined
-  selected.value = undefined
-  error.value = ''
-}
-
-async function perform(message: string, action: () => Promise<void>) {
-  progress.value = message
-  emit('busy', true)
-  try {
-    await action()
-  } catch (e) {
-    clear()
-    error.value = errorText(e)
-  } finally {
-    progress.value = ''
-    emit('busy', false)
-  }
-}
-
-async function inspect() {
-  const file = picker.value?.files?.[0]
-  if (!file || !picker.value) return
-  picker.value.value = ''
-  clear()
-  if (file.size > 100 * 1024 * 1024) {
-    error.value = '请选择 100 MiB 以内的工作库备份。'
-    return
-  }
-  await perform('正在只读预检备份…', async () => {
-    preview.value = await inspectBackup(file)
-    selected.value = file
-  })
-}
-
-async function restore() {
-  const file = selected.value
-  const metadata = preview.value
-  if (!file || !metadata || !confirmRestore(file.name)) return
-  await perform('正在重新校验文件、创建原库恢复点并恢复数据…', async () => {
-    const result = await restoreExternal(file, metadata)
-    emit('restored', result.previous.name)
-  })
-}
+const { picker, selected, preview, progress, reading, error, stop, inspect, clear, restore } =
+  useImport(
+    (busy) => emit('busy', busy),
+    (name) => emit('restored', name),
+  )
 </script>
 <template>
   <div class="portable">
@@ -79,9 +27,12 @@ async function restore() {
         <FolderOpen />
         选择备份文件
       </button>
-      <small>从其他电脑迁入 · 最多 100 MiB</small>
+      <small>从其他电脑迁入 · 最大 8 GiB</small>
     </div>
-    <p v-if="progress" role="status">{{ progress }}</p>
+    <div v-if="progress" class="tools-row">
+      <span role="status">{{ progress }}</span>
+      <button v-if="reading" type="button" class="text-button" @click="stop">取消读取</button>
+    </div>
     <p v-if="error" role="alert" class="notice error">{{ error }}</p>
     <article v-if="selected && preview" aria-label="备份预检">
       <strong>只读预检通过 · {{ selected.name }}</strong>
@@ -98,6 +49,9 @@ async function restore() {
         </div>
       </dl>
       <code>SHA-256 {{ preview.sha256 }}</code>
+      <small v-if="preview.staged">
+        已校验的临时副本保留 10 分钟。恢复时使用此副本，无需重读文件。
+      </small>
       <p>
         请核对文件和记录数量。恢复会替换当前工作库并保留原库恢复点。模型密钥需在新设备上重新配置。
       </p>

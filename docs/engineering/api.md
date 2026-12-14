@@ -211,6 +211,18 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | POST | `/api/servers/{key}/jobs/{job_id}/results` | 提交任务目录下的相对 `path`，可带 `dataset, evaluation, seed`，按实验导入规则创建本地 `Run` |
 | POST | `/api/servers/{key}/jobs/{job_id}/{action}` | `action` 为 `stop` 或 `retry`，正文须含 `{"confirmed":true}` |
 
+## 大型工作库传输
+
+所有文件块都留在本机。新建传输时返回的 `id` 在路径中写作 `key`。闲置十分钟后，临时副本会过期。
+
+| 方法 | 路径 | 参数与结果 |
+| --- | --- | --- |
+| POST | `/api/backups/transfers` | 传入字节数 `size`（最多 8 GiB），返回 `id, chunk_size` |
+| PUT | `/api/backups/transfers/{key}/chunks` | `offset` 从 0 开始，正文为最多 4 MiB 的二进制块。成功后用 `received` 作为下次偏移 |
+| POST | `/api/backups/transfers/{key}/preview` | 核对完整文件、重建本地库并封存，返回版本、记录数量、大小和原始文件的 SHA-256 |
+| POST | `/api/backups/transfers/{key}/restore` | 确认 `{sha256, confirmed: "restore"}` 后复核封存副本，创建原库恢复点并还原。返回 `previous` |
+| DELETE | `/api/backups/transfers/{key}` | 取消传输并清除该任务的临时文件 |
+
 ## 备份与版本检查
 
 | 方法 | 路径 | 参数与结果 |
