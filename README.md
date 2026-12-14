@@ -62,3 +62,7 @@ Windows 默认工作库位于 `%LOCALAPPDATA%\ResearchFlow\researchflow.sqlite3`
 | [tests/browser](tests/browser) | 产品站和工作台 Playwright 测试 |
 
 [溯源技术案例](docs/engineering/provenance.md) · [接口契约](docs/engineering/api.md) · [开发与验收](docs/engineering/development.md) · [版本记录](docs/releases/0.2.md) · [产品路线](docs/product/roadmap.md) · [持续集成](https://github.com/jiulics/ResearchFlow/actions)
+
+## 许可证
+
+基础版源码采用 [Apache License 2.0](LICENSE)。相关声明见 [NOTICE](NOTICE) 与 [第三方组件和资源](THIRD_PARTY_NOTICES.md)。
