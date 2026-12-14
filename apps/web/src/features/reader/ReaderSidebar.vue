@@ -10,6 +10,8 @@ import type { Paper } from '../../types/library'
 import ReadingQuestions from './questions/ReadingQuestions.vue'
 import PaperSearch from './PaperSearch.vue'
 import AnnotationIndex from './AnnotationIndex.vue'
+import NoteEditor from './notes/NoteEditor.vue'
+import { useNoteDrafts, type SavedNote } from './notes/useNoteDrafts'
 import CopyAnnotation from './CopyAnnotation.vue'
 import TranslationPanel from './TranslationPanel.vue'
 import ScanBatch from './scan/ScanBatch.vue'
@@ -22,13 +24,19 @@ const props = defineProps<{
   page: number
   marks: Mark[]
   selection: string
+  rects: number[][]
+  color: string
   title: string
   entries: Entry[]
 }>()
-const emit = defineEmits<{ jump: [page: number, mark?: Mark]; refresh: []; add: [note: string] }>()
+const emit = defineEmits<{
+  jump: [page: number, mark?: Mark]
+  refresh: []
+  saved: [note: SavedNote]
+}>()
 const tab = ref('批注'),
-  note = ref(''),
   status = ref('')
+const editor = useNoteDrafts(props, (note) => emit('saved', note))
 const route = useRoute()
 watch(
   () => route.query.find,
@@ -79,10 +87,6 @@ function remove(id: number) {
     await request('/annotations/' + id, { method: 'DELETE' })
     emit('refresh')
   })
-}
-function addNote() {
-  emit('add', note.value)
-  note.value = ''
 }
 defineExpose({
   show: (section: string) => {
@@ -135,9 +139,7 @@ defineExpose({
       @remove="remove"
     >
       <CopyAnnotation v-bind="{ paper, version, page }" @refresh="emit('refresh')" />
-      <blockquote v-if="selection">{{ selection }}</blockquote>
-      <textarea v-model="note" rows="4" placeholder="记录阅读想法，或在原文中选取一段文字…" />
-      <button class="btn primary" :disabled="!note.trim()" @click="addNote">添加批注</button>
+      <NoteEditor :editor="editor" @jump="emit('jump', $event)" />
     </AnnotationIndex>
     <PaperSearch
       v-show="tab === '搜索'"

@@ -1,52 +1,81 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, ref, shallowReactive, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { NotebookPen } from '@lucide/vue'
-import { localImage, upload } from '../knowledge/media'
-import { blank, type Draft } from '../knowledge/types'
-import { errorText } from '../../api/http'
-import { send } from '../shared'
 import type { Paper } from '../../types/library'
+import { errorText } from '../../api/http'
+import { saveExcerpt } from './notes/saveExcerpt'
+import NoteProject from './notes/NoteProject.vue'
+
 const props = defineProps<{ paper: Paper; version: number; page: number; selection: string }>()
-const router = useRouter(),
-  clip = ref<{ image: Blob; page: number }>()
-const error = ref('')
-async function write() {
+const router = useRouter()
+const ids = props.paper.project_ids
+const preselected = Number(useRoute().query.project)
+const project = ref<number | null | undefined>(
+  ids.includes(preselected) ? preselected : ids.length > 1 ? undefined : (ids[0] ?? null),
+)
+const clips = shallowReactive(new Map<number, Blob>())
+const clip = computed(() => clips.get(props.page))
+const saving = ref(false)
+const error = ref<{ page: number; message: string }>()
+const saved = ref<{ page: number; id: number }>()
+let generation = 0
+watch([() => props.page, () => props.selection, clip], () => {
+  generation++
+})
+onBeforeUnmount(() => {
+  generation++
+})
+
+async function write(image?: Blob) {
+  if (saving.value || project.value === undefined) return
+  const { page, paper, version, selection } = props
+  const active = generation
+  saving.value = true
+  error.value = undefined
   try {
-    const page = clip.value?.page || props.page
-    const label = props.paper.title + ' · 第 ' + page + ' 页'
-    const body = clip.value
-      ? localImage(label, await upload(clip.value.image))
-      : '> ' + props.selection.replaceAll('\n', '\n> ')
-    const path = '/reader/' + props.paper.id + '?version=' + props.version + '&page=' + page
-    const result = await send<Draft>('/documents', {
-      ...blank('note'),
-      title: label,
-      body,
-      papers: [props.paper.id],
-      project_id: props.paper.project_ids[0] || null,
-      evidence: [
-        {
-          kind: 'paper',
-          id: props.paper.id,
-          path,
-          label,
-          text: clip.value ? '论文截图' : props.selection,
-        },
-      ],
+    const note = await saveExcerpt({
+      id: paper.id,
+      title: paper.title,
+      version,
+      page,
+      project: project.value,
+      image,
+      text: selection,
     })
-    await router.push({ path: '/knowledge', query: { id: result.id } })
+    if (image && clips.get(page) === image) clips.delete(page)
+    saved.value = { id: note.id, page }
+    if (generation === active) await router.push({ path: '/knowledge', query: { id: note.id } })
   } catch (e) {
-    error.value = errorText(e)
+    error.value = { page, message: errorText(e) }
+  } finally {
+    saving.value = false
   }
 }
-defineExpose({ capture: (image: Blob, page: number) => (clip.value = { image, page }) })
+defineExpose({ capture: (image: Blob, page: number) => clips.set(page, image) })
 </script>
+
 <template>
-  <button v-if="clip || selection" class="btn" @click="write">
+  <NoteProject
+    v-if="ids.length && (clip || selection)"
+    v-model="project"
+    :ids="ids"
+    :disabled="saving"
+  />
+  <button v-if="clip" class="btn" :disabled="saving || project === undefined" @click="write(clip)">
     <NotebookPen />
-    {{ clip ? '截图存为笔记' : '摘录到笔记' }}
+    截图存为笔记
   </button>
-  <button v-if="clip" class="text-button" @click="clip = undefined">清除截图</button>
-  <small v-if="error">{{ error }}</small>
+  <button v-if="clip" class="text-button" :disabled="saving" @click="clips.delete(page)">
+    清除截图
+  </button>
+  <button v-if="selection" class="btn" :disabled="saving || project === undefined" @click="write()">
+    <NotebookPen />
+    摘录到笔记
+  </button>
+  <small v-if="saving" role="status">正在保存笔记…</small>
+  <small v-else-if="error?.page === page" role="alert">{{ error.message }}</small>
+  <RouterLink v-else-if="saved" :to="{ path: '/knowledge', query: { id: saved.id } }">
+    打开第 {{ saved.page }} 页笔记
+  </RouterLink>
 </template>

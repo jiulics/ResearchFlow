@@ -49,6 +49,10 @@ function focusSheet(n: number) {
   if (target.value && target.value.id < 0) target.value = undefined
   emit('focus', n)
 }
+function pick(n: number, selection: Picked) {
+  if (selection.quote) focusSheet(n)
+  emit('picked', selection)
+}
 function ready(n: number, size: { height: number; width: number }) {
   measured.value[n] = size.height
   measure(n, size.width)
@@ -141,7 +145,7 @@ defineExpose({ reveal })
         @ready="ready(n, $event)"
         :crop="crop"
         :marks="marksFor(n)"
-        @picked="emit('picked', $event)"
+        @picked="pick(n, $event)"
         @cropped="emit('cropped')"
         @error="emit('error', $event)"
         @clip="emit('clip', $event, n)"

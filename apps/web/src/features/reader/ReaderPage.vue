@@ -11,6 +11,7 @@ import { useReaderLink } from '../annotations/useReaderLink'
 import { useReadingPosition } from '../projects/reading'
 import PaperViewport from './PaperViewport.vue'
 import ReadingNotes from './ReadingNotes.vue'
+import type { SavedNote } from './notes/useNoteDrafts'
 import ReaderSidebar from './ReaderSidebar.vue'
 import { openPdf, outline, type Entry, type Picked, type Mark } from './pdf'
 import '../workspace.css'
@@ -42,11 +43,14 @@ const reveal = useReaderLink(id, version, marks, jump, status)
 const prefix = '/papers/' + id
 const base = computed(() => '/reading/' + id + '/' + version.value)
 
+let listing = 0
 async function refresh() {
+  const request = ++listing
   try {
-    marks.value = await json(prefix + '/annotations?version_id=' + version.value)
+    const rows = await json<Mark[]>(prefix + '/annotations?version_id=' + version.value)
+    if (request === listing) marks.value = rows
   } catch (e) {
-    status.value = errorText(e)
+    if (request === listing) status.value = errorText(e)
   }
 }
 async function open() {
@@ -82,20 +86,28 @@ function focus(n: number) {
 
   void reading.record(version.value, n)
 }
-async function annotate(kind: string, text = '') {
+function afterSave({ page: savedPage, selection }: SavedNote) {
+  if (page.value === savedPage && picked.value.rects === selection.rects) {
+    picked.value = { quote: '', rects: [] }
+    const range = window.getSelection()
+    if (range?.anchorNode?.parentElement?.closest('.rf-text')) range.removeAllRanges()
+  }
+  void refresh()
+}
+async function annotate(kind: string) {
+  const selection = picked.value
+  const savedPage = page.value
   try {
     await send(prefix + '/annotations', {
       kind,
       color: color.value,
-      text,
-      ...picked.value,
-      page: page.value,
+      ...selection,
+      page: savedPage,
       version_id: version.value,
     })
-    picked.value = { quote: '', rects: [] }
-    window.getSelection()?.removeAllRanges()
-    panel.value?.show('批注')
-    await refresh()
+    if (!panel.value) return
+    if (picked.value === selection) panel.value.show('批注')
+    afterSave({ page: savedPage, selection })
   } catch (e) {
     status.value = errorText(e)
   }
@@ -165,10 +177,12 @@ onBeforeUnmount(() => {
             entries,
             marks,
             selection: picked.quote,
+            rects: picked.rects,
+            color,
             title: paper.title,
           }"
           @jump="jump"
-          @add="annotate('note', $event)"
+          @saved="afterSave"
           @refresh="refresh"
         />
       </div>
