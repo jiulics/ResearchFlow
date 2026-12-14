@@ -49,3 +49,10 @@ jobs:
           npx playwright install --with-deps chromium
           npm run test:site
           npm run test:app
+      - name: Browser diagnostics for synthetic fixtures
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-failure
+          if-no-files-found: ignore
+          path: tests/browser/test-results/**/error-context.md

@@ -18,6 +18,7 @@ function reply(system, prompt) {
 
 const test = base.extend({
   localModel: async ({ page }, use) => {
+    page.setDefaultTimeout(10000)
     const original = await (await page.request.get('/api/model')).json()
     expect(original.key_saved).toBe(false)
     const calls = []
@@ -43,18 +44,23 @@ const test = base.extend({
     await once(server, 'listening')
     try {
       const url = `http://127.0.0.1:${server.address().port}/v1`
-      const loaded = page.waitForResponse('**/api/model')
+      const loaded = page.waitForResponse(
+        (r) => new URL(r.url()).pathname === '/api/model' && r.request().method() === 'GET',
+      )
       await page.goto('/#/settings')
-      await loaded
+      expect((await loaded).ok()).toBe(true)
       const settings = page.locator('.model-settings')
       const address = settings.getByLabel('接口地址')
       await expect(address).toHaveValue(original.url)
       await address.fill(url)
       await settings.getByLabel('模型名称').fill(modelName)
       await settings.getByLabel('术语表').fill(glossary)
-      await button(settings, '保存配置').click()
+      await expect(address).toHaveValue(url)
+      await settings.locator('button.primary').click()
       await expect(settings.getByRole('status')).toHaveText('配置已保存')
-      await button(settings, '测试已保存的连接').click()
+      const connection = settings.locator('button[type="button"]')
+      await expect(connection).toBeEnabled()
+      await connection.click()
       await expect(settings.getByRole('status')).toHaveText('模型已响应')
       expect(calls).toHaveLength(1)
       await use(calls)
