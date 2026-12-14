@@ -8,7 +8,7 @@
 
 一个函数完成一项可命名的操作。优先抽取重复逻辑，让输入、返回值和副作用清晰可见。单文件以 200 行为参考，需要完整保留的组件、页面结构或算法可以适当超过。持续集成会列出较长文件，供评审时检查职责与函数边界。
 
-前端使用 TypeScript 严格模式和 Prettier，Python 使用 Ruff 做格式、导入顺序与圈复杂度检查。修改导入或溯源逻辑时，补充能从原文件核对预期值的回归测试。
+前端使用 TypeScript 严格模式、ESLint 和 Prettier，Python 使用 Ruff 做格式、导入顺序与圈复杂度检查。修改导入或溯源逻辑时，补充能从原文件核对预期值的回归测试。
 
 ## 分别启动服务
 
@@ -34,6 +34,9 @@ uv run --project apps/api --locked ruff format --check apps/api/researchflow app
 uv run --project apps/api --locked pytest apps/api/tests -q
 npm --prefix apps/web ci
 npm --prefix apps/web run format:check
+npm --prefix apps/web run lint
+npm --prefix apps/web test
+node --test apps/extension/tests/*.test.mjs
 npm --prefix apps/web run build
 npm --prefix tests/browser ci
 npm --prefix tests/browser exec -- playwright install chromium
@@ -41,7 +44,9 @@ npm --prefix tests/browser run test:site
 npm --prefix tests/browser run test:app
 ```
 
-展示页测试启动 18622 端口，检查五个宽度、实验切换、原始 CSV 与 SHA-256。工作台测试使用 18623 端口和临时数据库，覆盖导入错误、切换指标、点击曲线、刷新、两份来源、200 行导出、缺失和删除。运行结束后服务退出。
+展示页测试使用 18622 端口，检查五种屏幕宽度、语言切换、文献与实验关联、原始 CSV、SHA-256、演示视频和字幕。工作台测试使用 18623 端口和临时数据库，覆盖文献分类、PDF 批注、真实离线 OCR、实验溯源、翻译与报告导出。模型测试使用本机模拟接口。
+
+[桌面会话测试](../../tests/browser/workbench/desktop.spec.js)另启临时 Python 服务，复用 Tauri 的会话脚本，检查会话校验和页面资源策略下的 PDF 导入、渲染与扫描页识别。测试完成后通过标准输入管道通知服务退出。
 
 手动试用临时库可运行以下命令。浏览器视图偏好按地址与端口保存，实验快照写入 SQLite。换端口不会迁移浏览器视图，默认显示最近两次实验。
 
@@ -49,7 +54,13 @@ npm --prefix tests/browser run test:app
 uv run --project apps/api --locked apps/desktop/launch.py --serve --temporary --port 8765
 ```
 
-## Windows 单文件预览版
+## Windows 独立安装版
+
+参阅 [Tauri 2 和 Windows 安装验收](desktop.md)。工作流构建 Python 本地服务、验证窗口和进程生命周期，随后检查 NSIS 安装、同版本重装和卸载。仓库使用 Rustfmt 和 Clippy，签名更新单独编译测试。
+
+提交按功能分组，常用前缀为 `feat`、`fix`、`refactor`、`test`、`docs`。迁移变更增加旧库升级与回退用例，计算变更同时检查零值和缺失值。公开仓库只使用合成样例。
+
+## 旧版单文件预览构建
 
 先完成前端构建。建议用 uv 管理的独立 CPython 环境，避免 Conda 环境中的本地动态库影响打包。以下命令在 PowerShell 中运行。
 

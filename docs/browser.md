@@ -5,7 +5,7 @@
 ## 安装和连接
 
 1. 安装带有 `researchflow-service.exe` 的研流 Windows 桌面版。旧版单文件预览程序与 `start.cmd` 不包含已注册的浏览器收件程序。
-2. 在 Chrome 打开 `chrome://extensions`，或在 Edge 打开 `edge://extensions`。开启开发者模式，选择「加载已解压的扩展程序」，指向仓库的 [apps/extension](../apps/extension)。
+2. 在 Chrome 打开 `chrome://extensions`，或在 Edge 打开 `edge://extensions`。开启开发者模式，选择「加载已解压的扩展程序」，指向解压的 [ResearchFlow-extension-0.2.0.zip](https://github.com/jiulics/ResearchFlow/releases/download/v0.2.0/ResearchFlow-extension-0.2.0.zip) 中含有 `manifest.json` 的目录。源码用户也可以选择 [apps/extension](../apps/extension)。
 3. 点击研流扩展，展开「连接浏览器与研流」。在含 `researchflow-service.exe` 和 `_internal` 的安装目录打开 PowerShell，执行弹窗里带有实际扩展 ID 的命令。下面的占位符需要替换。
 
 ```powershell

@@ -2,7 +2,21 @@
 
 [在线体验](https://jiulics.github.io/ResearchFlow/)可以直接操作两条合成实验曲线。分析自己的日志，可以选择 Windows 桌面窗口或本机浏览器，两种方式共用实验库。
 
-## 在 Windows 上运行
+## 安装 Windows x64 预览版
+
+1. 在[发布页](https://github.com/jiulics/ResearchFlow/releases/tag/v0.2.0)下载以 `-setup.exe` 结尾的安装包及对应的 `.sha256` 文件。当前预览包未签名。可在 PowerShell 中使用 `Get-FileHash .\ResearchFlow_0.2.0_x64-setup.exe -Algorithm SHA256` 核对摘要。
+2. 双击安装程序，安装完成后从开始菜单启动。系统缺少 WebView2 时需要联网安装运行时。
+3. 首次体验可进入实验中心载入合成示例，也可以从文献中心导入 PDF。需要网页收藏时，另行解压并连接[Chrome 或 Edge 扩展](../browser.md)。
+
+## 按工作内容查阅
+
+- [收集、查重、批量标记和整理文献](../library.md)
+- [阅读、OCR、翻译、术语、笔记与带图报告](reading.md)
+- [服务器监控、代码同步、训练与回传](../servers.md)
+- [训练日志、Excel 和原始记录](experiments.md)
+- [科研图表、统计口径和版本保存](plotting.md)
+
+## 在 Windows 上从源码运行
 
 准备 Git、Node.js 24 或 26（含 npm）、uv 和 Microsoft Edge WebView2 Runtime。项目使用 Python 3.12 或 3.13，uv 可自动准备解释器。首次安装依赖需要联网。
 
@@ -12,7 +26,7 @@ cd ResearchFlow
 .\start.cmd
 ```
 
-启动脚本会安装前端依赖、构建工作台并打开窗口。关闭窗口后本机服务随之退出。若已生成单文件程序，也可以直接双击 `dist/ResearchFlow.exe`。
+启动脚本会安装前端依赖、构建工作台并打开窗口。关闭窗口后本机服务随之退出。此入口用于源码预览。独立安装版使用 Tauri 2，打包和验收步骤见[桌面工程说明](../engineering/desktop.md)。
 
 ## 在浏览器中运行
 
@@ -31,7 +45,7 @@ uv run --project apps/api --locked --no-dev apps/desktop/launch.py --serve --por
 3. 在结果卡片点击「查看来源」。面板会显示原始表头、所在行、列序号和文件哈希。第 1 行通常是表头，空行也计入行号。
 4. 点击「导出 CSV」。导出的每一行对应一次实验中的一轮记录，包含当前指标与来源字段。
 
-## 文件格式
+## YOLO CSV 格式
 
 使用 UTF-8 编码的 CSV，最大 10 MiB。表头含唯一的 `epoch` 列和一个或多个数值指标。每个 epoch 在同一份日志中出现一次。允许带 BOM、列名前后的空格以及空行。
 
@@ -43,6 +57,6 @@ uv run --project apps/api --locked --no-dev apps/desktop/launch.py --serve --por
 
 ## 保存和备份
 
-Windows 默认实验库位于 `%LOCALAPPDATA%\ResearchFlow\researchflow.sqlite3`。数据库以明文保存导入时的文件快照、实验信息和解析结果。退出程序后复制该文件即可备份。若需自定义位置，请在启动前将 `RESEARCHFLOW_DB` 设为数据库文件的绝对路径。
+Windows 默认实验库位于 `%LOCALAPPDATA%\ResearchFlow\researchflow.sqlite3`。数据库以明文保存导入的文件、文献、译文、笔记、实验和图表。使用「设置 → 创建备份」保存当前快照，或者关闭工作台后复制整个数据目录。恢复备份会用备份中的内容替换当前工作库。系统凭据库中的密钥独立存储。若需自定义位置，请在启动前将 `RESEARCHFLOW_DB` 设为数据库文件的绝对路径。
 
 删除实验会移除其本地快照和指标记录，训练目录里的原始 CSV 保持原样。
