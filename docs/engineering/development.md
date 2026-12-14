@@ -88,6 +88,12 @@ Remove-Item Env:UV_PROJECT_ENVIRONMENT
 
 打包脚本固定一份前端构建，使用 PyInstaller 生成单文件程序，在临时数据库中打开隐藏的 WebView2 窗口，载入两份合成日志，核对数值和第 75 行。通过后写入 `dist/ResearchFlow.exe` 和 `dist/ResearchFlow.exe.sha256`。程序依赖系统的 WebView2 运行时。
 
+## 从内置项目生成展示材料
+
+执行 `uv run --project apps/api --locked scripts/export_example.py`，使用临时工作库导出 `dist/ResearchFlow-example.pdf` 和 `dist/ResearchFlow-example.docx`。脚本按公开 CSV 的 SHA-256 校验两份报告中的来源，检查曲线、关键数值和 Word 原生表格。字体与文件创建时间会影响导出文件的二进制摘要。
+
+在工作台构建和浏览器测试依赖准备好后，进入 `tests/browser` 执行 `npx playwright test --config=showcase/playwright.config.js`。脚本会打开临时示例项目，按引导生成双语阅读、实验对比和报告预览三张截图。检查 `test-results/showcase/` 中的图片后，按文件名更新 `apps/site/assets/workbench/`。
+
 ## 更新公开站点
 
 在本机预览，不需要构建前端。

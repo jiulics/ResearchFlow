@@ -33,6 +33,8 @@ jobs:
           uv run --locked ruff check --extend-select C901,I researchflow tests ../desktop ../../scripts
           uv run --locked ruff format --check researchflow tests ../desktop ../../scripts
           uv run --locked pytest -q
+      - name: Export the synthetic reports and verify their sources
+        run: uv run --project apps/api --locked scripts/export_example.py
       - name: Type-check and build workbench
         run: |
           npm --prefix apps/web ci
