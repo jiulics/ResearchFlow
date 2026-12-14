@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Save, Download, Trash2, History } from '@lucide/vue'
 import DocumentList from './DocumentList.vue'
 import PaperChooser from './PaperChooser.vue'
@@ -12,6 +12,8 @@ import Sources from './Sources.vue'
 import MarkdownView from './MarkdownView.vue'
 import '../workspace.css'
 const historyOpen = ref(false)
+const media = ref<InstanceType<typeof MediaLibrary>>()
+const inserting = computed(() => !!media.value?.pending)
 const editor = ref<HTMLTextAreaElement>()
 const props = defineProps<{ kind: Kind }>()
 const {
@@ -37,6 +39,9 @@ const {
   remove,
   references,
 } = useEditor(props)
+watch([draft, busy], () => {
+  historyOpen.value = false
+})
 </script>
 <template>
   <section class="rf-stack">
@@ -59,6 +64,7 @@ const {
             :key="option"
             class="btn"
             :class="{ primary: option === mode }"
+            :disabled="inserting"
             @click="mode = option"
           >
             {{ option }}
@@ -67,17 +73,17 @@ const {
             <option :value="null">独立文档</option>
             <option v-for="p in list.projects" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
-          <button class="btn" :disabled="stale" @click="save()">
+          <button class="btn" :disabled="stale || inserting" @click="save()">
             <Save />
             保存{{ label }}
           </button>
-          <button v-if="draft.id" class="btn" @click="historyOpen = true">
+          <button v-if="draft.id" class="btn" :disabled="inserting" @click="historyOpen = true">
             <History />
             版本历史 · v{{ draft.version }}
           </button>
           <button
             v-if="draft.id"
-            :disabled="stale"
+            :disabled="stale || inserting"
             class="icon"
             aria-label="删除文档"
             @click="remove"
@@ -92,7 +98,9 @@ const {
             }}。当前输入仍保留在编辑器中。
           </p>
           <div class="rf-actions">
-            <button class="btn primary" @click="save(false, true)">另存为副本</button>
+            <button class="btn primary" :disabled="inserting" @click="save(false, true)">
+              另存为副本
+            </button>
             <button v-if="latest" class="btn" @click="select(latest)">打开最新版本</button>
           </div>
         </div>
@@ -117,8 +125,8 @@ const {
             placeholder="支持 Markdown 和 $LaTeX$ 公式"
             rows="13"
           />
-          <MediaLibrary v-model="draft" />
-          <CitationTools v-model="draft" :editor="editor" />
+          <MediaLibrary ref="media" v-model="draft" />
+          <CitationTools :key="draft.id" v-model="draft" :editor="editor" />
           <PaperChooser v-model="draft.papers" label="关联文献">
             <button class="btn" @click="references">插入参考文献</button>
           </PaperChooser>
@@ -136,14 +144,14 @@ const {
           <h2>{{ draft.title }}</h2>
           <MarkdownView :body="draft.body" />
         </template>
-        <Sources :items="draft.evidence" />
+        <Sources :key="draft.id" :items="draft.evidence" />
         <div class="rf-actions">
           <select v-model="format" aria-label="文档格式">
             <option value="docx">Word</option>
             <option value="pdf">PDF</option>
             <option value="md">Markdown</option>
           </select>
-          <button class="btn" :disabled="stale" @click="save(true)">
+          <button class="btn" :disabled="stale || inserting" @click="save(true)">
             <Download />
             保存并导出
           </button>
@@ -152,6 +160,7 @@ const {
     </fieldset>
     <DocumentHistory
       v-if="historyOpen && draft.id"
+      :key="draft.id"
       :id="draft.id"
       :version="draft.version || 1"
       :dirty="dirty"

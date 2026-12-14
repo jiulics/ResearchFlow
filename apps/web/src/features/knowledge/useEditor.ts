@@ -1,5 +1,5 @@
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { useDocumentLocation } from './useDocumentLocation'
 import { json, request, errorText } from '../../api/http'
 import { send } from '../shared'
 import { exportVersion } from './history'
@@ -8,33 +8,40 @@ import { useDraft } from './useDraft'
 import { blank, collections, emptyCollections, type Kind, type Draft } from './types'
 
 export function useEditor(props: { kind: Kind }) {
-  const route = useRoute()
-  const router = useRouter()
   const report = props.kind === 'report'
   const label = report ? '报告' : '笔记'
   const busy = ref(true)
   const list = ref(emptyCollections())
   const mode = ref('编辑')
   const status = ref('')
+  const receipt = ref('')
   const format = ref(report ? 'docx' : 'md')
   const { catalog, load } = useCatalog(props.kind)
-  const { draft, dirty, stale, latest, setDraft, resume, cachedId } = useDraft(props.kind, status)
+  const { draft, dirty, stale, latest, setDraft, resume, acknowledged, cachedId } = useDraft(
+    props.kind,
+    status,
+  )
+  const feedback = computed(
+    () => status.value || (dirty.value ? '当前修改尚未保存' : receipt.value),
+  )
   const links = computed(() => [
     { field: 'runs' as const, label: '实验', options: list.value.runs },
     { field: 'tags' as const, label: '标签', options: list.value.tags },
   ])
   const canChange = () => !busy.value && (!dirty.value || confirm('放弃本次修改？'))
 
-  function updateLocation(id?: number) {
-    if (route.query.id && Number(route.query.id) !== id)
-      void router.replace({ query: { ...route.query, id } })
-  }
+  const { requested, active, wanted, updateLocation, finish } = useDocumentLocation(
+    draft,
+    busy,
+    open,
+  )
 
   function select(item = blank(props.kind), force = false, recover = false) {
-    if (!force && !canChange()) return
+    if (!active() || (!force && !canChange())) return
     setDraft(item, recover)
     updateLocation(item.id)
     status.value = ''
+    receipt.value = ''
     mode.value = '编辑'
   }
 
@@ -43,18 +50,20 @@ export function useEditor(props: { kind: Kind }) {
     busy.value = true
     try {
       const selected = await json<Draft>('/documents/' + id)
+      if (!wanted(id)) return
       if (selected.kind !== props.kind) throw new Error('此链接对应另一种文档。')
       select(selected, true, true)
     } catch (e) {
       status.value = errorText(e)
       updateLocation(draft.value.id)
     } finally {
-      busy.value = false
+      finish()
     }
   }
 
   async function refresh() {
     const id = draft.value.id
+    if (!active()) return
     const current = await load(catalog.value.data?.page, id)
     if (id && draft.value.id === id && current !== undefined) {
       latest.value = current ?? undefined
@@ -64,22 +73,17 @@ export function useEditor(props: { kind: Kind }) {
 
   onMounted(async () => {
     try {
-      const id = Number(route.query.id) || 0
+      const id = requested()
       const [current, options] = await Promise.all([load(1, id || cachedId || 0), collections()])
+      if (!active()) return
       list.value = options
       if (current !== undefined) resume(current, id)
     } catch (e) {
       status.value = errorText(e)
     } finally {
-      busy.value = false
+      finish()
     }
   })
-  watch(
-    () => route.query.id,
-    (id) => {
-      if (id && Number(id) !== draft.value.id) void open(Number(id))
-    },
-  )
 
   async function save(exporting = false, copy = false) {
     if (busy.value) return
@@ -87,7 +91,8 @@ export function useEditor(props: { kind: Kind }) {
       status.value = '请输入标题'
       return
     }
-    const data = copy ? duplicate(draft.value) : draft.value
+    const submitted = draft.value
+    const data = copy ? duplicate(submitted) : submitted
     const id = data.id
     busy.value = true
     try {
@@ -96,21 +101,23 @@ export function useEditor(props: { kind: Kind }) {
         data,
         id ? 'PUT' : 'POST',
       )
-      select(result, true)
-      status.value = copy ? '当前修改已另存为副本' : '已保存'
-      await load()
+      if (active()) select(result, true)
+      else acknowledged(submitted)
+      receipt.value = copy ? '当前修改已另存为副本' : '已保存'
+      if (active()) await load()
       if (exporting) await exportVersion(result.id, result.version, result.title, format.value)
     } catch (e) {
       status.value = errorText(e)
       if (id) await refresh()
     } finally {
-      busy.value = false
+      finish()
     }
   }
 
   function restored(item: Draft) {
+    if (!active() || busy.value || dirty.value || item.id !== draft.value.id) return
     select(item, true)
-    status.value = '已恢复为新版本 v' + item.version
+    receipt.value = '已恢复为新版本 v' + item.version
     void load()
   }
 
@@ -126,7 +133,7 @@ export function useEditor(props: { kind: Kind }) {
       status.value = errorText(e)
       if (draft.value.id) await refresh()
     } finally {
-      busy.value = false
+      finish()
     }
   }
 
@@ -140,7 +147,7 @@ export function useEditor(props: { kind: Kind }) {
     } catch (e) {
       status.value = errorText(e)
     } finally {
-      busy.value = false
+      finish()
     }
   }
   return {
@@ -155,7 +162,7 @@ export function useEditor(props: { kind: Kind }) {
     draft,
     list,
     mode,
-    status,
+    status: feedback,
     format,
     catalog,
     load,

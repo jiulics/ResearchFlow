@@ -16,6 +16,25 @@ function readCache(key: string): CachedDraft | undefined {
   }
 }
 
+// A saved receipt may arrive after navigation. Compare content, ignoring timestamps
+// and the ordering of fields in citation objects returned by the database.
+function editable(draft: Draft) {
+  const evidence = draft.evidence.map((source) =>
+    Object.entries(source).sort(([a], [b]) => a.localeCompare(b)),
+  )
+  return JSON.stringify([
+    draft.id,
+    draft.kind,
+    draft.title,
+    draft.body,
+    draft.project_id,
+    draft.papers,
+    draft.runs,
+    draft.tags,
+    evidence,
+  ])
+}
+
 export function useDraft(kind: Kind, status: Ref<string>) {
   const key = 'rf.draft.' + kind
   const cache = readCache(key)
@@ -37,6 +56,20 @@ export function useDraft(kind: Kind, status: Ref<string>) {
     }
   }
 
+  function acknowledged(submitted: Draft) {
+    const cached = readCache(entry(submitted.id))?.unsaved
+    if (cached && JSON.stringify(cached) === JSON.stringify(submitted)) persist(submitted.id)
+  }
+
+  function recoverable(
+    pending: Draft | undefined,
+    item: Draft | null,
+    id?: number,
+  ): pending is Draft {
+    if (!pending || pending.kind !== kind || pending.id !== id) return false
+    return !item || editable(pending) !== editable(item)
+  }
+
   // Earlier sessions cached one full draft at the cursor key. Preserve it before a deep link.
   const migrated = !cache?.unsaved || persist(cache.id, cache.unsaved)
 
@@ -45,12 +78,12 @@ export function useDraft(kind: Kind, status: Ref<string>) {
     latest.value = item.id ? item : undefined
     baseline.value = JSON.stringify(item)
     const pending = recover ? readCache(entry(item.id))?.unsaved : undefined
-    draft.value = pending?.kind === kind ? pending : JSON.parse(baseline.value)
+    draft.value = recoverable(pending, item, item.id) ? pending : JSON.parse(baseline.value)
   }
 
   function resume(item: Draft | null, requestedId: number) {
     const pending = readCache(entry(requestedId || cache?.id))?.unsaved ?? cache?.unsaved
-    if (pending?.kind === kind && (!requestedId || requestedId === pending.id)) {
+    if (recoverable(pending, item, requestedId || cache?.id)) {
       setDraft(item && pending.id === item.id ? item : blank(kind))
       if (pending.id && !pending.version) pending.version = 1
       draft.value = pending
@@ -73,5 +106,5 @@ export function useDraft(kind: Kind, status: Ref<string>) {
     },
     { deep: true },
   )
-  return { draft, dirty, stale, latest, setDraft, resume, cachedId: cache?.id }
+  return { draft, dirty, stale, latest, setDraft, resume, acknowledged, cachedId: cache?.id }
 }

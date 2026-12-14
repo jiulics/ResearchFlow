@@ -10,6 +10,7 @@ import VersionSources from './VersionSources.vue'
 import Sources from './Sources.vue'
 
 const props = defineProps<{ id: number; version: number; dirty: boolean }>()
+const documentId = props.id
 const emit = defineEmits<{ close: []; restored: [value: Draft]; stale: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const history = ref<Revision[]>([])
@@ -19,14 +20,14 @@ const format = ref('docx')
 const message = ref('')
 const busy = ref(false)
 const latest = computed(() => history.value[0]?.version)
-const stale = computed(() => latest.value !== props.version)
+const stale = computed(() => documentId !== props.id || latest.value !== props.version)
 
 async function open(version: number) {
   selected.value = version
   snapshot.value = undefined
   message.value = ''
   try {
-    const item = await json<Snapshot>(versionPath(props.id, version))
+    const item = await json<Snapshot>(versionPath(documentId, version))
     if (selected.value === version) snapshot.value = item
   } catch (error) {
     if (selected.value === version) message.value = errorText(error)
@@ -35,7 +36,7 @@ async function open(version: number) {
 
 async function load() {
   try {
-    history.value = await json('/documents/' + props.id + '/versions')
+    history.value = await json('/documents/' + documentId + '/versions')
     if (stale.value) emit('stale')
     await open(latest.value)
   } catch (error) {
@@ -49,11 +50,11 @@ onMounted(() => {
 
 async function exportSelected() {
   const item = snapshot.value
-  if (!item) return
+  if (!item || busy.value || item.version !== selected.value || documentId !== props.id) return
   busy.value = true
   message.value = ''
   try {
-    await exportVersion(props.id, item.version, item.title + '-v' + item.version, format.value)
+    await exportVersion(documentId, item.version, item.title + '-v' + item.version, format.value)
   } catch (error) {
     message.value = errorText(error)
   } finally {
@@ -62,11 +63,20 @@ async function exportSelected() {
 }
 
 async function restore() {
-  const version = selected.value
+  const version = snapshot.value?.version
+  if (
+    !version ||
+    version !== selected.value ||
+    busy.value ||
+    props.dirty ||
+    stale.value ||
+    version === latest.value
+  )
+    return
   if (!confirm('将 v' + version + ' 恢复为新版本？当前版本和历史记录都会保留。')) return
   busy.value = true
   try {
-    const item = await send<Draft>(versionPath(props.id, version) + '/restore', {
+    const item = await send<Draft>(versionPath(documentId, version) + '/restore', {
       expected_version: props.version,
     })
     emit('restored', item)
