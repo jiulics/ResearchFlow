@@ -4,14 +4,15 @@ import { isExample } from '../../api/workspaceMode'
 import { languages } from './passageNote'
 import ParallelReading from './ParallelReading.vue'
 import type { Mark } from './pdf'
-import { issues } from './parallel'
+import TranslationPage from './search/TranslationPage.vue'
+import TranslationReview from './review/TranslationReview.vue'
 import GlossaryEditor from './GlossaryEditor.vue'
 import CorrectionActions from './CorrectionActions.vue'
 import TranslationExport from './TranslationExport.vue'
 import { Languages } from '@lucide/vue'
 import { useTranslation, type ReaderContext } from './useTranslation'
 const props = defineProps<ReaderContext>()
-const emit = defineEmits<{ locate: [mark: Mark]; clear: [] }>()
+const emit = defineEmits<{ locate: [mark: Mark]; clear: []; jump: [page: number, scan: boolean] }>()
 const parallel = ref(!!props.reference)
 const {
   project,
@@ -25,6 +26,7 @@ const {
   poll,
   active,
   job,
+  rejected,
   busy,
   current,
   begin,
@@ -34,15 +36,17 @@ const {
   reload,
   refresh,
 } = useTranslation(props)
+function openPage(number: number, scan: boolean) {
+  parallel.value = false
+  emit('jump', number, scan)
+}
 const canTranslate = computed(() => ready.value && cfg.value.configured && !controls.saving)
-watch(
-  () => props.reference,
-  (reference) => {
-    if (!reference) return
-    parallel.value = true
-    if (!active.value && !busy.value) language.value = reference.language
-  },
-)
+watch([() => props.reference, () => props.target], ([reference, target]) => {
+  const link = reference || target
+  if (!link) return
+  parallel.value = !!reference
+  if (!active.value && !busy.value) language.value = link.language
+})
 </script>
 <template>
   <div class="rf-stack">
@@ -57,6 +61,8 @@ watch(
     <GlossaryEditor
       v-if="projectIds.length"
       :ids="projectIds"
+      :selection="selection"
+      :paper-id="paperId"
       :disabled="active || busy"
       v-model="project"
       @saved="reload"
@@ -110,6 +116,15 @@ watch(
       {{ controls.message }}
     </small>
     <blockquote v-if="result">{{ result }}</blockquote>
+    <TranslationReview
+      v-if="ready"
+      :key="base + language"
+      v-bind="{ pages, page, rows, visible, rejected }"
+      :disabled="active || busy || !canTranslate"
+      @refresh="refresh"
+      @fill="begin('fill')"
+      @jump="openPage"
+    />
     <div class="mark-switch" role="group" aria-label="译文显示">
       <button :aria-pressed="!parallel" @click="parallel = false">整页校订</button>
       <button :aria-pressed="parallel" @click="parallel = true">段落精读</button>
@@ -131,18 +146,14 @@ watch(
       @clear="emit('clear')"
       @locate="emit('locate', $event)"
     />
-    <template v-else-if="current && !parallel">
-      <small>第 {{ page }} 页 · {{ language }}译文</small>
-      <textarea
-        v-model="draft"
-        :rows="controls.conflict ? 5 : 16"
-        aria-label="校订译文"
-        :readonly="controls.locked"
-      />
-      <small v-if="issues(current.original, draft).length" class="notice warning">
-        原文和译文中的数字、引用或公式标记有差异，请核对原文。
-      </small>
-    </template>
+    <TranslationPage
+      v-else-if="!parallel"
+      v-model="draft"
+      v-bind="{ ready, visible, target, language, page }"
+      :row="current"
+      :conflict="!!controls.conflict"
+      :locked="controls.locked"
+    />
     <CorrectionActions
       v-if="current"
       :controls="controls"
@@ -151,7 +162,7 @@ watch(
     />
     <TranslationExport
       v-if="rows.length"
-      :key="base + language"
+      :key="base + language + 'export'"
       :base="base"
       :language="language"
       :title="title"

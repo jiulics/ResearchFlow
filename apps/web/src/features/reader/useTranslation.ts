@@ -2,6 +2,7 @@ import { ref, computed, watch } from 'vue'
 import { useTranslationJob } from './useTranslationJob'
 import { json, errorText } from '../../api/http'
 import { send, defaultModel } from '../shared'
+import type { TranslationTarget } from './search/translationTarget'
 import type { Citation } from './passageNote'
 import type { TranslationRow } from './correctionCache'
 import { useCorrection } from './useCorrection'
@@ -9,6 +10,7 @@ export type ReaderContext = {
   visible: boolean
   paperId: number
   reference?: Citation
+  target?: TranslationTarget
   projectIds: number[]
   base: string
   page: number
@@ -19,7 +21,7 @@ export type ReaderContext = {
 export function useTranslation(props: ReaderContext) {
   const project = ref<number | null>(props.projectIds.length === 1 ? props.projectIds[0] : null)
   const cfg = ref(defaultModel()),
-    language = ref(props.reference?.language || '中文'),
+    language = ref(props.reference?.language || props.target?.language || '中文'),
     rows = ref<TranslationRow[]>([])
   const result = ref(''),
     message = ref('')
@@ -46,7 +48,10 @@ export function useTranslation(props: ReaderContext) {
       if (request === generation && endpoint.value === url) throw error
     }
   }
-  const { active, job, status, offline, track, control, poll } = useTranslationJob(key, load)
+  const { active, job, rejected, status, offline, track, control, poll } = useTranslationJob(
+    key,
+    load,
+  )
   const { draft, controls } = useCorrection(props.base, current, project, load)
 
   async function safe(fn: () => Promise<void>) {
@@ -104,9 +109,10 @@ export function useTranslation(props: ReaderContext) {
           language: language.value,
           page: props.page,
           selection: mode === 'selection' ? props.selection : '',
-          all_pages: mode === 'all',
+          all_pages: mode === 'all' || mode === 'fill',
+          ...(mode === 'fill' ? { fill_missing: true } : {}),
           refresh: mode === 'page' || (mode === 'paragraphs' && !!current.value),
-          paragraphs: mode === 'paragraphs',
+          paragraphs: mode === 'paragraphs' || mode === 'fill',
         })
         if (data.id) track(owner, data.id)
         else if (selection === selectionVersion) result.value = data.translated
@@ -129,6 +135,7 @@ export function useTranslation(props: ReaderContext) {
     poll,
     active,
     job,
+    rejected,
     busy,
     current,
     begin,

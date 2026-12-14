@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { translationTarget } from './search/translationTarget'
 import { citation } from './passageNote'
 import { type PDFDocumentProxy } from 'pdfjs-dist'
 import type { Entry, Mark } from './pdf'
@@ -46,10 +47,11 @@ watch(
   { immediate: true },
 )
 const reference = computed(() => citation(route.query, props.version, props.page))
+const target = computed(() => translationTarget(route.query, props.version, props.page))
 watch(
-  reference,
-  (value) => {
-    if (value) tab.value = '翻译'
+  [reference, target],
+  ([note, result]) => {
+    if (note || result) tab.value = '翻译'
   },
   { immediate: true },
 )
@@ -72,6 +74,10 @@ async function sourceChanged(number: number) {
   refreshText.value = true
   await nextTick()
   refreshText.value = false
+}
+function openReviewedPage(number: number, scan: boolean) {
+  if (scan) tab.value = '文字'
+  emit('jump', number)
 }
 function edit(mark: Mark) {
   return perform(async () => {
@@ -117,6 +123,7 @@ defineExpose({
       v-show="tab === '翻译'"
       :visible="tab === '翻译' && !refreshText"
       @clear="emit('jump', page)"
+      @jump="openReviewedPage"
       @locate="emit('jump', $event.page, $event)"
       v-bind="{
         paperId: paper.id,
@@ -127,6 +134,7 @@ defineExpose({
         selection,
         title,
         reference,
+        target,
       }"
     />
     <AnnotationIndex

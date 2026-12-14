@@ -5,6 +5,51 @@
 .text-library .panel {
   padding: clamp(14px, 2vw, 24px);
 }
+.text-options {
+  justify-content: space-between;
+}
+.text-source,
+.text-source button,
+.text-options label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.text-source {
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 10px;
+  gap: 2px;
+}
+.text-source button {
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 14px;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--body);
+}
+.text-source button[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgb(15 34 74 / 12%);
+}
+.text-source svg {
+  width: 17px;
+  height: 17px;
+}
+.text-options label {
+  color: var(--muted);
+}
+.text-options select {
+  width: auto;
+}
+.text-cache .stale-count {
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
 .text-library .text-query,
 .text-library .text-match {
   display: grid;
@@ -87,6 +132,21 @@ a.text-match:hover {
   width: 18px;
 }
 @media (max-width: 540px) {
+  .text-source {
+    width: 100%;
+  }
+  .text-source button {
+    flex: 1;
+    justify-content: center;
+    padding-inline: 4px;
+  }
+  .text-options label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .text-options select {
+    flex: 1;
+  }
   .text-library .text-query {
     grid-template-columns: 1fr;
   }

@@ -130,11 +130,11 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | GET, PUT | `/api/planning/preferences` | 读取或保存 `theme`（`system`、`light`、`dark`）与 `collapsed` |
 | GET, POST | `/api/planning/tasks` | 查询或创建任务。必填 `title`，可选 `project_id`、`stage`、`due`（日期）、`done` |
 | PUT, DELETE | `/api/planning/tasks/{key}` | 替换或删除任务 |
-| GET, PUT | `/api/glossaries/{key}` | 用项目 ID 读取或保存术语表 `{body}` |
+| GET, PUT | `/api/glossaries/{key}` | 按项目 ID 读写术语表。使用 `editing=true` 读取含 `revision` 的原文。写入 `{body, expected_revision, paper_id}` 保留前后空白和换行，修订冲突返回 409。`paper_id` 用于核对项目关联，仅提交 `{body}` 兼容旧客户端 |
 
 ## 文献、版本和引用
 
-[跨 PDF 全文检索](fulltext-api.md)说明了筛选范围、正文缓存、按页命中和断点续提取。
+[跨 PDF 全文检索](fulltext-api.md)说明了原文与已存译文的筛选范围、正文缓存、按页命中、断点续提取和译文摘要。
 
 [文献检索与批量处理](library-api.md)说明了按页查询、跨页选择、批量导入和导出。[批注总览](annotations-api.md)说明了跨论文检索、批量标记与跨版本复制。
 
@@ -172,7 +172,7 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | GET, PUT | `/api/reading/{paper_id}/{version_id}/pages/{page}` | [读取和校订页文字](ocr-api.md)。读取时可传 `editing=true` 获取 `revision`，更新时带 `expected_revision` 校验原文。支持旧版 `{body}` |
 | GET | `/api/reading/{paper_id}/{version_id}/paragraphs/{page}` | 返回阅读顺序、栏位、段落原文和定位矩形，OCR 纯文本不带矩形 |
 | GET | `/api/reading/{paper_id}/{version_id}/search` | 查询 `q`，返回匹配页码及片段 |
-| POST | `/api/reading/{paper_id}/{version_id}/translate` | 提交 `page`，可选 `language, project_id, refresh`。有 `selection` 时直接返回 `translated`，否则返回任务，`all_pages=true` 请求全文，`paragraphs=true` 逐段翻译 |
+| POST | `/api/reading/{paper_id}/{version_id}/translate` | 提交 `page`，可选 `language, project_id, refresh`。有 `selection` 时直接返回 `translated`，否则返回任务，`all_pages=true` 请求全文，`paragraphs=true` 逐段翻译。全文请求可同时传 `fill_missing=true` 补齐未译页和原文变化页 |
 | GET | `/api/reading/{paper_id}/{version_id}/translations` | 查询 `language`，每页取最近更新的译文。校订时加 `editing=true` 和可选 `project_id`，逐页返回草稿作用域 `context_id`、当前校验值 `revision` 和 OCR 原文变化标记 `source_changed` |
 | PUT | `/api/reading/{paper_id}/{version_id}/translations/{page}` | 提交 `fingerprint, translated, language`。阅读器同时提交与查询一致的 `project_id` 和 `expected_revision`（上次读取的 `revision`），原文、译文或翻译设置变化时返回 409，保留工作库现有内容。省略校验值兼容旧客户端 |
 | GET | `/api/reading/{paper_id}/{version_id}/export` | 查询 `language` 和必填的 `format`，支持 `paired`（对照 PDF）、`docx`（可编辑双语表）、`pdf`、`md`、`txt`。检测到原文变化时返回 409。显式传入 `current_only=true` 只导出来源仍匹配的页，保留原页码。无匹配页时返回 409 |
@@ -249,3 +249,11 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | POST | `/api/backups/import/restore` | 再次上传同一文件，携带 `sha256, ticket, confirmed=restore`。完成恢复前创建原库恢复点，凭证仅可使用一次 |
 | GET | `/api/updates` | 读取本机版本 `current` 和官方发布页地址 `release_url`，不联网 |
 | POST | `/api/updates/check` | 手动查询官方 GitHub 发布记录。空请求或 `{}` 仅查正式版，`{"include_prereleases":true}` 同时查预览版，优先选择版本号最高且附 Windows x64 安装包的公开版本。返回 `current, latest, available, release_url`，有发布记录时附 `prerelease, installer, sha256`。无公开版本时 `latest` 为空，缺失摘要时 `sha256` 为空。若更高版本缺少安装包，`missing_installer` 标明其版本号 |
+
+## 逐段补译和核对
+
+向翻译接口提交 `{"page":1,"language":"中文","all_pages":true,"paragraphs":true,"fill_missing":true}`。可再传 `project_id` 指定术语表。补译不接受强制刷新或已选文字。页面是否需要补译按当前原文和目标语言判断，保留已有校订。单页开始时和读取翻译前快照时分别核对保存稿，模型运行期间出现更新会按修订冲突处理。
+
+任务完成后，`result.preserved` 为直接保留的有效页数，`result.empty` 为无文字的页码，`result.rejected` 包含本次未通过逐页检查的 `{page, reason}`。页内标记不全等 422 错误可单独处理，连接失败、用户取消或保存冲突仍会中断本次任务。原有全文请求的结果格式保持不变。
+
+可按[跨学科回归方法](translation-validation.md)复核双栏顺序、量值、图号和页码，并按[本机模型验收](model-evaluation.md)核对实际输出。

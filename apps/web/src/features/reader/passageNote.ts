@@ -1,4 +1,5 @@
 import type { LocationQuery } from 'vue-router'
+import { textDigest } from './textDigest'
 import { blank, type Draft } from '../knowledge/types'
 import { columnNames, type Layout, type Paragraph } from './parallel'
 
@@ -30,9 +31,7 @@ export function citation(
 }
 
 export async function fingerprint(text: string) {
-  const data = new TextEncoder().encode(text.normalize('NFC').replace(/\s+/g, ' ').trim())
-  const hash = await crypto.subtle.digest('SHA-256', data)
-  return Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('')
+  return textDigest(text.normalize('NFC').replace(/\s+/g, ' ').trim())
 }
 
 export async function findPassage(items: Paragraph[], ref: Citation) {

@@ -1,59 +1,76 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
-import { json, errorText } from '../../api/http'
-import type { Project } from '../../types/library'
-import { send } from '../shared'
-const props = defineProps<{ ids: number[]; disabled: boolean }>()
+import { ref, watch } from 'vue'
+import { useGlossary } from './glossary/useGlossary'
+import ProjectGlossary from './glossary/ProjectGlossary.vue'
+
+const props = defineProps<{
+  ids: number[]
+  paperId: number
+  selection?: string
+  disabled: boolean
+}>()
 const emit = defineEmits<{ saved: [] }>()
 const project = defineModel<number | null>({ required: true })
-const options = ref<Project[]>([]),
-  body = ref(''),
-  message = ref('')
-onMounted(async () => {
-  try {
-    options.value = (await json<Project[]>('/projects')).filter((p) => props.ids.includes(p.id))
-  } catch (e) {
-    message.value = errorText(e)
-  }
-})
-watch(
+const { options, selected, active, entries, error, projects, load, save } = useGlossary(
+  () => props.ids,
   project,
-  async (id) => {
-    body.value = ''
-    message.value = ''
-    if (!id) return
-    try {
-      const data = await json<{ body: string }>('/glossaries/' + id)
-      if (project.value === id) body.value = data.body
-    } catch (e) {
-      message.value = errorText(e)
-    }
-  },
-  { immediate: true },
+  () => props.paperId,
+  () => emit('saved'),
 )
-async function save() {
-  const id = project.value
-  try {
-    await send('/glossaries/' + id, { body: body.value }, 'PUT')
-    if (project.value !== id) return
-    emit('saved')
-    message.value = '项目术语已保存'
-  } catch (e) {
-    message.value = errorText(e)
-  }
-}
+const picked = ref(props.selection)
+watch(
+  [() => props.paperId, project, () => props.selection],
+  ([paper, id, text], [previous, owner, old]) => {
+    if (previous !== paper || (owner !== null && owner !== id)) picked.value = ''
+    else if (text !== old) picked.value = text
+  },
+)
 </script>
 <template>
-  <details>
-    <summary>项目术语 · {{ options.find((p) => p.id === project)?.name || '通用' }}</summary>
-    <select v-model="project" :disabled="disabled" aria-label="项目术语库">
-      <option :value="null">只使用通用术语</option>
-      <option v-for="p in options" :key="p.id" :value="p.id">{{ p.name }}</option>
-    </select>
-    <template v-if="project">
-      <textarea rows="5" v-model="body" placeholder="例如  precision = 精确率" />
-      <button class="btn" :disabled="disabled" @click="save">保存项目术语</button>
-    </template>
-    <small>{{ message }}</small>
+  <details class="project-glossary">
+    <summary>项目术语 · {{ selected?.name || (project ? '项目 #' + project : '通用') }}</summary>
+    <div class="rf-stack">
+      <select v-model="project" :disabled="disabled" aria-label="项目术语库">
+        <option :value="null">只使用通用术语</option>
+        <option v-for="p in options" :key="p.id" :value="p.id">
+          {{ p.name }}{{ entries.get(p.id)?.draft || entries.get(p.id)?.quick ? ' · 未保存' : '' }}
+        </option>
+      </select>
+      <template v-if="error">
+        <small role="alert">{{ error }}</small>
+        <button class="text-button" @click="projects">重新读取项目</button>
+      </template>
+      <ProjectGlossary
+        v-if="active"
+        :key="paperId + '-' + active.id"
+        :selection="picked"
+        :entry="active"
+        :disabled="disabled"
+        @save="save(active)"
+        @reload="load(active)"
+      />
+    </div>
   </details>
 </template>
+
+<style scoped>
+.project-glossary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.project-glossary summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.project-glossary :deep(.rf-stack) {
+  gap: 9px;
+  min-width: 0;
+}
+.project-glossary > div {
+  padding-top: 10px;
+}
+.project-glossary :deep(textarea) {
+  line-height: 1.6;
+  tab-size: 4;
+}
+</style>

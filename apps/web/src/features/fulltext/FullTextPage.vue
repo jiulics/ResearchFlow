@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { FileSearch, ChevronRight, Database, Search } from '@lucide/vue'
+import { FileSearch, Database, Search, FileText, Languages } from '@lucide/vue'
+import { languages } from '../reader/passageNote'
 import { useFullText } from './useFullText'
-import Pager from '../projects/Pager.vue'
+import SearchResults from './SearchResults.vue'
 import '../workspace.css'
 import './fulltext.css'
 
 const {
   query,
-  submitted,
+  state,
+  translated,
+  choose,
   page,
   result,
   error,
@@ -31,6 +34,37 @@ const {
       <RouterLink class="btn" :to="library">返回文献中心</RouterLink>
     </div>
     <section class="panel rf-stack">
+      <div class="rf-actions text-options">
+        <div class="text-source" role="group" aria-label="检索内容">
+          <button
+            type="button"
+            :aria-pressed="!translated"
+            :disabled="indexing"
+            @click="choose('original')"
+          >
+            <FileText />
+            原文
+          </button>
+          <button
+            type="button"
+            :aria-pressed="translated"
+            :disabled="indexing"
+            @click="choose('translation')"
+          >
+            <Languages />
+            已存译文
+          </button>
+        </div>
+        <label v-if="translated">
+          目标语言
+          <select
+            :value="state.language"
+            @change="choose('translation', ($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="language in languages" :key="language">{{ language }}</option>
+          </select>
+        </label>
+      </div>
       <form class="text-query" @submit.prevent="lookup()">
         <label>
           <Search />
@@ -38,21 +72,29 @@ const {
             type="search"
             v-model="query"
             :disabled="indexing"
-            aria-label="查找论文正文"
+            :aria-label="translated ? '查找已存译文' : '查找论文正文'"
             required
             maxlength="200"
-            placeholder="查找短语、方法名或公式编号…"
+            :placeholder="
+              translated
+                ? '查找' + state.language + '译文中的术语或短语…'
+                : '查找短语、方法名或公式编号…'
+            "
           />
         </label>
         <button type="submit" class="btn primary" :disabled="busy || !query.trim()">
-          检索正文
+          {{ translated ? '检索译文' : '检索正文' }}
         </button>
       </form>
       <div v-if="coverage" class="text-cache">
         <Database />
         <div>
           <strong>当前筛选 · {{ coverage.papers }} 篇 PDF</strong>
-          <p>
+          <p v-if="translated">
+            {{ state.language }}译文可检索 {{ coverage.cached }} / {{ coverage.pages }} 页
+            <span :class="{ 'stale-count': coverage.stale }">· {{ coverage.stale }} 页已过期</span>
+          </p>
+          <p v-else>
             已提取 {{ extracted }} / {{ coverage.pages }} 页
             <span v-if="coverage.empty">· {{ coverage.empty }} 页无文字</span>
           </p>
@@ -60,17 +102,23 @@ const {
             v-if="coverage.pages"
             :value="extracted"
             :max="coverage.pages"
-            aria-label="正文提取进度"
+            :aria-label="translated ? '译文覆盖进度' : '正文提取进度'"
           />
         </div>
         <button v-if="indexing" class="btn" :disabled="pausing" @click="pausing = true">
           {{ pausing ? '正在暂停…' : '暂停提取' }}
         </button>
-        <button v-else-if="remaining" class="btn" :disabled="busy" @click="extract">
+        <button v-else-if="!translated && remaining" class="btn" :disabled="busy" @click="extract">
           {{ query.trim() ? '提取并检索' : '提取正文' }}
         </button>
       </div>
-      <small v-if="coverage?.papers">
+      <small v-if="coverage?.papers && translated">
+        检索当前 PDF 版本中已保存的最新译文，含人工校订。检索只在本机进行。
+        <template v-if="coverage.stale">
+          已过期的译文因原文变化不计入结果，可在阅读器「对照翻译」中重译。
+        </template>
+      </small>
+      <small v-else-if="coverage?.papers">
         只检索当前 PDF 版本的已提取文字和已保存的 OCR。
         <template v-if="remaining">还有 {{ remaining }} 页待提取，原文在本机处理。</template>
         <template v-if="coverage.empty">扫描页可在阅读器的「文字」面板进行 OCR。</template>
@@ -84,40 +132,20 @@ const {
         {{ loading ? '正在查找…' : progress }}
       </small>
     </section>
-    <section v-if="submitted && result && !loading" class="rf-stack" aria-label="正文检索结果">
-      <h2 aria-live="polite">“{{ submitted }}” · 命中 {{ result.total }} 页</h2>
-      <p v-if="!result.total">
-        {{
-          remaining ? '已提取的页面里没有匹配内容。' : '没有找到这个短语，可以换用更短的关键词。'
-        }}
-      </p>
-      <RouterLink
-        v-for="item in result.items"
-        :key="item.paper_id + '-' + item.page"
-        class="panel text-match"
-        :to="{
-          path: '/reader/' + item.paper_id,
-          query: { version: item.version_id, page: item.page, find: submitted },
-        }"
-      >
-        <div class="rf-stack">
-          <strong>{{ item.title }}</strong>
-          <small>
-            PDF #{{ item.version_id }} · 第 {{ item.page }} 页{{ item.ocr ? ' · OCR' : '' }}
-          </small>
-          <p>
-            {{ item.before }}
-            <mark>{{ item.match }}</mark>
-            {{ item.after }}
-          </p>
-        </div>
-        <ChevronRight />
-      </RouterLink>
-      <Pager v-model="page" :data="result" :busy="busy" title="检索结果" />
-    </section>
+    <SearchResults
+      v-if="state.q && result"
+      v-model="page"
+      :state="state"
+      :result="result"
+      :remaining="remaining"
+      :busy="busy"
+      @clear="lookup({ q: '' })"
+    />
     <div v-else-if="!busy && coverage?.papers" class="text-example">
       <FileSearch />
-      <p>输入关键词，打开结果即可回到原文所在页。</p>
+      <p v-if="!translated">输入关键词，打开结果即可回到原文所在页。</p>
+      <p v-else-if="coverage.cached">输入关键词，打开结果即可在阅读器中核对译文。</p>
+      <p v-else>暂无可检索的{{ state.language }}译文。可切换目标语言，或在阅读器中翻译后再检索。</p>
     </div>
   </section>
 </template>
