@@ -5,6 +5,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 960 })
     await page.goto('/#workflow')
     const section = page.locator('#workflow')
+    // A short font line box reproduces what Chromium uses on Linux.
+    const style = await page.addStyleTag({ content: '.sample-files a { line-height: 1.1 }' })
     for (const [title, file] of [
       ['双语论文', 'bilingual'],
       ['实验简报', 'example'],
@@ -22,9 +24,12 @@ for (const width of [320, 390, 768, 1024, 1440]) {
             '.' +
             ext,
         )
-        expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44)
+        const box = await link.boundingBox()
+        expect(box.height).toBeGreaterThanOrEqual(44)
+        expect(box.width).toBeGreaterThanOrEqual(44)
       }
     }
+    await style.evaluate((node) => node.remove())
     const image = section.locator('img')
     const caption = section.locator('figcaption')
     const check = async (name, filename, marker) => {
