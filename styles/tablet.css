@@ -92,9 +92,6 @@
     font-size: 13px;
     gap: 5px;
   }
-  .github .icon:first-child {
-    display: none;
-  }
   .menu {
     display: inline-flex;
     margin-right: -6px;

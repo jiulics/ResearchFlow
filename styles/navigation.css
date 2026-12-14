@@ -72,10 +72,6 @@ nav a[aria-current]::after {
   border: 1px solid #d7dfea;
 }
 .github .icon {
-  width: 17px;
-  height: 17px;
-}
-.github .icon:last-child {
   width: 14px;
   height: 14px;
   color: var(--body);

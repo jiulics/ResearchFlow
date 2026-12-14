@@ -129,3 +129,19 @@ footer .brand span {
 .setup > div:first-child {
   min-width: 0;
 }
+.release-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 20px;
+  gap: 14px;
+}
+.video-link {
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 14px;
+}
+.release-links .button {
+  font-size: 14px;
+  padding-inline: 16px;
+}
