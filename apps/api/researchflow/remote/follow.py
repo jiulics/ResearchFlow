@@ -1,4 +1,4 @@
-"""Read an authenticated job log by byte offset, preserving UTF-8 boundaries."""
+"""Read a bounded window of a job log and resume at confirmed UTF-8 boundaries."""
 
 import codecs
 from hashlib import sha256
@@ -10,7 +10,8 @@ from pydantic import BaseModel, Field
 from . import store, training, transport
 
 CHUNK = 16384
-CHECKPOINT = 128
+VISIBLE = 65536  # Mirrors the renderer's UTF-16 code unit limit.
+MAX_HISTORY = 3 * VISIBLE
 
 
 class Position(BaseModel):
@@ -18,12 +19,44 @@ class Position(BaseModel):
     stamp: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
 
 
-async def checkpoint(stream, offset: int) -> str:
-    count = min(CHECKPOINT, offset)
-    if not count:
+def checkpoint(raw: bytes) -> str:
+    if not raw:
         return ""
-    data = await stream.read(count, offset=offset - count)
-    return sha256(data).hexdigest()
+    # Keep the 64-hex wire format. The first three bytes encode the actual history size.
+    # Old 128-byte digest tokens will mismatch once, causing a normal tail reset.
+    return f"{len(raw):06x}" + sha256(raw).hexdigest()[:58]
+
+
+def visible(raw: bytes) -> bytes:
+    if len(raw) <= VISIBLE:
+        return raw
+    raw = raw[-MAX_HISTORY:]
+    if raw.isascii():
+        return raw[-VISIBLE:]
+    # Match JavaScript's slice(-65536), including dropping a split surrogate at the start.
+    units = raw.decode("utf-8", errors="replace").encode("utf-16-le")
+    text = units[-2 * VISIBLE :].decode("utf-16-le", errors="ignore")
+    return raw[-len(text.encode("utf-8")) :]
+
+
+async def read_exact(stream, start: int, length: int) -> bytes:
+    raw = await stream.read(length, offset=start) if length else b""
+    if len(raw) != length:
+        raise HTTPException(409, "读取时日志被截短，请重新读取")
+    return raw
+
+
+async def window(stream, position: Position, size: int) -> tuple[int, bytes, bytes]:
+    width = int(position.stamp[:6] or "0", 16)
+    cursor = position.cursor
+    if 0 < width <= min(cursor, MAX_HISTORY) and cursor <= size:
+        end = min(cursor + CHUNK, size)
+        start = cursor - width
+        raw = await read_exact(stream, start, end - start)
+        if checkpoint(raw[:width]) == position.stamp:
+            return cursor, raw[:width], raw[width:]
+    start = max(0, size - CHUNK)
+    return start, b"", await read_exact(stream, start, size - start)
 
 
 def decode(data: bytes, *, seek: bool, final: bool) -> tuple[str, int]:
@@ -41,20 +74,24 @@ async def chunk(stream, position: Position, finished: bool) -> dict:
     size = (await stream.stat()).size
     if size is None:
         raise HTTPException(502, "无法获取远程训练日志大小")
-    reset = position.cursor > size or not position.cursor
-    if not reset:
-        reset = await checkpoint(stream, position.cursor) != position.stamp
-    start = max(0, size - CHUNK) if reset else position.cursor
-    length = min(CHUNK, size - start)
-    data = await stream.read(length, offset=start) if length else b""
-    text, count = decode(
-        data, seek=reset and start > 0, final=finished and start + len(data) == size
-    )
+    start, history, data = await window(stream, position, size)
+    reset = not history
+    final = finished and start + len(data) == size
+    # Bind every stamp to the bytes actually returned. Never stamp a later revision.
+    # A terminal response ends automatic polling, so verify the entire retained window.
+    check = history + data if final else data
+    if check and await read_exact(stream, start + len(data) - len(check), len(check)) != check:
+        raise HTTPException(409, "读取时日志被改写，请重新读取")
+    if final and (await stream.stat()).size != size:
+        raise HTTPException(409, "结束时日志仍在更新，请重新读取")
+    text, count = decode(data, seek=reset and start > 0, final=final)
     cursor = start + count
     return {
         "log": text,
         "cursor": cursor,
-        "stamp": await checkpoint(stream, cursor),
+        "stamp": position.stamp
+        if history and not count
+        else checkpoint(visible(history + data[:count])),
         "reset": reset,
         "more": start + len(data) < size,
     }

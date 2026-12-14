@@ -2,6 +2,7 @@
 
 from pathlib import PurePosixPath
 
+import asyncssh
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
@@ -32,16 +33,36 @@ def artifact_name(path: str) -> str:
     return filename
 
 
+async def transfer(sftp, path: str, limit: int) -> bytes:
+    if await sftp.realpath(path) != path:
+        raise HTTPException(409, "不能读取工作目录外的文件或符号链接")
+    async with sftp.open(path, "rb") as source:
+        return await source.read(limit)
+
+
+async def stable_artifact(sftp, path: str) -> bytes:
+    missing = (asyncssh.SFTPNoSuchFile, asyncssh.SFTPNoSuchPath)
+    try:
+        data = await transfer(sftp, path, MAX_CSV_BYTES + 1)
+    except missing as exc:
+        raise HTTPException(404, "未找到训练结果，请核对相对路径") from exc
+    if len(data) > MAX_CSV_BYTES:
+        raise HTTPException(413, "实验日志不能超过 10 MiB")
+    # A single pipelined read can combine blocks from different revisions. Reopen the
+    # selected path to also detect replacement, and read one extra byte to detect growth.
+    try:
+        if await transfer(sftp, path, len(data) + 1) == data:
+            return data
+    except missing:
+        pass
+    raise HTTPException(409, "读取期间训练结果发生变化，请稍后重试或从指标曲线锁定版本")
+
+
 async def collect(profile: dict, job: dict, body: Artifact) -> dict:
     artifact_name(body.path)
     path = job["directory"] + "/" + body.path
     async with transport.session(profile) as conn, conn.start_sftp_client() as sftp:
-        if await sftp.realpath(path) != path:
-            raise HTTPException(409, "不能读取工作目录外的文件或符号链接")
-        async with sftp.open(path, "rb") as source:
-            data = await source.read(MAX_CSV_BYTES + 1)
-    if len(data) > MAX_CSV_BYTES:
-        raise HTTPException(413, "实验日志不能超过 10 MiB")
+        data = await stable_artifact(sftp, path)
     return save(job, body, data)
 
 
