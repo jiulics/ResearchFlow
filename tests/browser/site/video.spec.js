@@ -18,7 +18,7 @@ test('offer a Windows release and load the film only on request', async ({ page 
   const dialog = page.getByRole('dialog', { name: '产品演示' })
   await expect(dialog).toBeVisible()
   const player = dialog.locator('video')
-  await expect(player).toHaveAttribute('src', /assets\/demo\.mp4\?audio=1$/)
+  await expect(player).toHaveAttribute('src', /assets\/demo\.mp4\?audio=2$/)
   await expect(player).toHaveJSProperty('muted', false)
   await expect(player).toHaveJSProperty('defaultMuted', false)
   await expect(dialog.getByRole('link')).toHaveAttribute('download', 'ResearchFlow-demo.mp4')
@@ -58,7 +58,7 @@ test('a browser that blocks autoplay presents an unmuted play action', async ({ 
 })
 
 test('the public download includes an AAC sound track and a video track', async ({ request }) => {
-  const response = await request.get('/assets/demo.mp4?audio=1')
+  const response = await request.get('/assets/demo.mp4?audio=2')
   expect(response.ok()).toBe(true)
   const bytes = await response.body()
   const metadata = bytes.subarray(0, bytes.indexOf('mdat'))

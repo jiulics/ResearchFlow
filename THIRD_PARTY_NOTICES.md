@@ -12,7 +12,7 @@
 
 ## 产品演示
 
-产品演示中的论文和训练日志为合成示例。旁白采用 [Kokoro-82M v1.1 中文语音模型](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 和 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 在本地生成。配乐为本项目合成，视频使用 FFmpeg 编码。演示用的语音模型与编码工具未包含在工作台中。
+产品演示中的论文和训练日志为合成示例。旁白采用 [Qwen3-TTS-12Hz-1.7B-CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) 的预置音色 Serena 在本地生成。配乐为本项目合成，视频使用 FFmpeg 编码。演示用的语音模型与编码工具未包含在工作台中。
 
 ## 软件包中的声明
 
