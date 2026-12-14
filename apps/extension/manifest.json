@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "研流 · 文献收藏",
   "description": "预览当前论文的题名、作者、DOI、arXiv 编号和摘要，确认后发送到本机研流收件箱。",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "permissions": ["activeTab", "scripting", "nativeMessaging"],
   "action": {
     "default_title": "收藏到研流",

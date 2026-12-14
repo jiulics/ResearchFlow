@@ -1,6 +1,6 @@
 # 研流本地接口
 
-这份契约对应 ResearchFlow 0.2.0。参数类型与必填项可从当前服务的 `GET /openapi.json` 查看，也可以直接调用 [FastAPI 应用](../../apps/api/researchflow/main.py) 的 `app.openapi()`。手工验收可从[实验示例](../guides/experiments.md)或[科研绘图](../guides/plotting.md)开始。
+这份契约对应 ResearchFlow 0.3.0。参数类型与必填项可从当前服务的 `GET /openapi.json` 查看，也可以直接调用 [FastAPI 应用](../../apps/api/researchflow/main.py) 的 `app.openapi()`。手工验收可从[实验示例](../guides/experiments.md)或[科研绘图](../guides/plotting.md)开始。
 
 ## 请求约定
 
@@ -133,7 +133,7 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | PATCH, DELETE | `/api/annotations/{key}` | 编辑或删除批注。批注绑定原 PDF 版本 |
 | GET, POST | `/api/papers/{paper_id}/attachments` | 列出附件或表单上传 `file`。单份附件和 PDF 上限均为 100 MiB |
 | GET, DELETE | `/api/attachments/{key}` | 下载或删除附件 |
-| GET, POST | `/api/papers/collections` | 查询智能收藏夹或提交 `{name, filters}`。筛选字段有 `search, view, order, project, folder, tag` |
+| GET, POST | `/api/papers/collections` | 查询智能收藏夹或提交 `{name, filters}`。可保存 `search, view, order, project, folder, tag, author, year_from, year_to, status, tags`。年份含首尾，多个标签取交集 |
 | DELETE | `/api/papers/collections/{key}` | 删除智能收藏夹 |
 | POST | `/api/papers/batch-tags` | `tag_id, paper_ids, mode`，模式为 `add` 或 `remove`，返回 `changed` |
 | GET | `/api/papers/duplicates` | 获取疑似重复的候选文献对 |
