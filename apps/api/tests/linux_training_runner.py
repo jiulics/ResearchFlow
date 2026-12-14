@@ -11,13 +11,17 @@ import time
 from hashlib import sha256
 from pathlib import Path
 
-from researchflow.remote import monitor, provenance, training
+from researchflow.remote import metric_probe, monitor, provenance, training
 from researchflow.remote.watch_reader import COMMAND
 
 from .linux_external_runner import FILENAME, verify_external_process
+from .linux_metrics_runner import finish_curve, verify_running_curve
 from .remote_loopback import Peer
 
 FIT = b"""import csv
+import time
+from pathlib import Path
+
 points = [(1., 2.), (2., 4.), (3., 6.)]
 weight = 0.
 with open('results.csv', 'w', newline='') as output:
@@ -29,6 +33,14 @@ with open('results.csv', 'w', newline='') as output:
         rows.writerow([epoch, loss])
         print('epoch', epoch, 'loss', loss, flush=True)
         weight -= 0.05 * sum(2*x*d for (x, _), d in zip(points, errors)) / len(points)
+        if epoch in (1, 3):
+            output.flush()
+            Path(f'ready-{epoch}').touch()
+            deadline = time.monotonic() + 60
+            while not Path(f'continue-{epoch}').exists():
+                if time.monotonic() > deadline:
+                    raise TimeoutError('Synthetic curve checkpoint timed out')
+                time.sleep(0.1)
 """
 JOBS = "/api/servers/1/jobs"
 CHECK = "systemctl --user show --property=Version >/dev/null && command -v systemd-run"
@@ -38,6 +50,7 @@ class UserServices:
     def __init__(self, root: Path):
         self.root = root
         self.unit = ""
+        self.result_file = None
 
     def validate_launch(self, args):
         unit = args[2].removeprefix("--unit=")
@@ -48,13 +61,14 @@ class UserServices:
         job = {"id": key[1], "directory": str(directory), "argv": ["python3", "-u", "fit.py"]}
         assert args == shlex.split(training.launch_command(job))
         self.unit = unit
+        self.result_file = directory / "results.csv"
 
     def allowed(self, command):
         args = shlex.split(command)
         if command == CHECK:
             assert shutil.which("systemd-run")
             return ["systemctl", "--user", "show", "--property=Version"]
-        if command in (COMMAND, monitor.COMMAND):
+        if command in (COMMAND, monitor.COMMAND, metric_probe.COMMAND):
             return args
         if args[:2] == ["systemd-run", "--user"]:
             self.validate_launch(args)
@@ -68,10 +82,15 @@ class UserServices:
     async def __call__(self, process):
         command = self.allowed(process.command)
         data = None
-        if process.command == COMMAND:
+        if process.command in (COMMAND, metric_probe.COMMAND):
             data = (await process.stdin.read()).encode()
             request = json.loads(data)
-            assert request["pid"] == os.getpid() and request["path"] == str(self.root / FILENAME)
+            if process.command == COMMAND:
+                assert request["pid"] == os.getpid() and request["path"] == str(
+                    self.root / FILENAME
+                )
+            else:
+                assert self.result_file and request["path"] == str(self.result_file)
         child = await asyncio.create_subprocess_exec(
             *command,
             cwd=self.root,
@@ -151,7 +170,9 @@ def test_user_training(client, tmp_path, monkeypatch):
         job = submit.json()
         assert job["state"] == "submitted" and job["context"]["environment"]["system"] == "Linux"
         url = JOBS + "/" + job["id"]
+        checkpoint = verify_running_curve(client, host, job, url)
         wait_for_results(client, url)
+        finish_curve(client, job, url, checkpoint)
         verify_artifact(client, job, url)
     finally:
         client.portal.call(host.close)
