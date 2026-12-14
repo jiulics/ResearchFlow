@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, computed, ref, shallowRef, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChevronLeft, ChevronRight, Highlighter, Underline, Scan, Minus, Plus } from '@lucide/vue'
+import { Highlighter, Underline, Scan } from '@lucide/vue'
+import ReaderNavigation from './ReaderNavigation.vue'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { Paper } from '../../types/library'
 import { json, errorText } from '../../api/http'
@@ -29,6 +30,8 @@ const layout = ref('单页'),
 const version = ref(0),
   page = ref(1),
   zoom = ref(1),
+  scale = ref(1),
+  fit = ref(window.matchMedia('(max-width: 860px)').matches),
   crop = ref(false)
 const picked = ref<Picked>({ quote: '', rects: [] }),
   status = ref('')
@@ -112,38 +115,15 @@ onBeforeUnmount(() => {
     <p v-if="status" class="notice" role="status">{{ status }}</p>
     <template v-if="doc && paper">
       <div class="reader-tools rf-actions">
-        <button class="icon" aria-label="上一页" :disabled="page === 1" @click="jump(page - 1)">
-          <ChevronLeft />
-        </button>
-        <input
-          type="number"
-          aria-label="页码"
-          min="1"
-          :max="doc.numPages"
-          :value="page"
-          @change="jump(Number(($event.target as HTMLInputElement).value))"
+        <ReaderNavigation
+          v-model:mode="layout"
+          v-model:zoom="zoom"
+          v-model:fit="fit"
+          :page="page"
+          :pages="doc.numPages"
+          :scale="scale"
+          @jump="jump"
         />
-        / {{ doc.numPages }}
-        <button
-          class="icon"
-          aria-label="下一页"
-          :disabled="page === doc.numPages"
-          @click="jump(page + 1)"
-        >
-          <ChevronRight />
-        </button>
-        <button class="icon" aria-label="缩小" :disabled="zoom <= 0.5" @click="zoom -= 0.125">
-          <Minus />
-        </button>
-        <button class="btn" @click="zoom = 1">{{ Math.round(zoom * 100) }}%</button>
-        <button class="icon" aria-label="放大" :disabled="zoom >= 3" @click="zoom += 0.125">
-          <Plus />
-        </button>
-        <select class="btn" aria-label="阅读模式" v-model="layout">
-          <option>单页</option>
-          <option>双页</option>
-          <option>连续</option>
-        </select>
         <select class="btn" aria-label="高亮颜色" v-model="color">
           <option v-for="(name, value) in colors" :key="value" :value="value">{{ name }}</option>
         </select>
@@ -166,7 +146,8 @@ onBeforeUnmount(() => {
         <PaperViewport
           ref="scroller"
           :mode="layout"
-          v-bind="{ doc, page, zoom, crop, marks }"
+          v-bind="{ doc, page, zoom, fit, crop, marks }"
+          @scale="scale = $event"
           @focus="focus"
           @picked="picked = $event"
           @error="status = $event"

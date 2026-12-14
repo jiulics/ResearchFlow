@@ -3,11 +3,13 @@ import { onMounted, onBeforeUnmount, ref, computed, nextTick, watch } from 'vue'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { Picked, Mark } from './pdf'
 import { inView } from './annotations'
+import { usePageWidth } from './usePageWidth'
 import PdfSheet from './PdfSheet.vue'
 const props = defineProps<{
   doc: PDFDocumentProxy
   page: number
   zoom: number
+  fit: boolean
   crop: boolean
   mode: string
   marks: Mark[]
@@ -17,6 +19,7 @@ const emit = defineEmits<{
   cropped: []
   error: [value: string]
   focus: [value: number]
+  scale: [value: number]
   clip: [content: Blob, page: number]
 }>()
 const root = ref<HTMLElement>(),
@@ -25,7 +28,8 @@ const measured = ref<Record<number, number>>({})
 const shown = ref(new Set<number>())
 const continuous = computed(() => props.mode === '连续')
 const double = computed(() => props.mode === '双页')
-const scale = computed(() => props.zoom * (double.value ? 0.625 : 1))
+const { scale, width, current, measure, gap } = usePageWidth(root, props)
+watch(current, (value) => emit('scale', value), { immediate: true })
 const pages = computed(() => {
   if (continuous.value) return Array.from({ length: props.doc.numPages }, (_, n) => n + 1)
   if (!double.value) return [props.page]
@@ -45,8 +49,9 @@ function focusSheet(n: number) {
   if (target.value && target.value.id < 0) target.value = undefined
   emit('focus', n)
 }
-function ready(n: number, height: number) {
-  measured.value[n] = height
+function ready(n: number, size: { height: number; width: number }) {
+  measured.value[n] = size.height
+  measure(n, size.width)
   nextTick(() => align(n))
 }
 function align(n: number) {
@@ -107,7 +112,10 @@ onBeforeUnmount(() => {
   clearTimeout(timer)
   observer?.disconnect()
 })
-watch(() => [props.mode, props.zoom], reset)
+watch(() => [props.mode, props.zoom, props.fit], reset)
+watch(width, () => {
+  if (props.fit && continuous.value) nextTick(() => reveal(target.value))
+})
 defineExpose({ reveal })
 </script>
 <template>
@@ -118,17 +126,17 @@ defineExpose({ reveal })
       :key="n"
       :style="
         continuous
-          ? { minHeight: (measured[n] ?? height) * scale + 'px', marginBottom: '16px' }
+          ? { minHeight: (measured[n] ?? height) * scale(n) + 'px', marginBottom: '16px' }
           : {}
       "
       @pointerdown.capture="focusSheet(n)"
     >
       <PdfSheet
         v-if="!continuous || shown.has(n)"
-        :key="n + '-' + scale"
+        :key="n + '-' + scale(n)"
         :doc="doc"
         :page="n"
-        :zoom="scale"
+        :zoom="scale(n)"
         :focused="target?.id"
         @ready="ready(n, $event)"
         :crop="crop"
@@ -147,7 +155,7 @@ defineExpose({ reveal })
 }
 .spread {
   display: flex;
-  gap: 12px;
+  gap: v-bind("gap + 'px'");
   justify-content: safe center;
 }
 </style>

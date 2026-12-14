@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from 'vue'
-import { TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist'
+import { TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { type Mark, type Picked, position, selection } from './pdf'
 import { saveBlob } from '../shared'
 import { errorText } from '../../api/http'
@@ -13,7 +13,7 @@ const props = defineProps<{
   crop: boolean
 }>()
 const emit = defineEmits<{
-  ready: [height: number]
+  ready: [size: { height: number; width: number }]
   picked: [value: Picked]
   error: [value: string]
   cropped: []
@@ -51,7 +51,8 @@ onMounted(async () => {
     sheet.style.width = viewport.width + 'px'
     sheet.style.height = viewport.height + 'px'
     sheet.style.setProperty('--total-scale-factor', String(scale * page.userUnit))
-    emit('ready', viewport.height / scale)
+    const { width, height } = page.getViewport({ scale: 1 })
+    emit('ready', { width, height })
     task = page.render({ canvas: surface, viewport, transform: [density, 0, 0, density, 0, 0] })
     await task.promise
     if (disposed) return

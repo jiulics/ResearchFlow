@@ -64,7 +64,7 @@ test('a previous service loses its job on restart, but the saved pages remain av
   translation: { open, path },
 }) => {
   const key = path.slice(4) + '/translations?language=中文'
-  await page.goto('/')
+  // The paper fixture is already in the running library tab.
   await page.evaluate((key) => sessionStorage.setItem(key, 'expired'), key)
   await open()
   await expect(page.getByText(/服务已重启/)).toBeVisible()
