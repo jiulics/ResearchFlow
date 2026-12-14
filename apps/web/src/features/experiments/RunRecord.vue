@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RunMetadataForm from './RunMetadataForm.vue'
 import { useArchive } from './useArchive'
 import type { Run } from '../../types/experiment'
 import '../workspace.css'
@@ -11,10 +12,14 @@ const {
   direction,
   epoch,
   records,
-  draft,
+  editor,
+  feedback,
+  dirty,
   error,
-  params,
-  tags,
+  ready,
+  ranking,
+  rankError,
+  canRank,
   showArchived,
   ranked,
   visible,
@@ -30,10 +35,11 @@ const {
     <h1>实验档案</h1>
     <div class="rf-grid">
       <aside class="rf-stack">
-        <button class="btn" @click="archive">
+        <button class="btn" :disabled="!ready" @click="archive">
           {{ showArchived ? '返回在研实验' : '查看已归档实验' }}
         </button>
-        <small>选择最多 8 次实验，点击名称编辑配置</small>
+        <small v-if="ready">选择最多 8 次实验，点击名称编辑配置</small>
+        <small v-else-if="!error" role="status">正在读取实验配置…</small>
         <div class="rf-actions" v-for="r in visible" :key="r.id">
           <input
             type="checkbox"
@@ -42,8 +48,15 @@ const {
             :value="r.id"
             :disabled="ids.length >= 8 && !ids.includes(r.id)"
           />
-          <button class="text-button" @click="key = r.id">{{ r.name }}</button>
-          <small>{{ records[r.id]?.group }}</small>
+          <button
+            class="text-button"
+            :aria-current="key === r.id ? 'true' : undefined"
+            @click="key = r.id"
+          >
+            {{ r.name }}
+          </button>
+          <small v-if="records[r.id]?.group">{{ records[r.id]?.group }}</small>
+          <small v-if="dirty(r.id)" class="unsaved">未保存</small>
         </div>
       </aside>
       <div class="rf-stack">
@@ -59,15 +72,21 @@ const {
               <option value="last">最终轮次</option>
               <option value="epoch">指定轮次</option>
             </select>
-            <input v-if="mode === 'epoch'" type="number" aria-label="指定轮次" v-model="epoch" />
+            <input
+              v-if="mode === 'epoch'"
+              type="number"
+              min="0"
+              aria-label="指定轮次"
+              v-model="epoch"
+            />
             <select v-model="direction" aria-label="指标方向">
               <option value="max">越大越好</option>
               <option value="min">越小越好</option>
             </select>
-            <button class="btn primary" :disabled="!metric || !ids.length" @click="rank">
-              生成排名
-            </button>
+            <button class="btn primary" :disabled="!canRank" @click="rank">生成排名</button>
           </div>
+          <small v-if="ranking" role="status">正在生成排名…</small>
+          <small v-else-if="rankError" role="status">{{ rankError }}</small>
           <div v-if="ranked.length" class="rf-table">
             <table>
               <thead>
@@ -105,63 +124,26 @@ const {
             </table>
           </div>
         </section>
-        <form v-if="draft" class="panel rf-stack" @submit.prevent="save">
-          <h2>{{ runs.find((r) => r.id === key)?.name }}</h2>
-          <div class="rf-actions">
-            <label>
-              实验分组
-              <input v-model="draft.group" />
-            </label>
-            <label>
-              标签
-              <input v-model="tags" placeholder="逗号分隔" />
-            </label>
-            <label>
-              代码版本
-              <input v-model="draft.code_version" placeholder="Git 提交或快照编号" />
-            </label>
-            <label>
-              运行环境
-              <input v-model="draft.environment" />
-            </label>
-            <label>
-              链路种子
-              <input type="number" v-model.number="draft.link_seed" />
-            </label>
-            <label>
-              交叉验证折次
-              <input type="number" v-model.number="draft.fold" />
-            </label>
-            <label>
-              重采样种子
-              <input type="number" v-model.number="draft.resampling_seed" />
-            </label>
-          </div>
-          <label>
-            超参数 JSON
-            <textarea v-model="params" rows="3" />
-          </label>
-          <label>
-            实验备注
-            <textarea v-model="draft.notes" rows="3" />
-          </label>
-          <div class="rf-actions">
-            <button class="btn primary">保存配置</button>
-            <label>
-              <input v-model="draft.archived" type="checkbox" />
-              归档此实验
-            </label>
-          </div>
-        </form>
+        <RunMetadataForm
+          v-if="editor"
+          :key="key"
+          v-model="editor.fields"
+          :name="runs.find((r) => r.id === key)?.name ?? ''"
+          :saving="editor.saving"
+          :feedback="feedback"
+          @save="save"
+        />
       </div>
     </div>
   </div>
 </template>
 <style scoped>
-label input[type='number'],
-label input:not([type]) {
-  display: block;
-  width: 175px;
+.text-button[aria-current='true'] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.unsaved {
+  color: var(--blue);
 }
 .rf-table {
   overflow: auto;
