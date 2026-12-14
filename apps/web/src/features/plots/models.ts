@@ -16,6 +16,7 @@ export type Style = {
   markers: boolean
   width: number
   height: number
+  font_family: 'auto' | 'sans' | 'serif'
   font_size: number
   line_width: number
   dpi: number
@@ -61,6 +62,7 @@ export const reduced = (kind: Style['kind']) => kind === 'bar' || kind === 'box'
 export const number = (value: number | null) =>
   value === null ? '—' : String(Number(value.toPrecision(7)))
 export type Preview = {
+  fonts: string[]
   scale: {
     left: number
     right: number
@@ -119,6 +121,7 @@ export function defaults(): Style {
     markers: false,
     width: 7,
     height: 4.3,
+    font_family: 'auto',
     font_size: 10,
     line_width: 1.8,
     dpi: 300,

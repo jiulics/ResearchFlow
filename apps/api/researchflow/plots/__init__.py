@@ -4,15 +4,18 @@ from base64 import b64encode
 
 from fastapi import APIRouter, HTTPException, Response
 
+from . import fonts
 from .distributions import quartiles
 from .models import Export, Plot
 from .render import render
 from .saved import router as saved_router
 from .statistics import aggregate, read, representative
+from .styles import router as styles_router
 from .workbook import workbook
 
 router = APIRouter(prefix="/api/plots", tags=["Plots"])
 router.include_router(saved_router)
+router.include_router(styles_router)
 MEDIA = {
     "svg": "image/svg+xml",
     "pdf": "application/pdf",
@@ -52,7 +55,14 @@ def preview(plot: Plot) -> dict:
                 "inference": trace.intervals[i].status,
             }
         )
-    return {"image": image, "statistics": stats, "warnings": data.warnings, "scale": scale}
+    stack = fonts.families(plot)
+    return {
+        "image": image,
+        "statistics": stats,
+        "warnings": [*data.warnings, *fonts.warnings(plot, data, stack)],
+        "scale": scale,
+        "fonts": stack,
+    }
 
 
 @router.post("/trace")

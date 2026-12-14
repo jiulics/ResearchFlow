@@ -62,6 +62,9 @@ function inspect(event: MouseEvent) {
           {{ Math.floor(plot.height * plot.dpi) }} px
         </span>
         <span v-if="plot.grouped && supportsIntervals(plot.kind)">{{ intervals[mode] }}</span>
+        <span v-if="result.fonts?.length" id="plot-fonts">
+          字体 · {{ result.fonts.join(' / ') }}
+        </span>
       </div>
     </div>
     <div v-if="result.warnings.length" class="notice warning">

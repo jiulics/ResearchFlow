@@ -4,6 +4,7 @@ from io import BytesIO
 
 from ..export import _safe_cell
 from .distributions import quartiles
+from .fonts import families
 from .models import Plot
 from .statistics import Data
 
@@ -89,6 +90,7 @@ def workbook(plot: Plot, data: Data) -> bytes:
     for key, value in plot.model_dump().items():
         settings.append([key, _safe_cell(str(value))])
     settings.append(["displayed_interval", plot.displayed_interval])
+    settings.append(["resolved_fonts", " / ".join(families(plot))])
     output = BytesIO()
     book.save(output)
     return output.getvalue()

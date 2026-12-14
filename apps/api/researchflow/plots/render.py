@@ -6,6 +6,7 @@ from threading import Lock
 from fastapi import HTTPException
 
 from .distributions import box, categories, heatmap
+from .fonts import families
 from .intervals import CAPTIONS
 from .models import Plot
 from .statistics import Data, Trace
@@ -112,25 +113,21 @@ def draw(ax, plot: Plot, data: Data):
 
 
 def render(plot: Plot, data: Data, fmt: str, *, scale: dict | None = None) -> bytes:
-    from matplotlib import font_manager, rc_context
+    from matplotlib import rc_context
     from matplotlib.figure import Figure
 
     if fmt in ("png", "tiff") and plot.width * plot.height * plot.dpi**2 > 32_000_000:
         raise HTTPException(422, "图像超过 3200 万像素，请降低分辨率或减小尺寸")
     out = BytesIO()
-    fonts = {f.name for f in font_manager.fontManager.ttflist}
-    family = next(
-        (f for f in ("Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "PingFang SC") if f in fonts),
-        "DejaVu Sans",
-    )
     config = {
-        "font.family": [family],
+        "font.family": families(plot),
         "font.size": plot.font_size,
         "text.parse_math": False,
         "text.usetex": False,
         "axes.unicode_minus": False,
         "pdf.fonttype": 42,
         "svg.fonttype": "path",
+        "svg.hashsalt": "researchflow",
     }
     with LOCK, rc_context(config):
         fig = Figure(figsize=(plot.width, plot.height), layout="constrained")
@@ -150,6 +147,8 @@ def render(plot: Plot, data: Data, fmt: str, *, scale: dict | None = None) -> by
         draw(ax, plot, data)
         # Vector dimensions are defined in points. Raster DPI applies only to pixel exports.
         options = {"pil_kwargs": {"compression": "tiff_lzw"}} if fmt == "tiff" else {}
+        if fmt == "svg":
+            options["metadata"] = {"Date": None}
         fig.savefig(out, format=fmt, dpi=plot.dpi if fmt in ("png", "tiff") else 100, **options)
         if scale is not None:
             area = ax.get_position()

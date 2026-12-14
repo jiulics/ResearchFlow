@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { SlidersHorizontal, Save, RotateCcw } from '@lucide/vue'
 import { ref } from 'vue'
+import { viewStorage } from '../../api/workspaceMode'
 import { defaults, palettes, type Style } from './models'
 import SizePresets from './SizePresets.vue'
 const style = defineModel<Style>({ required: true })
 const key = 'researchflow.plot-style.v1'
-const saved = ref(localStorage.getItem(key) !== null)
+const saved = ref(viewStorage.getItem(key) !== null)
 const status = ref('')
 function save() {
-  localStorage.setItem(key, JSON.stringify(style.value))
+  viewStorage.setItem(key, JSON.stringify(style.value))
   saved.value = true
   status.value = '模板已保存在本机'
 }
 function load() {
-  if (saved.value) Object.assign(style.value, defaults(), JSON.parse(localStorage.getItem(key)!))
+  if (saved.value) Object.assign(style.value, defaults(), JSON.parse(viewStorage.getItem(key)!))
   status.value = '已套用模板'
 }
 function reset() {
@@ -29,6 +30,15 @@ function reset() {
       图表样式
     </h2>
     <SizePresets v-model="style" @apply="status = ''" />
+    <label>
+      中英文字体组合
+      <select v-model="style.font_family" aria-label="中英文字体组合">
+        <option value="auto">自动搭配</option>
+        <option value="sans">无衬线 · Arial 风格</option>
+        <option value="serif">衬线 · Times 风格</option>
+      </select>
+      <small class="footnote">按本机字体匹配，实际字体见预览下方。</small>
+    </label>
     <label>
       图题
       <input v-model="style.title" name="plot-title" placeholder="可选" maxlength="120" />
@@ -97,6 +107,7 @@ function reset() {
         :aria-label="'系列颜色 ' + (i + 1)"
       />
     </div>
+    <small>快速模板 · 同时保存图形、标题与统计设置</small>
     <div class="tools-row">
       <button class="text-button" @click="save">
         <Save />

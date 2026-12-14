@@ -7,6 +7,7 @@ import { formats, kinds, reduced, supportsIntervals } from './models'
 import IntervalOptions from './IntervalOptions.vue'
 import PlotHistory from './PlotHistory.vue'
 import Appearance from './Appearance.vue'
+import PublicationStyles from './PublicationStyles.vue'
 import SeriesPicker from './SeriesPicker.vue'
 import PlotResult from './PlotResult.vue'
 import './plots.css'
@@ -122,6 +123,7 @@ const {
         <small class="footnote">窗口为 1 时关闭平滑。缺失或轮次间断时重新计算窗口。</small>
       </section>
       <SeriesPicker v-model="series" :runs="runs" :grouped="style.grouped" @toggle="toggle" />
+      <PublicationStyles v-model="style" />
       <Appearance v-model="style" />
     </aside>
     <div class="plot-view">
