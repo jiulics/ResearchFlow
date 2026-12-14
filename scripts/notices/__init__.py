@@ -5,8 +5,8 @@ from pathlib import Path
 
 from .bundle import FOLDER, archive, verify_copy, write_bundle
 from .catalog import cargo, npm, rust_library
+from .ocr import ocr_assets
 from .python_packages import python_components
-from .supplements import ocr_assets
 
 
 def prepare(root: Path, service: Path, version: str, updater: bool) -> Path:
@@ -17,7 +17,7 @@ def prepare(root: Path, service: Path, version: str, updater: bool) -> Path:
         npm(root / "apps" / "web"),
         cargo(tauri, updater),
         [rust_library()],
-        ocr_assets(service.parent / "_internal" / "web" / "vendor" / "ocr"),
+        ocr_assets(root / "apps" / "web", service.parent / "_internal" / "web"),
     )
     directory = service.parent / "_internal" / FOLDER
     write_bundle(root, directory, version, components)

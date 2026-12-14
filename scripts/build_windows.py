@@ -13,7 +13,7 @@ from pathlib import Path
 import notices
 import signed_windows
 from package_windows import freeze
-from verify_windows import verify_installation, verify_service, verify_shell
+from verify_windows import verify_installation, verify_notices, verify_service, verify_shell
 
 ROOT = Path(__file__).resolve().parents[1]
 DESKTOP = ROOT / "apps" / "desktop"
@@ -66,6 +66,7 @@ def build_installer(public: str, credentials: dict[str, str], disclosure: Path) 
         )
     release = target / "release"
     notices.verify_copy(disclosure, release)
+    verify_notices(release)
     verify_shell(release)
     installers = list((release / "bundle" / "nsis").glob("*-setup.exe"))
     if not installers:

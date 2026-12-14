@@ -104,6 +104,7 @@ def verify_shell(folder: Path) -> None:
 
 def verify_notices(target: Path) -> None:
     from notices.bundle import FOLDER, PROJECT_FILES, digest_file
+    from notices.ocr import verify_ocr_assets
 
     folder = target / "_internal" / FOLDER
     for name in (*PROJECT_FILES, "SOURCES.md", "COMPONENTS.tsv", "MISSING.tsv"):
@@ -113,7 +114,8 @@ def verify_notices(target: Path) -> None:
     digests = {text["sha256"] for entry in items for text in entry["texts"]}
     if not digests or any(digest_file(folder / "texts" / f"{sha}.txt") != sha for sha in digests):
         raise RuntimeError("Installed notices failed integrity verification")
-    print(f"NSIS installed {len(items)} notices with {len(digests)} distinct texts.")
+    verify_ocr_assets(target / "_internal" / "web", items)
+    print(f"Verified {len(items)} bundled notices with {len(digests)} distinct texts.")
 
 
 def verify_reinstall(command: str, target: Path, database: Path) -> None:

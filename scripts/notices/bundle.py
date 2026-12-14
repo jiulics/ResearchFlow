@@ -58,6 +58,7 @@ def index_entries(components: Iterable[Component], texts: Path) -> list[dict]:
                 "version": item.version,
                 "license": item.license,
                 "texts": collect_texts(supplement(item), texts),
+                **({"asset": item.asset} if item.asset else {}),
             }
         )
     return sorted(result, key=lambda entry: (entry["ecosystem"], entry["name"], entry["version"]))

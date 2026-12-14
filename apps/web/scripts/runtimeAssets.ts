@@ -1,5 +1,22 @@
 import { cpSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Plugin } from 'vite'
+
+// The language packages supply only data files. If a wrapper enters the module graph,
+// its declarations must be reviewed separately before shipping JavaScript from it.
+export function dataOnlyOcr(): Plugin {
+  return {
+    name: 'researchflow-ocr-data-only',
+    apply: 'build',
+    generateBundle() {
+      for (const id of this.getModuleIds()) {
+        if (id.replaceAll('\\', '/').includes('/@tesseract.js-data/')) {
+          this.error('Review the OCR package notices before bundling language wrapper code')
+        }
+      }
+    },
+  }
+}
 
 // Vite serves this directory locally in development and copies it into dist in production.
 export function prepareRuntimeAssets(root: string) {

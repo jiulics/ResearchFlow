@@ -31,9 +31,15 @@ uv run --managed-python --python 3.13 --project apps/api --locked --no-dev --gro
 
 - `LICENSE`、`NOTICE` 和 `THIRD_PARTY_NOTICES.md` 来自项目根目录。`SOURCES.md` 列出补充原文和对应上游版本。
 - 用电子表格打开 `COMPONENTS.tsv` 查看各组件的版本、声明及原文路径。相同内容在 `texts/` 中按 SHA-256 只保存一份。`manifest.json` 保留原文件名与摘要，方便自动核验。
-- 发布前检查 `MISSING.tsv` 中缺少许可标签或文本的条目。OCR 语言包的 npm 元数据声明 MIT，但包中未附独立的 MIT 文件。工作台只复制这两包中的中英文语言数据。构建逐个检查数据文件的 SHA-256，以 `asset` 项单列其上游许可。更新数据后须先核对来源，再同步更新 `scripts/notices/supplements.py` 和 `upstream/SOURCES.md`。
+- 发布前检查 `MISSING.tsv` 中缺少许可标签或文本的运行组件及资产。OCR 的两个数据来源包各自声明 MIT，均未附独立 MIT 文本。此情况记录在 `SOURCES.md` 和 `manifest.json` 的 `asset.build_source` 中。
 
 Python 组件由本次 PyInstaller 分析记录映射至打包环境的 wheel，并附 CPython 声明。前端按工作台锁文件收录已安装的生产依赖及 PDF.js 字体、字符映射和 WASM 声明，可能含构建优化时移除的模块。Rust 依据 Windows x64 目标与所选功能遍历 Cargo 普通依赖，附标准库声明。构建使用随依赖分发的文本和已核对版本的本地补充文件，无需在线抓取许可。
+
+### OCR 数据核对
+
+用 `npm ci` 安装完整的工作台构建依赖。构建阶段从 `@tesseract.js-data/chi_sim` 和 `@tesseract.js-data/eng` 1.0.0 各复制一份 `4.0.0_best_int` 语言数据。两个来源包归入 `devDependencies`，Vite 检查模块依赖图，发现它们的包装代码进入应用时会中止构建。阅读器通过本地地址加载语言文件，OCR 引擎仍列为运行时依赖。
+
+声明生成时会比对来源包元数据、源文件、打包后的两份语言数据和上游许可原文。Tauri 构建完成及 NSIS 安装验收时再次核对实际语言文件、清单和许可文本。更换数据或来源包时，先按[补充来源](../../scripts/notices/upstream/SOURCES.md)核对固定版本与许可，再更新 `scripts/notices/ocr.py` 和来源记录。
 
 ## 安装验收
 
@@ -85,6 +91,7 @@ $test.ExitCode
 
 **可选签名构建**。仅对明确指定 `--signed-updates`、同时提供配套签名配置的构建开启 Rust 的 `signed-updates` 功能。更新器使用 [Tauri 的更新签名机制](https://v2.tauri.app/plugin/updater/)，与 Windows Authenticode 分开。缺失密钥时默认构建照常运行，显式请求签名时会在打包前终止，避免误发未签名的更新。
 
+<!-- prettier-ignore -->
 | CI 环境变量 | 用途 |
 | --- | --- |
 | `RESEARCHFLOW_UPDATER_PUBLIC_KEY` | Tauri 公钥文件中的完整单行文本。构建时写入更新器配置，不能填文件路径。 |

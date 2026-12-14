@@ -68,16 +68,64 @@ def test_upstream_supplement_only_applies_to_reviewed_versions(notices):
     assert not notices.supplements.supplement(unknown).files
 
 
-def test_ocr_license_follows_the_actual_data(notices, tmp_path, monkeypatch):
-    asset = tmp_path / "eng.traineddata.gz"
+@pytest.fixture()
+def language(notices, tmp_path, monkeypatch):
+    source, runtime = tmp_path / "source", tmp_path / "runtime"
+    name = "@tesseract.js-data/eng"
+    package = "node_modules/" + name
+    folder = source / package
+    asset = runtime / "vendor" / "ocr" / "eng.traineddata.gz"
+    asset.parent.mkdir(parents=True)
     asset.write_bytes(b"example")
     digest = hashlib.sha256(asset.read_bytes()).hexdigest()
-    monkeypatch.setattr(notices.supplements, "TRAINED_DATA", {"eng": digest})
-    (component,) = notices.supplements.ocr_assets(tmp_path)
+    monkeypatch.setattr(notices.ocr, "TRAINED_DATA", {"eng": digest})
+    binary = folder / notices.ocr.VARIANT / asset.name
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(asset.read_bytes())
+    meta = {"name": name, "version": "1.0.0", "license": "MIT"}
+    lock = {
+        "": {"devDependencies": {name: "1.0.0"}},
+        package: dict(meta, dev=True, integrity="sha512-fake"),
+    }
+    (source / "package-lock.json").write_text(json.dumps({"packages": lock}), "utf-8")
+    (folder / "package.json").write_text(json.dumps(meta), "utf-8")
+    return source, runtime, asset, folder
+
+
+def test_ocr_license_follows_the_actual_data(notices, language, tmp_path):
+    source, runtime, asset, _ = language
+    assert not list(notices.catalog.npm(source))
+    (component,) = notices.ocr.ocr_assets(source, runtime)
     assert component.license == "Apache-2.0" and component.name == asset.name
+    entries = notices.bundle.index_entries([component], tmp_path)
+    details = entries[0]["asset"]
+    assert details["sha256"] == hashlib.sha256(asset.read_bytes()).hexdigest()
+    assert details["build_source"]["declared_license"] == "MIT"
+    assert details["build_source"]["license_text_in_package"] is False
+    notices.ocr.verify_ocr_assets(runtime, entries)
+    entries[0]["texts"] = []
+    with pytest.raises(ValueError, match="notice"):
+        notices.ocr.verify_ocr_assets(runtime, entries)
     asset.write_bytes(b"changed data")
     with pytest.raises(ValueError, match="Review"):
-        list(notices.supplements.ocr_assets(tmp_path))
+        list(notices.ocr.ocr_assets(source, runtime))
+
+
+@pytest.mark.parametrize("change", ["extra", "wrapper", "metadata", "license", "source"])
+def test_ocr_source_and_asset_drift_requires_review(notices, language, monkeypatch, change):
+    source, runtime, asset, folder = language
+    if change == "extra":
+        asset.with_name("third.traineddata.gz").write_bytes(b"extra")
+    if change == "wrapper":
+        asset.with_name("index.js").write_text("module.exports={}", "utf-8")
+    if change == "metadata":
+        (folder / "LICENSE").write_bytes(b"new license")
+    if change == "license":
+        monkeypatch.setattr(notices.ocr, "LICENSE_SHA256", "missing")
+    if change == "source":
+        (folder / notices.ocr.VARIANT / asset.name).write_bytes(b"changed")
+    with pytest.raises(ValueError, match="Review"):
+        list(notices.ocr.ocr_assets(source, runtime))
 
 
 def test_notices_retain_originals_deduplicate_and_verify_release(notices, tmp_path):

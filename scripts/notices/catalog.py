@@ -18,6 +18,7 @@ class Component:
     version: str
     license: str
     files: list[Path]
+    asset: dict | None = None
 
 
 def declarations(folder: Path) -> list[Path]:

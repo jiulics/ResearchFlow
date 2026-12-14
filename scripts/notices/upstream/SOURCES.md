@@ -2,6 +2,7 @@
 
 多数文本随 npm 包、Python wheel、Cargo crate 或编译工具链提供。下列文本来自对应项目，便于离线构建。可通过 `manifest.json` 中的 SHA-256 在 `texts/` 查找原文。
 
+<!-- prettier-ignore -->
 | 组件 | 对应来源 |
 | --- | --- |
 | alloc-stdlib 0.3.0 | [Dropbox 仓库根目录的许可](https://github.com/dropbox/rust-alloc-no-stdlib/blob/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE) |
@@ -13,4 +14,8 @@
 | @napi-rs/canvas-win32-x64-msvc | 同一版本的 `@napi-rs/canvas` 随包 MIT 文本。 |
 | OCR 中文、英文识别数据 | 两个 `*.traineddata.gz` 与[上游发布的 4.0.0_best_int 文件](https://github.com/naptha/tessdata/tree/806cd9adc8c6e8abc11c782db1818c990576bebc/4.0.0_best_int)逐字节吻合，附[数据许可](https://github.com/naptha/tessdata/blob/806cd9adc8c6e8abc11c782db1818c990576bebc/LICENSE)。 |
 
-`@tesseract.js-data/chi_sim` 和 `@tesseract.js-data/eng` 的 npm 包元数据写明 MIT，未附独立 MIT 文件。工作台从这两包中复制的是上表中的语言数据。清单分别列出 npm 包和数据，保留两套来源。
+## OCR 语言数据的构建来源
+
+[简体中文包 1.0.0](https://www.npmjs.com/package/@tesseract.js-data/chi_sim/v/1.0.0) 与[英文包 1.0.0](https://www.npmjs.com/package/@tesseract.js-data/eng/v/1.0.0) 的 npm 元数据均声明 MIT，包内均未附独立的 MIT 文本。构建仅复制两包中 `4.0.0_best_int/` 目录下的语言数据。两个包的 `index.js`、说明文件和另一套语言数据均未分发。
+
+`manifest.json` 中的 `asset.sha256` 对应实际随包语言文件，`asset.build_source` 保留来源包名、版本、npm 完整性值、包内文件名、MIT 声明和未附许可文本的标记。语言数据条目附上表所列上游的 Apache-2.0 原文。OCR 引擎 `tesseract.js` 和 `tesseract.js-core` 单独按运行时依赖列出。
