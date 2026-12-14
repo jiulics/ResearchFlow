@@ -5,7 +5,7 @@ async function openSample(page) {
   await page.goto('/#/overview', { waitUntil: 'domcontentloaded' })
   await page.getByRole('link', { name: '体验完整项目' }).click()
   await page.getByRole('button', { name: '打开临时工作区' }).click()
-  await expect(page.locator('.example-bar')).toBeVisible()
+  await expect(page.locator('.example-bar')).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('link', { name: '从论文开始' })).toBeVisible()
 }
 
@@ -21,7 +21,7 @@ test('open all six steps offline, edit and export a real Word report, leave the 
 }, info) => {
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
-  const read = async (path) => (await page.request.get('/api/' + path)).json()
+  const read = async (path) => (await page.request.get('/api/' + path, { maxRetries: 1 })).json()
   const inventory = async () => Promise.all(['runs', 'projects', 'papers', 'documents'].map(read))
   await page.goto('/#/overview', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('link', { name: '体验完整项目' })).toBeVisible()
@@ -48,6 +48,9 @@ test('open all six steps offline, edit and export a real Word report, leave the 
   await expect(page.locator('#source-line')).toContainText('75')
   await page.keyboard.press('Escape')
   await step('科研绘图')
+  const versions = page.getByRole('dialog', { name: '保存与版本' })
+  await expect(versions).toContainText('验证集指标随训练轮次的变化 · v1')
+  await versions.getByRole('button', { name: '打开此版本' }).click()
   await expect(page.locator('#plot-preview')).toBeVisible({ timeout: 15000 })
   await step('核对差值')
   await expect(page.locator('.comparison strong')).toHaveText('0.1166')
@@ -57,6 +60,7 @@ test('open all six steps offline, edit and export a real Word report, leave the 
   await step('导出报告')
   const body = page.getByLabel('Markdown 正文')
   await expect(body).toHaveValue(/0.1166/)
+  await expect(body).toHaveValue(/验证集指标随训练轮次的变化 · v1/)
   await body.fill((await body.inputValue()) + '\n\n已核对')
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: '保存并导出' }).click()

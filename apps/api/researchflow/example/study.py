@@ -12,6 +12,7 @@ from ..services.assistant import Query, ask
 from ..services.documents import Draft, save
 from ..workspace import projects
 from .article import AUTHOR, CONDITION, TITLE, article
+from .outputs import comparison_plot, project_tasks
 
 METRIC = "metrics/mAP50-95(B)"
 
@@ -85,12 +86,14 @@ def documents(project, ref, translated, runs, answer):
             evidence=[ref],
         )
     )
+    image, figure = comparison_plot(project, runs, METRIC)
     (pair,) = answer["details"]["comparisons"]
     a, b = [item["reading"] for item in answer["evidence"]]
     body = (
         f"## 第 {a['epoch']} 轮的验证结果\n\n"
         f"Augment 的 mAP50-95 为 {a['value']} [1]，Baseline 为 {b['value']} [2]。"
         f"两者相差 {pair['delta']}。\n\n"
+        f"{image}\n\n图 1　两组训练的验证曲线 [4]。\n\n"
         "## 评估条件\n\n两次训练使用相同的验证集划分和训练种子 [3]。"
         "这里用合成数据演示核对方法。\n\n"
         "## 下一步\n\n更换训练种子并重复实验，观察差值的波动。"
@@ -103,10 +106,10 @@ def documents(project, ref, translated, runs, answer):
             project_id=project,
             papers=[ref["id"]],
             runs=runs,
-            evidence=[*answer["evidence"], ref],
+            evidence=[*answer["evidence"], ref, figure],
         )
     )
-    return note["id"], report["id"]
+    return note["id"], report["id"], figure["id"]
 
 
 def prepare(logs):
@@ -130,12 +133,14 @@ def prepare(logs):
             metric=METRIC,
         )
     )
-    note, report = documents(project, ref, translated, runs, analysis)
+    project_tasks(project)
+    note, report, plot = documents(project, ref, translated, runs, analysis)
     return dict(
         project=project,
         reader=ref["path"],
         note=note,
         report=report,
+        plot=plot,
         runs=runs,
         analysis=analysis["id"],
     )

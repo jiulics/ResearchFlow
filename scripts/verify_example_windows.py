@@ -32,6 +32,8 @@ def verify_example(port: int, secret: str) -> None:
             raise RuntimeError("Translation did not match the example paper")
         report = fetch(f"/documents/{guide['report']}/export?format=docx")
         with ZipFile(BytesIO(report)) as archive:
+            if not any(name.startswith("word/media/") for name in archive.namelist()):
+                raise RuntimeError("The packaged figure is missing from Word")
             if b"0.1166" not in archive.read("word/document.xml"):
                 raise RuntimeError("Example report lost its original result")
     finally:

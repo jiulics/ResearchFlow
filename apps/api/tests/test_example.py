@@ -1,8 +1,10 @@
 """Demo requests may edit their private copy, never the user's active workspace."""
 
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from zipfile import ZipFile
 
 from researchflow.example.session import HEADER
 from researchflow.services import model
@@ -37,6 +39,18 @@ def test_no_personal_db_or_model_calls(client, database, monkeypatch):
     report = client.get(f"/api/documents/{links['report']}", headers=head).json()
     assert "0.1166" in report["body"]
     assert all(item["path"] for item in report["evidence"])
+    assert report["evidence"][-1]["path"] == f"/plots?saved={links['plot']}"
+    assert "rf-image:" in report["body"]
+    assert len(client.get("/api/planning/tasks", headers=head).json()) == 3
+    image = client.get(f"/api/plots/saved/{links['plot']}/image", headers=head)
+    assert image.content.startswith(b"\x89PNG")
+    with ZipFile(
+        BytesIO(
+            client.get(f"/api/documents/{links['report']}/export?format=docx", headers=head).content
+        )
+    ) as archive:
+        (embedded,) = [name for name in archive.namelist() if name.startswith("word/media/")]
+        assert archive.read(embedded) == image.content
     assert client.get("/api/assistant", headers=head).json()[0]["model"] == "本地检索与指标计算"
     assert not database.exists()
 

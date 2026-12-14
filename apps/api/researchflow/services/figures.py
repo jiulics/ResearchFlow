@@ -18,7 +18,10 @@ MAX_BYTES = 12 * 1024 * 1024
 
 @router.post("", status_code=201)
 def upload(file: UploadFile):
-    content = file.file.read(MAX_BYTES + 1)
+    return register(file.file.read(MAX_BYTES + 1))
+
+
+def register(content: bytes) -> dict:
     if not content or len(content) > MAX_BYTES:
         raise HTTPException(413, "请选择 12 MiB 以内的 PNG 或 JPEG")
     try:

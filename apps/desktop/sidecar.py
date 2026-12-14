@@ -38,6 +38,11 @@ def serve(temporary: bool) -> int:
     # A console double-click must never start a service with access to the user's data.
     if sys.stdin.isatty() or sys.stdin.buffer.readline(32) != HANDSHAKE:
         return 2
+    if sys.platform == "win32":
+        # NumPy's Windows runtime inspects stdin during its first import.
+        # Do this before the lifetime pipe blocks in read(), or plots can hang.
+        import numpy  # noqa: F401
+
     from local_server import load_app, local_server
 
     with tempfile.TemporaryDirectory(prefix="rf-shell-") if temporary else nullcontext() as tmp:

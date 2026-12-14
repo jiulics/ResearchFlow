@@ -10,6 +10,7 @@ type Links = {
   reader: string
   note: number
   report: number
+  plot: number
   runs: number[]
   analysis: number
 }
@@ -35,9 +36,9 @@ function guide(links?: Links) {
     },
     {
       label: '科研绘图',
-      summary: '切换折线图和柱状图，导出可编辑的矢量图。',
+      summary: '打开报告中的图表版本，调整样式并导出矢量图。',
       icon: ChartNoAxesCombined,
-      path: '/plots?runs=' + links?.runs.join(','),
+      path: '/plots?saved=' + links?.plot,
     },
     {
       label: '核对差值',
@@ -47,7 +48,7 @@ function guide(links?: Links) {
     },
     {
       label: '导出报告',
-      summary: '修改结论、保存一个新版本，连同引用导出 Word。',
+      summary: '修改结论，连同实验曲线和引用导出 Word。',
       icon: FileText,
       path: '/reports?id=' + links?.report,
     },
