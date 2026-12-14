@@ -1,5 +1,6 @@
 import { $, $$ } from './dom.js'
 import { drawPlot } from './chart.js'
+import './video.js'
 
 const example = $('#example')
 const preview = $('#preview')

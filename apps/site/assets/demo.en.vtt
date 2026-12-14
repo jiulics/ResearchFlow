@@ -1,0 +1,48 @@
+WEBVTT
+
+00:00.000 --> 00:03.410 line:75%
+An orchard detection study with synthetic data
+
+00:03.410 --> 00:10.550 line:75%
+Highlight the evaluation settings
+that need to stay consistent across runs.
+
+00:10.550 --> 00:17.150 line:75%
+Read the translation beside the original.
+Edit it page by page. [Simulated model]
+
+00:17.150 --> 00:21.180 line:75%
+Review GPU and memory usage over time.
+[Simulated SSH host]
+
+00:21.180 --> 00:30.380 line:75%
+Select a script. Check epochs and seed
+before starting training. [Simulated SSH host]
+
+00:30.380 --> 00:35.510 line:75%
+Import the original log and evaluation settings.
+[Simulated SSH host]
+
+00:35.510 --> 00:42.240 line:75%
+Compare the baseline and augmentation runs
+over 100 epochs on one chart.
+
+00:42.240 --> 00:46.930 line:75%
+Select epoch 74 to inspect row 75
+and verify the source file hash.
+
+00:46.930 --> 00:57.170 line:75%
+Plot both histories or compare
+their final values side by side.
+
+00:57.170 --> 01:03.810 line:75%
+Ask the assistant to compare final metrics
+and cite both runs. [Simulated model]
+
+01:03.810 --> 01:08.950 line:75%
+Open the citations to check the evidence.
+[Simulated model]
+
+01:08.950 --> 01:18.560 line:75%
+Turn the answer into an editable report.
+Export it with its sources. [Simulated model]

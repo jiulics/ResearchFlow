@@ -74,3 +74,16 @@ dd {
   min-height: 43px;
   font-size: 14px;
 }
+
+#film video {
+  display: block;
+  width: min(92vw, 1240px, calc((94dvh - 64px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  background: #101d35;
+}
+#film .video-link {
+  margin-left: 10px;
+}
+#film video::cue {
+  font-size: 85%;
+}

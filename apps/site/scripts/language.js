@@ -22,7 +22,7 @@ const english = {
     ' Select a point to see its CSV row, column and value.',
   ],
   '.actions button': 'Try demo',
-  '.actions a': 'Workflow',
+  '.actions a': 'Download',
   '.workbench h2': 'Compare runs',
   '.sample': 'Synthetic',
   '[data-source]': 'Trace',
@@ -35,15 +35,19 @@ const english = {
     'Configure read-only server monitoring over SSH. Import training logs, align runs by epoch and export results with source rows, columns and SHA-256 hashes.',
   '.steps article:nth-child(3) h3': 'Write with evidence',
   '.steps article:nth-child(3) p':
-    'Search papers and runs locally. Translation and AI generation require your own model. Check data permissions before sending selected content to the configured service.',
-  '#start-title': 'Run from source on Windows',
+    'Search papers and runs locally. Translation and AI drafting require your own model. Include citations and figures in Word or PDF reports.',
+  '#start-title': 'Get started on Windows',
+  '.release-links .primary': 'Download Windows x64 preview',
+  '.video-link': 'Watch the 79-second demo',
   '.setup p:not(.eyebrow)':
-    'Install Git, Node.js, uv and WebView2, then run these commands in PowerShell. The first launch downloads dependencies.',
+    'Download the standalone desktop preview or run from source with Git, Node.js, uv and WebView2 using PowerShell.',
   '.setup .text-link': 'Read the setup guide',
   'footer a:last-child': 'Back to top ↑',
   '.tips':
     'Drag the chart cursor or use the arrow keys to choose an epoch. Pick a run, then select Trace to inspect the original row.',
   '#source-title': 'Metric source',
+  '#film-title': 'Product demo',
+  '#film a': 'Download MP4',
   '#source dt:nth-of-type(1)': 'File',
   '#source dt:nth-of-type(2)': 'Location',
   '#source dt:nth-of-type(3)': 'Column',
@@ -67,6 +71,7 @@ const labels = {
   '#epoch': 'Select an epoch with the left and right arrow keys',
   '#example': 'Synthetic experiments',
   '#source [data-close]': 'Close metric source',
+  '#film [data-close]': 'Close video',
   '.snippet': 'Original synthetic CSV row',
 }
 
