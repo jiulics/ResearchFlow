@@ -28,7 +28,7 @@ async function original() {
 const failure = ref('')
 let request = 0
 
-async function open(run: Run, epoch: number, metric: string) {
+async function open(run: Pick<Run, 'id' | 'name' | 'sha256'>, epoch: number, metric: string) {
   const current = ++request
   name.value = run.name
   id.value = run.id
@@ -38,7 +38,12 @@ async function open(run: Run, epoch: number, metric: string) {
   dialog.value?.showModal()
   try {
     const source = await api.source(run.id, epoch, metric)
-    if (request === current) record.value = source
+    if (request !== current) return
+    if (source.sha256 !== run.sha256) {
+      failure.value = '当前文件与引用时的文件不同，请检查项目或历史备份。'
+      return
+    }
+    record.value = source
   } catch (e) {
     if (request === current) failure.value = errorText(e)
   }

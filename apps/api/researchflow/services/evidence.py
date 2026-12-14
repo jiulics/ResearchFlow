@@ -1,17 +1,20 @@
 """Rank local passages by SQLite FTS5 and sparse term-vector cosine similarity."""
 
 import re
+import sqlite3
 from collections import Counter
+from contextlib import closing
 from io import BytesIO
 from math import sqrt
-from urllib.parse import urlencode
 
+from fastapi import HTTPException
 from pypdf import PdfReader
 
 from .. import store
 from ..library.papers import get_paper
 from ..workspace.projects import project
 from .database import workspace
+from .measurements import measure
 from .reading import document, page_text, source
 
 
@@ -30,8 +33,9 @@ def rank(query, candidates, limit=10):
         return []
     tokens = list(dict.fromkeys(terms(query)))[:64]
     vectors = [Counter(terms(c["label"] + " " + c["text"])) for c in candidates]
-    with workspace() as db:
-        db.execute("DELETE FROM research_index")
+    # A request-local index never retains text from papers removed from the library.
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.execute("CREATE VIRTUAL TABLE research_index USING fts5(ref UNINDEXED,content)")
         db.executemany(
             "INSERT INTO research_index VALUES(?,?)",
             ((i, " ".join(v.elements())) for i, v in enumerate(vectors)),
@@ -79,48 +83,36 @@ def literature(paper):
         )
 
 
-def measurements(db, key, metric):
-    run = store.summary(db, key)
-    if not run["metrics"]:
-        return []
-    if metric and metric not in run["metrics"]:
-        return []
-    field = metric or next(
-        (m for m in run["metrics"] if "map50-95" in m.lower()), run["metrics"][0]
-    )
-    values = [
-        (row["values"][field], row["epoch"], row["line"])
-        for row in store.observations(db, run)
-        if row["values"][field] is not None
-    ]
-    if not values:
-        return []
-
-    def describe(row):
-        return f"{row[0]} (epoch {row[1]}, 记录 {row[2]})"
-
-    label = f"{run['name']} · {field}"
-    text = (
-        f"{run['filename']} · SHA-256 {run['sha256']}\n"
-        f"数据集 {run['dataset']}，种子 {run['seed']}，评估 {run['evaluation']}\n"
-        f"{field} 有效记录 {len(values)}，最大 {describe(max(values))}，"
-        f"最小 {describe(min(values))}，最后有效值 {describe(values[-1])}"
-    )
-    params = urlencode({"run": key, "metric": field, "epoch": values[-1][1]})
-    return [dict(kind="run", id=key, label=label, text=text, path="/experiments?" + params)]
+def selection(data, group):
+    papers = list(dict.fromkeys(data.papers))
+    runs = list(dict.fromkeys(data.runs))
+    if group:
+        if group["deleted_at"]:
+            raise HTTPException(422, "所选项目已移入回收站")
+        if set(papers) - set(group["paper_ids"]) or set(runs) - set(group["run_ids"]):
+            raise HTTPException(422, "所选资料超出该项目范围")
+        if not {"papers", "runs"}.intersection(data.model_fields_set):
+            return group["paper_ids"], group["run_ids"]
+    return papers, runs
 
 
 def collect(data):
     with workspace() as db:
         group = project(db, data.project_id) if data.project_id else None
+        selected, run_ids = selection(data, group)
         all_data = not (group or data.papers or data.runs or data.training_log.strip())
         papers = [
             get_paper(db, r[0])
             for r in db.execute("SELECT id FROM papers WHERE deleted_at IS NULL")
-            if all_data or r[0] in data.papers
+            if all_data or r[0] in selected
         ]
-        runs = [s["id"] for s in store.summaries(db)] if all_data else data.runs
-        results = [item for key in runs for item in measurements(db, key, data.metric)]
+        runs = [s["id"] for s in store.summaries(db)] if all_data else run_ids
+        results = [
+            item
+            for key in runs
+            for item in measure(db, key, data.metric)
+            if not all_data or item["reading"]["epoch"] is not None
+        ]
         docs = db.execute(
             "SELECT id,kind,title,body FROM documents WHERE ? OR project_id=?",
             (all_data, data.project_id),
@@ -129,7 +121,7 @@ def collect(data):
     for key, kind, title, body in docs:
         route = "/knowledge" if kind == "note" else "/reports"
         candidates.extend(chunks(kind, key, title, body, route + f"?id={key}"))
-    if data.papers:
+    if selected:
         # Reserve one result per selected paper before filling the remaining slots.
         ranked = rank(data.question, candidates, len(candidates))
         first = {}
@@ -140,4 +132,4 @@ def collect(data):
         chosen.extend(item for item in ranked if len(chosen) < 8 and item not in chosen)
     else:
         chosen = rank(data.question, candidates, 8)
-    return rank(data.question, results, 8) + chosen
+    return (rank(data.question, results, 8) if all_data else results[:8]) + chosen

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Search, Sparkles, FilePlus } from '@lucide/vue'
+import ComparisonResult from './ComparisonResult.vue'
+import { Search, Sparkles, FilePlus, Trash2 } from '@lucide/vue'
 import Sources from '../knowledge/Sources.vue'
 import MarkdownView from '../knowledge/MarkdownView.vue'
 import { useAssistant } from './useAssistant'
@@ -15,7 +16,10 @@ const {
   runs,
   metric,
   log,
-  history,
+  visibleHistory,
+  visiblePapers,
+  visibleRuns,
+  removeAnalysis,
   current,
   metrics,
   templates,
@@ -30,21 +34,26 @@ const {
     <div class="rf-grid">
       <aside class="rf-stack">
         <h2>研究范围</h2>
-        <select v-model="project" @change="selectProject" aria-label="选择项目">
+        <select v-model="project" :disabled="busy" @change="selectProject" aria-label="选择项目">
           <option :value="null">全部本地资料</option>
           <option v-for="p in list[2]" :value="p.id" :key="p.id">{{ p.name }}</option>
         </select>
         <details>
           <summary>文献 · {{ papers.length }}</summary>
-          <label v-for="p in list[0]" :key="p.id">
+          <label v-for="p in visiblePapers" :key="p.id">
             <input type="checkbox" v-model="papers" :value="p.id" />
             {{ p.title }}
           </label>
         </details>
         <details>
           <summary>实验 · {{ runs.length }}</summary>
-          <label v-for="r in list[1]" :key="r.id">
-            <input type="checkbox" v-model="runs" :value="r.id" />
+          <label v-for="r in visibleRuns" :key="r.id">
+            <input
+              type="checkbox"
+              v-model="runs"
+              :value="r.id"
+              :disabled="runs.length >= 8 && !runs.includes(r.id)"
+            />
             {{ r.name }}
           </label>
         </details>
@@ -52,10 +61,17 @@ const {
           <option value="">自动选择指标</option>
           <option v-for="m in metrics" :key="m">{{ m }}</option>
         </select>
-        <small>勾选文献或实验可限定检索范围。</small>
+        <small>最多对比 8 次实验。按勾选顺序，用第一项减去其余各项。</small>
         <h2>分析记录</h2>
         <div class="rf-stack rf-scroll">
-          <button v-for="h in history" :key="h.id" class="rf-card" @click="current = h">
+          <button
+            v-for="h in visibleHistory"
+            :key="h.id"
+            class="rf-card"
+            :class="{ selected: current?.id === h.id }"
+            :disabled="busy"
+            @click="current = h"
+          >
             {{ h.question }}
             <br />
             <small>{{ h.model }}</small>
@@ -106,12 +122,27 @@ const {
         <template v-if="current">
           <h2>{{ current.question }}</h2>
           <small>{{ current.model }}</small>
-          <MarkdownView :body="current.answer" />
+          <ComparisonResult :item="current" />
+          <small v-if="current.details.checks">
+            已匹配 {{ current.details.checks.references.length }} 个来源编号 · 核对
+            {{ current.details.checks.figures }} 处不同的小数或百分数
+          </small>
+          <details v-if="!current.details.generated && current.details.comparisons?.length">
+            <summary>展开计算过程和原始读数</summary>
+            <MarkdownView :body="current.answer" />
+          </details>
+          <MarkdownView v-else :body="current.answer" />
           <Sources :items="current.evidence" />
-          <button class="btn" @click="report">
-            <FilePlus />
-            转为可编辑报告
-          </button>
+          <div class="rf-actions">
+            <button class="btn" :disabled="busy" @click="report">
+              <FilePlus />
+              转为可编辑报告
+            </button>
+            <button class="text-button" :disabled="busy" @click="removeAnalysis">
+              <Trash2 />
+              删除分析记录
+            </button>
+          </div>
         </template>
       </div>
     </div>

@@ -1,15 +1,9 @@
-import { onMounted, ref, computed } from 'vue'
+import { onMounted, ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { json, errorText } from '../../api/http'
+import { json, request, errorText } from '../../api/http'
 import { send, defaultModel } from '../shared'
-import { blank, collections, type Evidence, type Draft } from '../knowledge/types'
-type Analysis = {
-  id: number
-  question: string
-  answer: string
-  evidence: Evidence[]
-  model: string
-}
+import { blank, collections, type Draft } from '../knowledge/types'
+import type { Analysis } from './types'
 export function useAssistant() {
   const router = useRouter()
   const list = ref<Awaited<ReturnType<typeof collections>>>([[], [], [], []])
@@ -24,11 +18,24 @@ export function useAssistant() {
   const log = ref('')
   const history = ref<Analysis[]>([]),
     current = ref<Analysis>()
+  const selection = computed(() => list.value[2].find((p) => p.id === project.value))
+  const visiblePapers = computed(() =>
+    list.value[0].filter((p) => !selection.value || selection.value.paper_ids.includes(p.id)),
+  )
+  const visibleRuns = computed(() =>
+    list.value[1].filter((r) => !selection.value || selection.value.run_ids.includes(r.id)),
+  )
+  const visibleHistory = computed(() =>
+    history.value.filter((h) => project.value === null || h.project_id === project.value),
+  )
   const metrics = computed(() =>
     Array.from(
       new Set(list.value[1].filter((r) => runs.value.includes(r.id)).flatMap((r) => r.metrics)),
     ),
   )
+  watch(metrics, (fields) => {
+    if (!fields.includes(metric.value)) metric.value = ''
+  })
   const templates = [
     '概括论文的主要贡献、方法与局限，附原文页码。',
     '比较实验的峰值和最终值，检查评估设置差异。',
@@ -37,9 +44,10 @@ export function useAssistant() {
     '比较所选文献，按主题生成带来源编号的综述草稿。',
   ]
   function selectProject() {
-    const selection = list.value[2].find((p) => p.id === project.value)
-    papers.value = selection?.paper_ids.slice() || []
-    runs.value = selection?.run_ids.slice() || []
+    papers.value = selection.value ? visiblePapers.value.map((p) => p.id) : []
+    runs.value = selection.value ? visibleRuns.value.slice(0, 8).map((r) => r.id) : []
+    current.value = undefined
+    log.value = ''
     metric.value = ''
   }
   onMounted(async () => {
@@ -71,6 +79,18 @@ export function useAssistant() {
       busy.value = false
     }
   }
+  async function removeAnalysis() {
+    const item = current.value
+    if (!item || !confirm('删除这条提问和来源记录？已经生成的报告会保留。')) return
+    try {
+      await request('/assistant/' + item.id, { method: 'DELETE' })
+      history.value = history.value.filter((h) => h.id !== item.id)
+      if (current.value?.id === item.id) current.value = undefined
+      error.value = ''
+    } catch (e) {
+      error.value = errorText(e)
+    }
+  }
   async function report() {
     const item = current.value!
     const sources = (kind: string) => [
@@ -84,7 +104,7 @@ export function useAssistant() {
         evidence: item.evidence,
         papers: sources('paper'),
         runs: sources('run'),
-        project_id: project.value,
+        project_id: item.project_id,
       })
       await router.push({ path: '/reports', query: { id: doc.id } })
     } catch (e) {
@@ -102,7 +122,10 @@ export function useAssistant() {
     runs,
     metric,
     log,
-    history,
+    visibleHistory,
+    visiblePapers,
+    visibleRuns,
+    removeAnalysis,
     current,
     metrics,
     templates,
