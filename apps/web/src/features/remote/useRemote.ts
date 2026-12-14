@@ -1,10 +1,13 @@
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import { json, request, errorText } from '../../api/http'
 import { send } from '../shared'
 import { current, follow, type LogView } from './follow'
 import { endpoint, type Profile, type Job, type Sample, type Action } from './types'
 
 export function useRemote() {
+  const route = useRoute()
+  const focusedJob = ref('')
   const servers = ref<Profile[]>([])
   const selected = ref(0)
   const active = computed(() => servers.value.find((item) => item.id === selected.value))
@@ -32,6 +35,7 @@ export function useRemote() {
     }
   }
   async function select(id: number) {
+    focusedJob.value = ''
     history.value = []
     log.value = undefined
     jobs.value = []
@@ -125,7 +129,22 @@ export function useRemote() {
   onMounted(() =>
     execute(async () => {
       servers.value = await json<Profile[]>('/servers')
-      await select(servers.value[0]?.id || 0)
+      const { server, job } = route.query
+      const linked = servers.value.find((s) => String(s.id) === server)
+      await select(linked?.id || servers.value[0]?.id || 0)
+      if (server && !linked) {
+        error.value = '链接中的服务器配置已移除，请核对当前服务器。'
+      } else if (linked && typeof job === 'string') {
+        if (!jobs.value.some((item) => item.id === job)) {
+          error.value = '此服务器没有对应的本地任务记录。'
+          return
+        }
+        focusedJob.value = job
+        await nextTick()
+        const entry = document.getElementById('job-' + job)
+        entry?.focus({ preventScroll: true })
+        entry?.scrollIntoView({ block: 'center' })
+      }
     }),
   )
   return {
@@ -136,6 +155,7 @@ export function useRemote() {
     data,
     history,
     jobs,
+    focusedJob,
     log,
     busy,
     automatic,

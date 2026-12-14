@@ -193,6 +193,8 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 
 ## 服务器与远程训练
 
+[外部进程与网络采样](monitor-api.md)列出按 PID 接入、核对身份、续读日志与移除本地观察记录的接口。
+
 | 方法 | 路径 | 参数与结果 |
 | --- | --- | --- |
 | GET, POST | `/api/servers` | 查询配置或提交 `name, host, username`，`port` 默认 22 |

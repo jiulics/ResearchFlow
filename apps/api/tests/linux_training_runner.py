@@ -12,7 +12,9 @@ from hashlib import sha256
 from pathlib import Path
 
 from researchflow.remote import monitor, provenance, training
+from researchflow.remote.watch_reader import COMMAND
 
+from .linux_external_runner import FILENAME, verify_external_process
 from .remote_loopback import Peer
 
 FIT = b"""import csv
@@ -52,10 +54,12 @@ class UserServices:
         if command == CHECK:
             assert shutil.which("systemd-run")
             return ["systemctl", "--user", "show", "--property=Version"]
+        if command in (COMMAND, monitor.COMMAND):
+            return args
         if args[:2] == ["systemd-run", "--user"]:
             self.validate_launch(args)
         elif args[:2] == ["python3", "-c"]:
-            assert len(args) == 3 and args[2] in (provenance.PROBE, monitor.SAMPLE)
+            assert len(args) == 3 and args[2] == provenance.PROBE
         else:
             assert args[:4] == ["systemctl", "--user", "show", self.unit]
             assert len(args) == 5 and args[4].startswith("--property=")
@@ -63,10 +67,19 @@ class UserServices:
 
     async def __call__(self, process):
         command = self.allowed(process.command)
+        data = None
+        if process.command == COMMAND:
+            data = (await process.stdin.read()).encode()
+            request = json.loads(data)
+            assert request["pid"] == os.getpid() and request["path"] == str(self.root / FILENAME)
         child = await asyncio.create_subprocess_exec(
-            *command, cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            *command,
+            cwd=self.root,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
         )
-        stdout, stderr = await child.communicate()
+        stdout, stderr = await child.communicate(data)
         process.stdout.write(stdout.decode())
         if child.returncode:
             print(stderr.decode())
@@ -126,6 +139,8 @@ def test_user_training(client, tmp_path, monkeypatch):
         host.register(client, monkeypatch, real_agent=True)
         sample = client.post("/api/servers/1/sample")
         assert sample.status_code == 200 and sample.json()["memory"]["total"] > 0
+        assert sample.json()["network_seconds"] > 0 and isinstance(sample.json()["network"], list)
+        verify_external_process(client, root)
         config = {"name": "Synthetic CPU", "template": "python", "entry": "fit.py"}
         submit = client.post(
             JOBS,

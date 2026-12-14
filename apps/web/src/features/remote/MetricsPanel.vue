@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ResourceChart from './ResourceChart.vue'
+import NetworkRates from './NetworkRates.vue'
 import { computed } from 'vue'
 import { Activity, Cpu, HardDrive, MemoryStick, Microchip } from '@lucide/vue'
 import type { Sample, Usage } from './types'
@@ -62,6 +63,7 @@ const cards = computed(() => [
     <p v-if="data && !data.gpus.length" class="footnote">
       未读取到 GPU 信息，请确认已安装 NVIDIA 驱动且能使用 nvidia-smi。
     </p>
+    <NetworkRates :history="history" />
     <ResourceChart :history="history" />
   </section>
 </template>

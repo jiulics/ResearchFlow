@@ -9,6 +9,7 @@ import { stages, type Action, type Job } from './types'
 const props = defineProps<{
   serverId: number
   jobs: Job[]
+  focusedJob: string
   busy: boolean
   log?: LogView
 }>()
@@ -57,7 +58,14 @@ onBeforeUnmount(() => window.clearInterval(timer))
     <p v-if="!jobs.length" class="footnote">
       这里显示由本工作台提交的任务。刷新状态和查看日志时会连接对应服务器。
     </p>
-    <article class="job stack" v-for="job in jobs" :key="job.id">
+    <article
+      class="job stack"
+      v-for="job in jobs"
+      :key="job.id"
+      :id="'job-' + job.id"
+      :aria-current="focusedJob === job.id ? 'true' : undefined"
+      tabindex="-1"
+    >
       <div class="section-head">
         <h3>
           {{ job.name }}
@@ -106,3 +114,11 @@ onBeforeUnmount(() => window.clearInterval(timer))
     </article>
   </section>
 </template>
+
+<style scoped>
+.job[aria-current='true'] {
+  border-top-color: var(--blue);
+  box-shadow: inset 3px 0 var(--blue);
+  padding-left: 14px;
+}
+</style>

@@ -9,9 +9,11 @@ from pydantic import ValidationError
 from . import follow, history, monitor, results, store, sync, training, transport, verify
 from .models import Confirmation, Server, Training, uploads
 from .training_draft import router as draft_router
+from .watch_routes import router as watch_router
 
 router = APIRouter(prefix="/api/servers", tags=["Linux servers"])
 router.include_router(draft_router)
+router.include_router(watch_router)
 
 
 @router.get("")

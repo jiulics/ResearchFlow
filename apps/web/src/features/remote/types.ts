@@ -9,6 +9,12 @@ export type Card = {
 }
 export type Sample = {
   sampled_at: string
+  network?: {
+    name: string
+    rx_bytes_per_second: number | null
+    tx_bytes_per_second: number | null
+  }[]
+  network_seconds?: number
   cpu: number | null
   memory: Usage
   disk: Usage

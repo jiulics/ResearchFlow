@@ -15,6 +15,28 @@ def counters():
         fields = list(map(int, f.readline().split()[1:9]))
     return sum(fields), sum(fields[3:5])
 
+def interfaces():
+    try:
+        with open('/proc/net/dev') as f:
+            lines = f.readlines()[2:]
+    except OSError:
+        return {}
+    result = {}
+    for line in lines:
+        name, _, row = line.partition(':')
+        data = row.split()
+        if name.strip() != 'lo' and len(data) >= 9 and data[0].isdigit() and data[8].isdigit():
+            result[name.strip()] = (int(data[0]), int(data[8]))
+    return result
+
+def network(before, after, seconds):
+    def per_second(old, new):
+        return round((new-old)/seconds, 1) if seconds > 0 and new >= old else None
+    return [{'name':name,
+             'rx_bytes_per_second':per_second(before[name][0], after[name][0]),
+             'tx_bytes_per_second':per_second(before[name][1], after[name][1])}
+            for name in sorted(before.keys() & after.keys())]
+
 def gpus():
     fields = 'index,name,utilization.gpu,memory.used,memory.total'
     try:
@@ -32,19 +54,27 @@ def gpus():
     return cards
 
 start, idle = counters()
+prior = interfaces()
+begin = time.monotonic()
 time.sleep(0.25)
+current = interfaces()
+seconds = time.monotonic()-begin
 end, idle_end = counters()
 cpu = round(100*(1-(idle_end-idle)/(end-start)),1) if end>start else None
 with open('/proc/meminfo') as f:
     mem = {line.split(':')[0]: int(line.split()[1]) for line in f}
 disk = shutil.disk_usage(os.path.expanduser('~'))
-print(json.dumps({'cpu':cpu, 'memory':{'used':mem['MemTotal']-mem['MemAvailable'],
+print(json.dumps({'cpu':cpu, 'network':network(prior, current, seconds),
+    'network_seconds':seconds, 'memory':{'used':mem['MemTotal']-mem['MemAvailable'],
     'total':mem['MemTotal']},'disk':{'used':disk.used,'total':disk.total},'gpus':gpus()}))
 """
 
 
+COMMAND = shlex.join(["python3", "-I", "-B", "-S", "-c", SAMPLE])
+
+
 async def sample(connection) -> dict:
-    result = await connection.run(shlex.join(["python3", "-c", SAMPLE]), timeout=10)
+    result = await connection.run(COMMAND, timeout=10)
     if result.exit_status:
         raise HTTPException(502, "无法读取指标，请确认系统为 Linux 且安装了 Python 3")
     try:

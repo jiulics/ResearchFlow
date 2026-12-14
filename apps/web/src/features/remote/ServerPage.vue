@@ -4,6 +4,7 @@ import { useRemote } from './useRemote'
 import { endpoint } from './types'
 import ServerForm from './ServerForm.vue'
 import MetricsPanel from './MetricsPanel.vue'
+import WatchPanel from './external/WatchPanel.vue'
 import JobList from './JobList.vue'
 import TrainingForm from './TrainingForm.vue'
 import './remote.css'
@@ -15,6 +16,7 @@ const {
   data,
   history,
   jobs,
+  focusedJob,
   log,
   busy,
   automatic,
@@ -36,7 +38,7 @@ function addServer() {
     <header class="page-heading">
       <div>
         <h1>服务器</h1>
-        <p>查看 Linux 主机资源，管理从本工作台提交的训练。</p>
+        <p>查看 Linux 主机资源，跟踪已有进程，管理本工作台提交的训练。</p>
       </div>
       <button
         v-if="!creating && servers.length"
@@ -92,7 +94,8 @@ function addServer() {
             </button>
           </div>
         </section>
-        <MetricsPanel :data="data" :history="history" />
+        <MetricsPanel :key="'metrics-' + active.id" :data="data" :history="history" />
+        <WatchPanel :key="'observe-' + active.id" :server-id="active.id" />
         <TrainingForm
           :jobs="jobs"
           :profile="active"
@@ -103,6 +106,7 @@ function addServer() {
         <JobList
           :key="active.id"
           :server-id="active.id"
+          :focused-job="focusedJob"
           :jobs="jobs"
           :busy="busy"
           :log="log"

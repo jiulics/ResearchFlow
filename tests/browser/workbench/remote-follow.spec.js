@@ -93,3 +93,30 @@ test('核对远端提交快照并查看回传来源', async ({ page }) => {
   const workspace = page.locator('.remote-workspace')
   expect(await workspace.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
 })
+
+test('项目链接定位已配置服务器的本地训练记录，打开时无 SSH 请求', async ({ page }) => {
+  const requests = []
+  await page.route('**/api/servers**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    requests.push([request.method(), path])
+    if (path === '/api/servers') {
+      const profile = { username: 'demo', port: 22, host: '127.0.0.1' }
+      return route.fulfill({ json: [
+        { ...profile, id: 1, name: 'First' },
+        { ...profile, id: 2, name: 'Second' },
+      ] })
+    }
+    return route.fulfill({ json: path.endsWith('/jobs') ? [job] : [] })
+  })
+  await page.goto('/#/servers?server=2&job=' + job.id)
+  await expect(page.getByLabel('当前服务器')).toHaveValue('2')
+  const selected = page.locator('article.job[aria-current="true"]')
+  await expect(selected).toContainText(job.name)
+  await expect(selected).toBeInViewport()
+  expect(requests).toEqual([
+    ['GET', '/api/servers'],
+    ['GET', '/api/servers/2/jobs'],
+    ['GET', '/api/servers/2/samples'],
+  ])
+})
