@@ -6,14 +6,15 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from ..store import NotFound
+from . import document_catalog, document_links
 from . import document_history as history
-from . import document_links
 from .database import workspace
 from .output import attachment
 from .reporting import pdf, word
 from .reporting.structure import embed_markdown
 
 router = APIRouter(prefix="/api/documents")
+router.include_router(document_catalog.router)
 router.include_router(document_links.router)
 Kind = Literal["note", "report"]
 Format = Literal["pdf", "md", "docx"]

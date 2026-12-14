@@ -2,12 +2,12 @@ import { onMounted, ref, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { json, request, errorText } from '../../api/http'
 import { send, defaultModel } from '../shared'
-import { blank, collections, type Draft } from '../knowledge/types'
+import { blank, collections, emptyCollections, type Draft } from '../knowledge/types'
 import type { Analysis } from './types'
 export function useAssistant() {
   const router = useRouter()
   const route = useRoute()
-  const list = ref<Awaited<ReturnType<typeof collections>>>([[], [], [], []])
+  const list = ref(emptyCollections())
   const model = ref(defaultModel()),
     question = ref(''),
     error = ref(''),
@@ -19,19 +19,16 @@ export function useAssistant() {
   const log = ref('')
   const history = ref<Analysis[]>([]),
     current = ref<Analysis>()
-  const selection = computed(() => list.value[2].find((p) => p.id === project.value))
-  const visiblePapers = computed(() =>
-    list.value[0].filter((p) => !selection.value || selection.value.paper_ids.includes(p.id)),
-  )
+  const selection = computed(() => list.value.projects.find((p) => p.id === project.value))
   const visibleRuns = computed(() =>
-    list.value[1].filter((r) => !selection.value || selection.value.run_ids.includes(r.id)),
+    list.value.runs.filter((r) => !selection.value || selection.value.run_ids.includes(r.id)),
   )
   const visibleHistory = computed(() =>
     history.value.filter((h) => project.value === null || h.project_id === project.value),
   )
   const metrics = computed(() =>
     Array.from(
-      new Set(list.value[1].filter((r) => runs.value.includes(r.id)).flatMap((r) => r.metrics)),
+      new Set(list.value.runs.filter((r) => runs.value.includes(r.id)).flatMap((r) => r.metrics)),
     ),
   )
   watch(metrics, (fields) => {
@@ -45,7 +42,7 @@ export function useAssistant() {
     '比较所选文献，按主题生成带来源编号的综述草稿。',
   ]
   function selectProject() {
-    papers.value = selection.value ? visiblePapers.value.map((p) => p.id) : []
+    papers.value = selection.value ? [...selection.value.paper_ids] : []
     runs.value = selection.value ? visibleRuns.value.slice(0, 8).map((r) => r.id) : []
     current.value = undefined
     log.value = ''
@@ -133,7 +130,6 @@ export function useAssistant() {
     metric,
     log,
     visibleHistory,
-    visiblePapers,
     visibleRuns,
     removeAnalysis,
     current,

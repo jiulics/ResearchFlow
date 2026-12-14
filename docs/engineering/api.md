@@ -185,6 +185,8 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | GET, POST | `/api/assistant` | 查询最近 100 条记录，或提交 `question`，可选 `project_id, papers, runs, metric, training_log`。默认本地检索，`generate=true` 将问题和编号证据交给配置的模型。返回回答、`evidence`、原项目 `project_id` 和 `details`。`comparisons` 保存最多 8 次实验的最终轮差值和条件差异，`checks` 记录模型回答的引用编号及数字核对提示 |
 | DELETE | `/api/assistant/{key}` | 删除一条分析及其引用快照，保留已保存的报告 |
 | GET, POST | `/api/documents` | 按 `kind, project_id` 查询。创建需 `kind`（`note` 或 `report`）和 `title`，可选 `body, project_id, papers, runs, tags, evidence` |
+| GET | `/api/documents/catalog` | 按 `kind` 分页列出笔记或报告摘要，每页 20 项。支持正文与标题关键词 `q`、`tag_id`、`project_id`、`page`。可选 `focus=0` 附上当页第一篇的正文，正整数则指向指定 ID，同类型之外或记录已删除时 `active` 为空 |
+| POST | `/api/documents/references` | 传入所选文献 `ids`，按第一次出现的顺序生成参考文献条目。已合并或删除的文献返回 409 |
 | GET | `/api/documents/sources` | 以 `kind=note` 或 `job` 查找可引用的本地笔记与任务，支持 `q, page, project_id, exclude_id`，每页 8 项摘要 |
 | GET, POST | `/api/documents/sources/notes/{key}/{version}` | GET 读取指定版本的正文、标题和快照摘要。POST 提交 `start, end, sha256`，按 Unicode 码点取左闭右开范围内的原文，最多 4,000 字，返回含版本定位的证据 |
 | GET | `/api/documents/sources/jobs/{job_id}` | 读取本地任务名称、编号、记录状态和已有代码版本标识并生成引用。无远程请求 |

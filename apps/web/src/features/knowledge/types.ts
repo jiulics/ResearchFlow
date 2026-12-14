@@ -1,4 +1,4 @@
-import type { Paper, Project, Tag } from '../../types/library'
+import type { Project, Tag } from '../../types/library'
 import type { Run } from '../../types/experiment'
 import { json } from '../../api/http'
 export type Evidence = { label: string; text: string; path: string; kind: string; id: number }
@@ -41,13 +41,19 @@ export const blank = (kind: Kind): Draft => ({
   tags: [],
   evidence: [],
 })
-export const collections = () =>
-  Promise.all([
-    json<Paper[]>('/papers'),
+export const emptyCollections = () => ({
+  runs: [] as Run[],
+  projects: [] as Project[],
+  tags: [] as Tag[],
+})
+export async function collections() {
+  const [runs, projects, tags] = await Promise.all([
     json<Run[]>('/runs'),
     json<Project[]>('/projects'),
     json<Tag[]>('/tags'),
   ])
+  return { runs, projects, tags }
+}
 export const templates: Record<string, string> = {
   文献对比: '## 研究方法\n\n## 数据集与评价指标\n\n## 实验条件\n\n## 可比性与差异\n',
   研究方案: '## 研究背景\n\n## 研究假设\n\n## 技术路线\n\n## 验证方法\n',

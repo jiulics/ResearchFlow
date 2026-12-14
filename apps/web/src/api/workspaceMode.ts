@@ -10,6 +10,12 @@ function scoped(storage: () => Storage) {
     getItem: (key: string) => storage().getItem(prefix + key),
     setItem: (key: string, value: string) => storage().setItem(prefix + key, value),
     removeItem: (key: string) => storage().removeItem(prefix + key),
+    clearPrefix: (group: string) => {
+      const target = storage()
+      for (const key of Object.keys(target)) {
+        if (key.startsWith(prefix + group)) target.removeItem(key)
+      }
+    },
   }
 }
 

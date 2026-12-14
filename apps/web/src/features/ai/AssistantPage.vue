@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ComparisonResult from './ComparisonResult.vue'
 import { Search, Sparkles, FilePlus, Trash2 } from '@lucide/vue'
+import PaperChooser from '../knowledge/PaperChooser.vue'
 import Sources from '../knowledge/Sources.vue'
 import MarkdownView from '../knowledge/MarkdownView.vue'
 import { useAssistant } from './useAssistant'
@@ -17,7 +18,6 @@ const {
   metric,
   log,
   visibleHistory,
-  visiblePapers,
   visibleRuns,
   removeAnalysis,
   current,
@@ -36,15 +36,9 @@ const {
         <h2>研究范围</h2>
         <select v-model="project" :disabled="busy" @change="selectProject" aria-label="选择项目">
           <option :value="null">全部本地资料</option>
-          <option v-for="p in list[2]" :value="p.id" :key="p.id">{{ p.name }}</option>
+          <option v-for="p in list.projects" :value="p.id" :key="p.id">{{ p.name }}</option>
         </select>
-        <details>
-          <summary>文献 · {{ papers.length }}</summary>
-          <label v-for="p in visiblePapers" :key="p.id">
-            <input type="checkbox" v-model="papers" :value="p.id" />
-            {{ p.title }}
-          </label>
-        </details>
+        <PaperChooser v-model="papers" :project="project" label="文献" :disabled="busy" />
         <details>
           <summary>实验 · {{ runs.length }}</summary>
           <label v-for="r in visibleRuns" :key="r.id">

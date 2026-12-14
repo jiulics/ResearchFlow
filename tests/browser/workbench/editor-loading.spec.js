@@ -6,7 +6,7 @@ test('the editor accepts input only after initial load and after the saved recei
 }) => {
   let unblock
   let gate = new Promise((resolve) => (unblock = resolve))
-  await page.route('**/api/documents?kind=report', async (route) => {
+  await page.route('**/api/documents/catalog?kind=report**', async (route) => {
     await gate
     await route.continue()
   })

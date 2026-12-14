@@ -16,32 +16,48 @@ function readCache(key: string): CachedDraft | undefined {
   }
 }
 
-export function useDraft(kind: Kind, items: Ref<Draft[]>, status: Ref<string>) {
+export function useDraft(kind: Kind, status: Ref<string>) {
   const key = 'rf.draft.' + kind
+  const cache = readCache(key)
+  const entry = (id?: number) => key + '.' + (id ?? 'new')
   const draft = ref(blank(kind))
+  const latest = ref<Draft>()
   const baseline = ref('')
-  const latest = computed(() => items.value.find((item) => item.id === draft.value.id))
   const dirty = computed(() => !!baseline.value && JSON.stringify(draft.value) !== baseline.value)
   const stale = computed(() => !!draft.value.id && latest.value?.version !== draft.value.version)
 
-  function setDraft(item: Draft) {
-    baseline.value = JSON.stringify(item)
-    draft.value = JSON.parse(baseline.value)
+  function persist(id: number | undefined, value?: Draft) {
+    try {
+      if (value) tabStorage.setItem(entry(id), JSON.stringify(value))
+      else tabStorage.removeItem(entry(id))
+      return true
+    } catch {
+      status.value = '本页无法暂存草稿，请及时保存。'
+      return false
+    }
   }
 
-  function resume(requestedId: number) {
-    const cached = readCache(key)
-    const requested = items.value.find((item) => item.id === requestedId)
-    const previous = items.value.find((item) => item.id === cached?.id)
-    const current = requested || previous || items.value[0]
-    const resume = cached?.unsaved
-    if (resume && resume.kind === kind && (!requested || requested.id === resume.id)) {
-      setDraft(previous || blank(kind))
-      if (resume.id && !resume.version) resume.version = 1
-      draft.value = resume
+  // Earlier sessions cached one full draft at the cursor key. Preserve it before a deep link.
+  const migrated = !cache?.unsaved || persist(cache.id, cache.unsaved)
+
+  function setDraft(item: Draft, recover = false) {
+    if (dirty.value) persist(draft.value.id)
+    latest.value = item.id ? item : undefined
+    baseline.value = JSON.stringify(item)
+    const pending = recover ? readCache(entry(item.id))?.unsaved : undefined
+    draft.value = pending?.kind === kind ? pending : JSON.parse(baseline.value)
+  }
+
+  function resume(item: Draft | null, requestedId: number) {
+    const pending = readCache(entry(requestedId || cache?.id))?.unsaved ?? cache?.unsaved
+    if (pending?.kind === kind && (!requestedId || requestedId === pending.id)) {
+      setDraft(item && pending.id === item.id ? item : blank(kind))
+      if (pending.id && !pending.version) pending.version = 1
+      draft.value = pending
       return
     }
-    setDraft(current || blank(kind))
+    setDraft(item || blank(kind))
+    if (!item && requestedId) status.value = '未找到此文档，请核对来源。'
   }
 
   watch(
@@ -49,14 +65,13 @@ export function useDraft(kind: Kind, items: Ref<Draft[]>, status: Ref<string>) {
     (value) => {
       if (!baseline.value) return
       try {
-        const cache = { id: value.id, unsaved: dirty.value ? value : undefined }
-        tabStorage.setItem(key, JSON.stringify(cache))
+        if (persist(value.id, dirty.value ? value : undefined) && migrated)
+          tabStorage.setItem(key, JSON.stringify({ id: value.id }))
       } catch {
         if (dirty.value) status.value = '本页无法暂存草稿，请及时保存。'
       }
     },
     { deep: true },
   )
-
-  return { draft, dirty, stale, latest, setDraft, resume }
+  return { draft, dirty, stale, latest, setDraft, resume, cachedId: cache?.id }
 }

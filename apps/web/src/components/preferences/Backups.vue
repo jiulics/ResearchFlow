@@ -32,8 +32,7 @@ async function refresh(action?: () => Promise<unknown>) {
 }
 function restored(previous: string) {
   viewStorage.removeItem('researchflow.view.v1')
-  tabStorage.removeItem('rf.draft.note')
-  tabStorage.removeItem('rf.draft.report')
+  tabStorage.clearPrefix('rf.draft.')
   tabStorage.setItem('rf.backup.recovery', previous)
   location.reload()
 }

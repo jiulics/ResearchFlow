@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Save, Plus, Download, Trash2, History } from '@lucide/vue'
+import { Save, Download, Trash2, History } from '@lucide/vue'
+import DocumentList from './DocumentList.vue'
+import PaperChooser from './PaperChooser.vue'
 import DocumentHistory from './DocumentHistory.vue'
 import CitationTools from './citations/CitationTools.vue'
 import { templates, type Kind } from './types'
@@ -23,11 +25,12 @@ const {
   refresh,
   draft,
   list,
-  search,
+  catalog,
+  open,
+  load,
   mode,
   status,
   format,
-  matches,
   links,
   select,
   save,
@@ -39,26 +42,16 @@ const {
   <section class="rf-stack">
     <h1>{{ report ? '成果中心' : '知识笔记' }}</h1>
     <fieldset class="rf-grid" :disabled="busy" :aria-busy="busy">
-      <aside class="rf-stack">
-        <button class="btn primary" @click="select()">
-          <Plus />
-          新建{{ label }}
-        </button>
-        <input v-model="search" :placeholder="'搜索' + label" />
-        <div class="rf-stack rf-scroll">
-          <button
-            v-for="item in matches"
-            :key="item.id"
-            class="rf-card"
-            :class="{ selected: item.id === draft.id }"
-            @click="select(item)"
-          >
-            <strong>{{ item.title }}</strong>
-            <br />
-            <small>{{ item.body.slice(0, 55) }}</small>
-          </button>
-        </div>
-      </aside>
+      <DocumentList
+        v-model="catalog"
+        :projects="list.projects"
+        :tags="list.tags"
+        :active="draft.id"
+        :label="label"
+        @create="select(undefined, false, true)"
+        @open="open"
+        @page="load"
+      />
       <div class="rf-stack panel">
         <div class="rf-actions">
           <button
@@ -72,7 +65,7 @@ const {
           </button>
           <select aria-label="所属项目" v-model="draft.project_id">
             <option :value="null">独立文档</option>
-            <option v-for="p in list[2]" :key="p.id" :value="p.id">{{ p.name }}</option>
+            <option v-for="p in list.projects" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
           <button class="btn" :disabled="stale" @click="save()">
             <Save />
@@ -126,6 +119,9 @@ const {
           />
           <MediaLibrary v-model="draft" />
           <CitationTools v-model="draft" :editor="editor" />
+          <PaperChooser v-model="draft.papers" label="关联文献">
+            <button class="btn" @click="references">插入参考文献</button>
+          </PaperChooser>
           <details v-for="link in links" :key="link.field">
             <summary>关联{{ link.label }} · {{ draft[link.field].length }}</summary>
             <div class="rf-actions">
@@ -134,13 +130,6 @@ const {
                 {{ item.name }}
               </label>
             </div>
-            <button
-              v-if="link.field === 'papers' && draft.papers.length"
-              class="btn"
-              @click="references"
-            >
-              插入参考文献
-            </button>
           </details>
         </template>
         <template v-else>
