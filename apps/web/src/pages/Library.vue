@@ -13,11 +13,12 @@ import PaperEditor from '../components/papers/PaperEditor.vue'
 import PaperFiles from '../components/papers/PaperFiles.vue'
 import LibrarySidebar from '../components/papers/LibrarySidebar.vue'
 import ImportPapers from '../components/papers/ImportPapers.vue'
+import PaperSearch from '../components/papers/PaperSearch.vue'
 import PaperList from '../components/papers/PaperList.vue'
 
 const db = useCatalog()
 const route = useRoute()
-const { search, order, view, project, folder, tag, deleted, navigate, apply, filtered } =
+const { filters, view, project, folder, tag, deleted, navigate, apply, filtered } =
   usePaperFilters()
 const editor = ref<Paper | null>()
 const details = ref<number>()
@@ -96,12 +97,13 @@ onMounted(async () => {
   <div class="library-layout">
     <LibrarySidebar
       :view="view"
+      :tags="filters.tags"
       :project="project"
       :folder="folder"
       :tag="tag"
       @navigate="navigate"
     >
-      <SmartCollections :filters="{ search, order, view, project, folder, tag }" @apply="apply" />
+      <SmartCollections :filters="filters" @apply="apply" />
     </LibrarySidebar>
     <section class="panel paper-panel">
       <div v-if="view === 'inbox'" class="section-head inbox-tools">
@@ -111,20 +113,7 @@ onMounted(async () => {
           同步扩展收藏
         </button>
       </div>
-      <div class="tools-row library-tools">
-        <input
-          id="paper-search"
-          v-model="search"
-          type="search"
-          aria-label="搜索文献"
-          placeholder="搜索标题、作者、DOI、摘要与笔记"
-        />
-        <select v-model="order" aria-label="排序">
-          <option value="recent">最近更新</option>
-          <option value="year">年份降序</option>
-          <option value="title">按标题</option>
-        </select>
-      </div>
+      <PaperSearch :filters="filters" @apply="apply" />
       <div class="section-head paper-export">
         <small>{{ filtered.length }} 篇文献</small>
         <div class="tools-row" v-if="!deleted">

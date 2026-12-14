@@ -18,7 +18,13 @@ import { folderTree } from '../../utils/folders'
 import { useCatalog } from '../../stores/catalog'
 import CollectionEditor from './CollectionEditor.vue'
 
-const props = defineProps<{ view: string; project?: number; tag?: number; folder?: number }>()
+const props = defineProps<{
+  view: string
+  project?: number
+  tag?: number
+  tags?: number[]
+  folder?: number
+}>()
 const emit = defineEmits<{ navigate: [query?: LocationQueryRaw] }>()
 const db = useCatalog()
 const editor = ref<{ kind: CollectionKind; id?: number }>()
@@ -60,7 +66,7 @@ const groups = computed(() => [
         v-for="s in sections"
         :key="s.key"
         :data-view="s.key"
-        :aria-pressed="!project && !tag && !folder && s.key === view"
+        :aria-pressed="!project && !tag && !tags?.length && !folder && s.key === view"
         @click="emit('navigate', s.key === 'all' ? {} : { view: s.key })"
       >
         <component :is="s.icon" />
@@ -99,7 +105,9 @@ const groups = computed(() => [
         <div v-for="item in group.items" :key="item.id" class="category-link">
           <button
             :title="item.name"
-            :aria-pressed="group.active === item.id"
+            :aria-pressed="
+              Boolean(group.active === item.id || (group.key === 'tag' && tags?.includes(item.id)))
+            "
             @click="emit('navigate', { [group.key]: item.id })"
           >
             <i

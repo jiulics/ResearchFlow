@@ -4,6 +4,7 @@ import { Bookmark, Plus, X } from '@lucide/vue'
 import { errorText, json, request } from '../../api/http'
 import { send } from '../../features/shared'
 import { useCatalog } from '../../stores/catalog'
+import { canonicalFilters, selectedTags } from '../../utils/paperFilters'
 import type { LibraryFilters } from '../../types/library'
 import EditorDialog from '../dialogs/EditorDialog.vue'
 
@@ -15,14 +16,10 @@ const views = ref<Collection[]>([])
 const name = ref('')
 const editing = ref(false)
 const error = ref('')
-const active = computed(
-  () =>
-    views.value.find((item) =>
-      (Object.keys(props.filters) as (keyof LibraryFilters)[]).every(
-        (k) => item.filters[k] === props.filters[k],
-      ),
-    )?.id,
-)
+const active = computed(() => {
+  const key = JSON.stringify(canonicalFilters(props.filters))
+  return views.value.find((item) => JSON.stringify(canonicalFilters(item.filters)) === key)?.id
+})
 const endpoint = '/papers/collections'
 
 onMounted(async () => {
@@ -37,7 +34,7 @@ function apply(f: LibraryFilters) {
   if (
     (f.project && !db.projects.some((p) => p.id === f.project)) ||
     (f.folder && !db.folders.some((t) => t.id === f.folder)) ||
-    (f.tag && !db.tags.some((t) => t.id === f.tag))
+    selectedTags(f).some((id) => !db.tags.some((t) => t.id === id))
   ) {
     error.value = '关联项目或分类已移除，请重新保存筛选条件。'
     return
@@ -100,6 +97,6 @@ async function remove(item: Collection) {
         placeholder="例如 近期待读论文"
       />
     </label>
-    <p class="footnote">保存当前分类、检索词和排序。新导入的匹配文献也会显示在这里。</p>
+    <p class="footnote">保存全部筛选条件、关键词与排序。新导入的匹配文献会自动加入。</p>
   </EditorDialog>
 </template>

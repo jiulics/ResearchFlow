@@ -5,7 +5,7 @@ from sqlite3 import IntegrityError
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from ..store import database
 from ..workspace.links import now, require
@@ -24,6 +24,17 @@ class Filters(BaseModel):
     project: Key | None = None
     folder: Key | None = None
     tag: Key | None = None
+    tags: list[Key] | None = Field(None, max_length=1000)
+    author: str | None = Field(None, max_length=500)
+    year_from: int | None = Field(None, ge=1, le=9999)
+    year_to: int | None = Field(None, ge=1, le=9999)
+    status: Literal["unread", "reading", "read"] | None = None
+
+    @model_validator(mode="after")
+    def chronological(self):
+        if self.year_from and self.year_to and self.year_from > self.year_to:
+            raise ValueError("起始年份应早于或等于结束年份")
+        return self
 
 
 class Collection(BaseModel):
@@ -57,6 +68,8 @@ def save_collection(body: Collection) -> dict:
         for target in ("project", "folder", "tag"):
             if target in filters:
                 require(db, target + "s", filters[target])
+        for key in set(body.filters.tags or []):
+            require(db, "tags", key)
         try:
             key = db.execute(
                 """INSERT INTO smart_collections (name,filters,created_at)

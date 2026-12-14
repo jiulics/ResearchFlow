@@ -1,0 +1,91 @@
+#paper-filters {
+  padding-inline: 12px;
+}
+#paper-filters span {
+  color: var(--blue);
+  background: var(--tint);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+.paper-filter-chips,
+.filter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+}
+.paper-filter-chips button:not(.text-button),
+.filter-tags label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  max-width: 100%;
+  font-size: 13px;
+  border-radius: 7px;
+  background: var(--tint);
+  color: var(--blue);
+  cursor: pointer;
+}
+.paper-filter-chips span,
+.filter-tags label {
+  overflow-wrap: anywhere;
+}
+.paper-filter-chips svg {
+  width: 14px;
+  height: 14px;
+}
+.paper-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  font-size: 14px;
+}
+.paper-filter-fields .wide {
+  grid-column: 1/-1;
+}
+.paper-filter-fields select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+.filter-tags {
+  max-height: 160px;
+  overflow: auto;
+  padding: 3px;
+}
+.filter-tags label {
+  background: var(--soft);
+  color: var(--body);
+  border: 1px solid var(--edge);
+  font-weight: 500;
+}
+.filter-tags label:has(:checked) {
+  background: var(--tint);
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.filter-tags input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin: 0;
+}
+.filter-tags .color-dot {
+  margin: 0;
+}
+.filter-reset {
+  margin-right: auto;
+}
+@media (max-width: 420px) {
+  .paper-filter-fields {
+    gap: 11px;
+  }
+  .paper-filter-fields label:nth-child(-n + 2) {
+    grid-column: 1/-1;
+  }
+  .paper-filter-fields :is(input, select) {
+    padding-inline: 6px;
+  }
+}

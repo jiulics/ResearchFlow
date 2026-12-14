@@ -67,4 +67,9 @@ export type LibraryFilters = {
   project?: number
   folder?: number
   tag?: number
+  tags?: number[]
+  author?: string
+  year_from?: number
+  year_to?: number
+  status?: Paper['status']
 }
