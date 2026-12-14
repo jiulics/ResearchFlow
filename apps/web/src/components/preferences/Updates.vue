@@ -1,121 +1,123 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { RefreshCw } from '@lucide/vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RefreshCw, Package } from '@lucide/vue'
 import { json, errorText } from '../../api/http'
+import ReleaseField from './ReleaseField.vue'
+import InstallerChecksum from './InstallerChecksum.vue'
 
-type Release = {
-  current: string
-  release_url: string
-  latest?: string | null
-  available?: boolean
+type Version = { current: string; release_url: string }
+type Release = Version & {
+  latest: string | null
+  available: boolean
+  prerelease?: boolean
   installer?: string | null
   sha256?: string | null
+  missing_installer?: string
 }
+
+const local = ref<Version>()
 const release = ref<Release>()
-const status = ref('')
-const busy = ref(false)
-const checksum = ref('')
-const comparison = ref('')
-const file = ref<HTMLInputElement>()
+const displayed = computed(() => release.value ?? local.value)
+const previews = ref(false)
+const error = ref('')
+const checking = ref(false)
+let generation = 0
 
-async function load(check = false) {
-  busy.value = true
-  status.value = ''
-  comparison.value = ''
-  checksum.value = ''
-  if (file.value) file.value.value = ''
+onMounted(async () => {
   try {
-    release.value = check
-      ? await json<Release>('/updates/check', {
-          method: 'POST',
-          body: '{}',
-          headers: { 'Content-Type': 'application/json' },
-        })
-      : await json<Release>('/updates')
-    if (check) {
-      const { latest, available } = release.value
-      if (!latest) status.value = '尚未找到公开正式版。'
-      else
-        status.value = available ? '发现新版本 v' + latest : '当前版本已不低于最新正式版 v' + latest
-    }
-  } catch (error) {
-    status.value = errorText(error)
-    if (check && release.value)
-      release.value = {
-        current: release.value.current,
-        release_url: 'https://github.com/jiulics/ResearchFlow/releases',
-      }
+    local.value = await json<Version>('/updates')
+  } catch (reason) {
+    if (!generation) error.value = errorText(reason)
+  }
+})
+
+function reset() {
+  generation++
+  release.value = undefined
+  error.value = ''
+  checking.value = false
+}
+
+watch(previews, reset)
+
+async function check() {
+  reset()
+  const request = generation
+  checking.value = true
+  try {
+    const result = await json<Release>('/updates/check', {
+      method: 'POST',
+      body: JSON.stringify(previews.value ? { include_prereleases: true } : {}),
+      headers: { 'Content-Type': 'application/json' },
+    })
+    if (request === generation) release.value = result
+  } catch (reason) {
+    if (request === generation) error.value = errorText(reason)
   } finally {
-    busy.value = false
+    if (request === generation) checking.value = false
   }
 }
-onMounted(() => load())
 
-async function verify() {
-  const installer = file.value?.files?.[0]
-  checksum.value = ''
-  comparison.value = ''
-  if (!installer) return
-  if (installer.size > 512 * 1024 * 1024) {
-    comparison.value = '文件大于 512 MiB，请改用 PowerShell 校验。'
-    return
-  }
-  busy.value = true
-  comparison.value = '正在本机计算 SHA-256…'
-  try {
-    const digest = await crypto.subtle.digest('SHA-256', await installer.arrayBuffer())
-    checksum.value = Array.from(new Uint8Array(digest), (byte) =>
-      byte.toString(16).padStart(2, '0'),
-    ).join('')
-    comparison.value =
-      checksum.value === release.value?.sha256
-        ? 'SHA-256 一致。请确认发布来源后再运行安装包。'
-        : 'SHA-256 不一致，请勿运行该文件。'
-  } catch {
-    comparison.value = '本机校验失败，请用 PowerShell 校验。'
-  } finally {
-    busy.value = false
-  }
-}
+const status = computed(() => {
+  if (checking.value) return '正在查询 GitHub 发布记录…'
+  if (!release.value) return ''
+  const { current, latest, available, installer } = release.value
+  if (!latest)
+    return previews.value
+      ? '尚未找到公开版本。'
+      : '尚未找到公开正式版。可勾选「包含预览版」后再次检查。'
+  if (!installer) return 'v' + latest + ' 暂无 Windows x64 安装包。'
+  if (available) return '发现新版本 v' + latest
+  return current === latest ? '已是最新版本 v' + latest : '本机版本较新，公开版本为 v' + latest
+})
 </script>
 
 <template>
   <section class="panel settings-panel update-settings">
     <div class="section-head">
-      <h2>版本与更新</h2>
-      <button class="btn" :disabled="busy" @click="load(true)">
+      <h2>
+        <Package />
+        版本与更新
+      </h2>
+      <strong v-if="displayed">当前版本 v{{ displayed.current }}</strong>
+    </div>
+    <div class="section-head">
+      <label>
+        <input v-model="previews" type="checkbox" />
+        包含预览版
+      </label>
+      <button class="btn" :disabled="checking" @click="check">
         <RefreshCw />
         检查更新
       </button>
     </div>
-    <strong v-if="release">当前版本 v{{ release.current }}</strong>
     <p class="footnote">
-      点击检查后才会连接 GitHub 查询正式版。安装包需要手动下载，此处不会执行文件。
+      点击「检查更新」才会连接 GitHub。复制发布页网址后，可在浏览器中手动下载。
     </p>
-    <p v-if="status" role="status">{{ status }}</p>
-    <label v-if="release">
-      复制发布页网址，在浏览器中打开
-      <input
-        aria-label="发布页网址"
-        readonly
-        :value="release.release_url"
-        @focus="($event.target as HTMLInputElement).select()"
-      />
-    </label>
+    <p v-if="error" role="alert" class="notice error">{{ error }}</p>
+    <p v-if="status" role="status" class="status">
+      {{ status }}
+      <span v-if="release?.latest" class="sample">
+        {{ release.prerelease ? '预览版' : '正式版' }}
+      </span>
+    </p>
+    <p v-if="release?.missing_installer" class="footnote">
+      v{{ release.missing_installer }} 暂无 Windows x64 安装包，已显示带安装包的最高版本。
+    </p>
+    <ReleaseField
+      v-if="displayed"
+      :key="displayed.release_url"
+      label="发布页网址"
+      :value="displayed.release_url"
+    />
     <template v-if="release?.installer">
-      <p>{{ release.installer }}</p>
+      <p class="installer">{{ release.installer }}</p>
       <template v-if="release.sha256">
-        <p>GitHub 提供的 SHA-256</p>
-        <code>{{ release.sha256 }}</code>
-        <label>
-          选择安装包在本机校验
-          <input ref="file" type="file" accept=".exe" :disabled="busy" @change="verify" />
-        </label>
-        <p v-if="comparison" role="status">{{ comparison }}</p>
-        <code v-if="checksum">{{ checksum }}</code>
+        <ReleaseField label="SHA-256" :value="release.sha256" />
+        <InstallerChecksum :expected="release.sha256" />
       </template>
       <p v-else class="footnote">
-        未获取到安装包散列值，请用发布页中的校验文件与 PowerShell 进行比对。
+        未获取到安装包的 SHA-256，请使用发布页中的校验文件与 PowerShell 进行比对。
       </p>
     </template>
   </section>
@@ -123,22 +125,29 @@ async function verify() {
 
 <style scoped>
 .update-settings {
-  display: grid;
   gap: 12px;
   overflow-wrap: anywhere;
+  font-size: 14px;
 }
 label {
-  display: grid;
-  min-width: 0;
-  gap: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
 }
 input {
-  width: 100%;
-  min-width: 0;
-  padding: 9px;
-  border: 1px solid var(--edge);
+  width: 16px;
+  height: 16px;
+}
+.status {
   border-radius: 8px;
-  background: var(--surface);
-  color: inherit;
+  padding: 10px 12px;
+  font-weight: 600;
+  background: var(--soft);
+  line-height: 1.6;
+}
+.installer {
+  color: var(--body);
+  font-family: var(--mono);
 }
 </style>

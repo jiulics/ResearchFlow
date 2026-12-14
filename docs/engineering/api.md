@@ -132,6 +132,8 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 
 ## 文献、版本和引用
 
+[跨 PDF 全文检索](fulltext-api.md)说明了筛选范围、正文缓存、按页命中和断点续提取。
+
 [文献检索与批量处理](library-api.md)说明了按页查询、跨页选择、批量导入和导出。[批注总览](annotations-api.md)说明了跨论文检索、批量标记与跨版本复制。
 
 项目和文献的 PATCH 可单独提交变更字段。提交关联 ID 数组会替换该组关联，空数组清空，省略则保留。
@@ -241,5 +243,5 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | POST | `/api/backups/{name}/restore` | 恢复指定快照，返回 `restored` 和恢复前自动备份的 `previous` |
 | POST | `/api/backups/import/preview` | 表单上传 `file`（最多 100 MiB），只读预检后返回版本、条目数量、SHA-256 和十分钟内有效的 `ticket` |
 | POST | `/api/backups/import/restore` | 再次上传同一文件，携带 `sha256, ticket, confirmed=restore`。完成恢复前创建原库恢复点，凭证仅可使用一次 |
-| GET | `/api/updates` | 获取当前版本与发布页地址 |
-| POST | `/api/updates/check` | 联网查询 GitHub 正式版，返回 `latest, available` 及可用的安装包信息 |
+| GET | `/api/updates` | 读取本机版本 `current` 和官方发布页地址 `release_url`，不联网 |
+| POST | `/api/updates/check` | 手动查询官方 GitHub 发布记录。空请求或 `{}` 仅查正式版，`{"include_prereleases":true}` 同时查预览版，优先选择版本号最高且附 Windows x64 安装包的公开版本。返回 `current, latest, available, release_url`，有发布记录时附 `prerelease, installer, sha256`。无公开版本时 `latest` 为空，缺失摘要时 `sha256` 为空。若更高版本缺少安装包，`missing_installer` 标明其版本号 |

@@ -10,6 +10,12 @@
 
 当前 [0.3.0 安装包](https://github.com/jiulics/ResearchFlow/releases/download/v0.3.0/ResearchFlow_0.3.0_x64-setup.exe) 的 SHA-256 为 `ef01732896ae4b224766ffb645c0a2cfc5f928b0e5e787c2554cfa6cbf76125a`。
 
+## 手动检查 Windows 更新
+
+在「设置 → 版本与更新」点击「检查更新」，默认只查正式版。支持「包含预览版」的版本可先勾选该项，再点击「检查更新」。打开设置或切换选项都不会触发更新查询。若当前安装版没有此选项，可直接查看[官方发布记录](https://github.com/jiulics/ResearchFlow/releases)。
+
+复制对应版本的发布页网址，在浏览器中下载列出的 Windows x64 安装包。可复制 SHA-256，或点击「选择安装包在本机校验」核对文件。若剪贴板不可用，按 Ctrl+C 复制已选中的内容。若缺少摘要，用发布页的 `.sha256` 文件和 PowerShell 核对。确认来源与摘要后再手动安装。
+
 ## 按工作内容查阅
 
 - [体验完整项目，从双语阅读到导出 Word 简报](example.md)
