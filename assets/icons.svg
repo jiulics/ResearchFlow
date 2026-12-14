@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19" /></symbol>
+      <symbol id="external" viewBox="0 0 24 24"><path d="M5 19L19 5M6 5H19V18" /></symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="M6 9L12 15L18 9" /></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M6 6L18 18M6 18L18 6" /></symbol>
+      <symbol id="expand" viewBox="0 0 24 24">
+        <path d="M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15" />
+      </symbol>
+      <symbol id="plot" viewBox="0 0 24 24"><path d="M3 4V20H21M7 15L12 9L15 12L21 5" /></symbol>
+      <symbol id="file" viewBox="0 0 24 24">
+        <path d="M6 2H14L20 8V20Q20 22 18 22H6Q4 22 4 20V4Q4 2 6 2ZM14 2V8H20M8 12H16M8 16H13" />
+      </symbol>
+      <symbol id="code" viewBox="0 0 24 24">
+        <path d="M8 6L2 12L8 18M16 6L22 12L16 18M14 3L10 21" />
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M3 16V19Q3 21 5 21H19Q21 21 21 19V16M12 3V16M6 10L12 16L18 10" />
+      </symbol>
+      <symbol id="target" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8" />
+        <circle cx="12" cy="12" r="2" />
+        <path d="M2 12H6M18 12H22M12 2V6M12 18V22" />
+      </symbol>
+      <symbol id="layers" viewBox="0 0 24 24">
+        <path d="M2 7L12 2L22 7L12 12ZM2 12L12 17L22 12M2 17L12 22L22 17" />
+      </symbol>
+      <symbol id="menu" viewBox="0 0 24 24"><path d="M3 5H21M3 12H21M3 19H21" /></symbol>
+    </svg>

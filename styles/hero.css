@@ -1,0 +1,106 @@
+/* A subtle coordinate mesh puts the chart on the same plane as the page. */
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 51% 80% at 82% 50%, #deeaff 0, #eff5ff 60%, transparent 100%),
+    linear-gradient(108deg, #fff 12%, #f7faff 90%);
+  border-bottom: 1px solid #e2eaf6;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(#b9ccef45 1px, transparent 1px),
+    linear-gradient(90deg, #b9ccef45 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: linear-gradient(110deg, transparent 15%, #0009);
+}
+.waves {
+  position: absolute;
+  width: 100%;
+  height: 72%;
+  bottom: 0;
+  z-index: -1;
+  fill: none;
+  stroke: #6698f5;
+  opacity: 0.19;
+}
+.hero-layout {
+  display: grid;
+  grid-template-columns: 42fr 53fr;
+  gap: 5%;
+  align-items: center;
+  padding-block: clamp(75px, 8vw, 124px);
+}
+.kicker,
+.eyebrow {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--blue);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.kicker::before,
+.eyebrow::before {
+  content: '';
+  width: 28px;
+  height: 2px;
+  background: currentColor;
+}
+h1 {
+  font-size: clamp(40px, 4.45vw, 61px);
+  line-height: 1.26;
+  letter-spacing: -0.035em;
+  margin: 20px 0 23px;
+  font-weight: 750;
+}
+h1 span {
+  color: var(--blue);
+}
+.lead {
+  color: var(--body);
+  font-size: clamp(16px, 1.27vw, 18px);
+  line-height: 1.9;
+  max-width: 26em;
+  text-wrap: balance;
+}
+.actions {
+  margin-top: 34px;
+  gap: 14px;
+}
+.button {
+  display: inline-flex;
+  justify-content: center;
+  gap: 14px;
+  min-height: 50px;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 0 24px;
+  border-radius: 10px;
+}
+.primary {
+  background: var(--blue);
+  color: #fff;
+  box-shadow:
+    0 6px 18px #2855eb2e,
+    0 2px 5px #2855eb20;
+}
+.primary:hover {
+  color: #fff;
+  background: #1943d4;
+  box-shadow: 0 8px 22px #2855eb47;
+}
+.secondary {
+  background: #fff;
+  border: 1px solid #d5dfed;
+  box-shadow: 0 2px 3px #162b5705;
+}
+.secondary .icon {
+  width: 16px;
+}

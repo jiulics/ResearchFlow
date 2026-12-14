@@ -1,0 +1,127 @@
+.chart {
+  height: clamp(212px, 18.25vw, 258px);
+  margin: 0 var(--pad);
+  position: relative;
+}
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.canvas text {
+  fill: #5b6a83;
+}
+#epoch {
+  appearance: none;
+  position: absolute;
+  top: 0;
+  cursor: ew-resize;
+  background: transparent;
+  height: 100%;
+  border: none;
+  touch-action: pan-y;
+}
+#epoch::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 1px;
+  background: transparent;
+}
+#epoch::-moz-range-thumb {
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: #fff;
+  padding: 10px 12px;
+  border: 1px solid #dce5f4;
+  border-radius: 9px;
+  min-width: 149px;
+  box-shadow:
+    0 5px 18px #1f376d17,
+    0 2px 5px #1f376d0b;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tooltip b {
+  font-size: 13px;
+  font-weight: 650;
+}
+.tooltip div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--body);
+  margin-top: 6px;
+}
+.tooltip i {
+  width: 7px;
+  height: 7px;
+  background: var(--blue);
+  border-radius: 50%;
+}
+.tooltip div:last-child i {
+  background: var(--teal);
+  border-radius: 1px;
+}
+.tooltip output {
+  margin-left: auto;
+  font-weight: 650;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.source-bar {
+  margin: 10px var(--pad) var(--pad);
+  padding: 9px 15px;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--body);
+  border-radius: 9px;
+  background: #f4f7fc;
+}
+.source-bar > .icon {
+  width: 18px;
+  height: 18px;
+}
+.where {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.where strong {
+  color: #364968;
+  font-weight: 500;
+  font-family: var(--mono);
+}
+#source-line {
+  border-left: 1px solid #ccd7e8;
+  padding-left: 12px;
+  line-height: 1;
+}
+.source-bar button,
+.text-link {
+  gap: 6px;
+  color: #254ed6;
+  font-weight: 600;
+  min-height: 34px;
+}
+.source-bar button {
+  margin-left: auto;
+}
+.source-bar button:hover,
+.text-link:hover {
+  color: #16339a;
+  text-decoration: underline;
+}
+.source-bar button .icon,
+.text-link .icon {
+  width: 16px;
+  height: 16px;
+}

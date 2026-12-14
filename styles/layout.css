@@ -1,0 +1,130 @@
+.workflow,
+.setup {
+  padding-block: clamp(64px, 6vw, 92px);
+}
+.eyebrow {
+  font-size: 13px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.workflow h2,
+.setup h2 {
+  font-size: clamp(28px, 2.65vw, 38px);
+  margin: 13px 0 0;
+  letter-spacing: -0.02em;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6%;
+  margin-top: 46px;
+  counter-reset: step;
+}
+.steps article {
+  border-top: 1px solid var(--edge);
+  padding-top: 26px;
+  counter-increment: step;
+}
+.steps article::before {
+  content: '0' counter(step);
+  float: right;
+  font: 15px var(--mono);
+  color: #667791;
+}
+.steps .icon {
+  width: 30px;
+  height: 30px;
+  color: var(--blue);
+  margin-bottom: 14px;
+}
+h3 {
+  font-weight: 650;
+  font-size: 20px;
+  margin-bottom: 9px;
+}
+.steps p,
+.setup p:not(.eyebrow),
+.tips {
+  color: var(--body);
+  line-height: 1.8;
+  font-size: 16px;
+}
+.start {
+  background: #f5f8fe;
+  border-block: 1px solid #e8edf5;
+}
+.setup {
+  display: grid;
+  grid-template-columns: 1fr 1.55fr;
+  gap: 10%;
+}
+.setup h2 {
+  margin-bottom: 18px;
+}
+.text-link {
+  margin-top: 14px;
+  font-size: 15px;
+  display: inline-flex;
+}
+footer {
+  padding-block: 32px;
+  justify-content: space-between;
+  color: var(--body);
+  font-size: 14px;
+}
+footer .brand {
+  font-size: 17px;
+  color: var(--ink);
+}
+footer .brand span {
+  font-size: 14px;
+}
+
+.terminal {
+  overflow: hidden;
+  min-width: 0;
+  align-self: center;
+  background: #101d35;
+  border-radius: 16px;
+  box-shadow: 0 12px 42px -20px #16327455;
+  color: #f6f9ff;
+}
+.terminal-header {
+  padding: 14px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #ffffff26;
+  color: #c8d9ff;
+  font-size: 14px;
+}
+.terminal-header span {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.terminal button {
+  padding: 8px 12px;
+  background: #ffffff15;
+  border-radius: 7px;
+  color: white;
+  font-size: 13px;
+}
+.terminal button:hover {
+  background: #ffffff30;
+}
+.terminal pre {
+  padding: 19px 22px 24px;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 2.15;
+  font-size: 14px;
+}
+.terminal code {
+  color: #c8fff4;
+}
+.setup > div:first-child {
+  min-width: 0;
+}

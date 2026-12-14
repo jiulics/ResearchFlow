@@ -1,0 +1,104 @@
+header {
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid #e7ecf5;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.nav,
+nav,
+.brand,
+.github,
+.actions,
+.button,
+.topbar,
+.tools,
+.runs,
+.metric,
+.source-bar,
+footer,
+.text-link {
+  display: flex;
+  align-items: center;
+}
+.nav {
+  height: 72px;
+  justify-content: space-between;
+}
+.brand {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.65px;
+  gap: 10px;
+}
+.brand span {
+  padding-left: 11px;
+  border-left: 1px solid #ced7e6;
+  line-height: 1.1;
+  font-size: 17px;
+  letter-spacing: 1px;
+}
+nav {
+  height: 100%;
+  gap: clamp(28px, 4vw, 56px);
+  margin-right: 7%;
+}
+nav a {
+  position: relative;
+  display: grid;
+  height: 100%;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 550;
+  color: #425069;
+}
+nav a[aria-current] {
+  color: var(--blue);
+}
+nav a[aria-current]::after {
+  position: absolute;
+  bottom: -1px;
+  width: 100%;
+  height: 2px;
+  content: '';
+  background: var(--blue);
+}
+.github {
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 9px 15px;
+  border-radius: 9px;
+  border: 1px solid #d7dfea;
+}
+.github .icon {
+  width: 17px;
+  height: 17px;
+}
+.github .icon:last-child {
+  width: 14px;
+  height: 14px;
+  color: var(--body);
+}
+.github:hover,
+.secondary:hover {
+  border-color: #a7bafa;
+  background: #f5f8ff;
+}
+.square {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  color: var(--body);
+}
+.square:hover {
+  background: #edf2ff;
+  color: var(--blue);
+}
+.square .icon {
+  width: 18px;
+  height: 18px;
+}
+.menu {
+  display: none;
+}
