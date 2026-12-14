@@ -21,6 +21,7 @@ const emit = defineEmits<{
 }>()
 const container = ref<HTMLElement>()
 const canvas = ref<HTMLCanvasElement>()
+const rendered = ref(false)
 const layer = ref<HTMLElement>()
 let task: RenderTask | undefined
 let text: TextLayer | undefined
@@ -54,6 +55,7 @@ onMounted(async () => {
     task = page.render({ canvas: surface, viewport, transform: [density, 0, 0, density, 0, 0] })
     await task.promise
     if (disposed) return
+    rendered.value = true
     text = new TextLayer({
       container: layer.value!,
       viewport,
@@ -118,7 +120,11 @@ function finish() {
     @pointerup="finish"
     @keyup="collect"
   >
-    <canvas ref="canvas" />
+    <canvas
+      ref="canvas"
+      :role="rendered ? 'img' : undefined"
+      :aria-label="rendered ? 'PDF 第 ' + page + ' 页' : undefined"
+    />
     <div ref="layer" class="rf-text"></div>
     <template v-for="mark in marks" :key="mark.id">
       <i

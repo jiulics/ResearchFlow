@@ -7,7 +7,7 @@ from fastapi import APIRouter, Form, HTTPException, Response, UploadFile
 from ..store import database
 from ..workspace.links import associate, now, require, update
 from ..workspace.projects import Key
-from . import organize, search
+from . import fulltext, organize, search
 from .files import add_version, check_digest, get_pdf, parse_pdf, version_info
 from .merges import active_id, undo
 from .models import PaperData, PaperEdit
@@ -16,6 +16,7 @@ from .papers import create_paper, edit_paper, get_paper, is_trashed, list_papers
 router = APIRouter(prefix="/api/papers", tags=["Literature"])
 router.include_router(organize.router)
 router.include_router(search.router)
+router.include_router(fulltext.router)
 
 
 @router.get("")

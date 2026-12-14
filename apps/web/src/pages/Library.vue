@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { Plus, Upload, Download, RefreshCw, X, Highlighter } from '@lucide/vue'
+import { Plus, Upload, Download, RefreshCw, X, Highlighter, Search } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { provideLibrary } from '../components/papers/catalog'
 import { selectedTags } from '../utils/paperFilters'
@@ -110,6 +110,10 @@ watch(
   <div class="page-heading">
     <h1>文献中心</h1>
     <div class="page-actions">
+      <RouterLink v-if="!deleted" class="btn" :to="{ path: '/fulltext', query: { ...filters } }">
+        <Search />
+        全文检索
+      </RouterLink>
       <RouterLink class="btn" to="/annotations">
         <Highlighter />
         批注总览

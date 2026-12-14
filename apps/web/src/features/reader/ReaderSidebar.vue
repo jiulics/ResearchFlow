@@ -29,6 +29,13 @@ const tab = ref('批注'),
   status = ref(''),
   body = ref('')
 const route = useRoute()
+watch(
+  () => route.query.find,
+  (value) => {
+    if (typeof value === 'string' && value.trim()) tab.value = '搜索'
+  },
+  { immediate: true },
+)
 const reference = computed(() => citation(route.query, props.version, props.page))
 watch(
   reference,
@@ -151,7 +158,12 @@ defineExpose({
       <textarea v-model="note" rows="4" placeholder="记录阅读想法，或在原文中选取一段文字…" />
       <button class="btn primary" :disabled="!note.trim()" @click="addNote">添加批注</button>
     </AnnotationIndex>
-    <PaperSearch v-show="tab === '搜索'" :base="base" @jump="(n, mark) => emit('jump', n, mark)" />
+    <PaperSearch
+      v-show="tab === '搜索'"
+      :base="base"
+      :current-page="page"
+      @jump="(n, mark) => emit('jump', n, mark)"
+    />
     <template v-if="tab === '目录'">
       <button
         v-for="(item, i) in entries"

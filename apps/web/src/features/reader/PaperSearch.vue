@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
 import { errorText, json } from '../../api/http'
 import { anchor, columnNames, layoutNames, type Layout } from './parallel'
 import type { Mark } from './pdf'
 
-const props = defineProps<{ base: string }>()
+const props = defineProps<{ base: string; currentPage: number }>()
 const emit = defineEmits<{ jump: [page: number, mark?: Mark] }>()
 const query = ref('')
 const matches = ref<{ page: number; snippet: string }[]>([])
@@ -13,6 +14,32 @@ const selected = ref(0)
 const busy = ref(false)
 const status = ref('')
 let submitted = ''
+let request = 0
+let locatingPage = 0
+const route = useRoute()
+onBeforeUnmount(() => {
+  request++
+})
+watch(
+  () => [route.query.find, route.query.page],
+  ([text, target]) => {
+    if (typeof text !== 'string' || !text.trim() || Number(target) !== props.currentPage) return
+    query.value = text.slice(0, 200)
+    submitted = normalize(query.value)
+    void locate(props.currentPage)
+  },
+  { immediate: true, flush: 'post' },
+)
+watch(
+  () => props.currentPage,
+  (n) => {
+    if (locatingPage === n) return
+    request++
+    busy.value = false
+    paragraphs.value = []
+    status.value = ''
+  },
+)
 
 function normalize(text: string) {
   return text
@@ -26,17 +53,22 @@ function normalize(text: string) {
 
 async function search() {
   busy.value = true
+  const token = ++request
   matches.value = []
   paragraphs.value = []
   status.value = '正在检索全文…'
   submitted = normalize(query.value)
   try {
-    matches.value = await json(props.base + '/search?q=' + encodeURIComponent(submitted))
+    const found = await json<{ page: number; snippet: string }[]>(
+      props.base + '/search?q=' + encodeURIComponent(submitted),
+    )
+    if (token !== request) return
+    matches.value = found
     status.value = '找到 ' + matches.value.length + ' 页'
   } catch (e) {
-    status.value = errorText(e)
+    if (token === request) status.value = errorText(e)
   } finally {
-    busy.value = false
+    if (token === request) busy.value = false
   }
 }
 
@@ -48,10 +80,13 @@ function show(index: number) {
 }
 
 async function locate(page: number) {
+  locatingPage = page
+  const token = ++request
   busy.value = true
   paragraphs.value = []
   try {
     const data = await json<Layout>(props.base + '/paragraphs/' + page)
+    if (token !== request) return
     const prefix = '第 ' + page + ' 页 · '
     paragraphs.value = data.items.flatMap((part, index) => {
       if (!part.rects.length || !normalize(part.original).includes(submitted)) return []
@@ -63,10 +98,11 @@ async function locate(page: number) {
     status.value = prefix + layoutNames[data.layout] + ' · 已定位到页面'
     emit('jump', page)
   } catch (e) {
+    if (token !== request) return
     emit('jump', page)
     status.value = errorText(e)
   } finally {
-    busy.value = false
+    if (token === request) busy.value = false
   }
 }
 </script>

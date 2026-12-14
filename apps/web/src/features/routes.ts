@@ -19,6 +19,12 @@ export const featureRoutes: RouteRecordRaw[] = [
     meta: { title: '实验档案', nav: false },
   },
   {
+    path: '/fulltext',
+    name: 'fulltext',
+    component: () => import('./fulltext/FullTextPage.vue'),
+    meta: { title: '全文检索', nav: false },
+  },
+  {
     path: '/annotations',
     name: 'annotations',
     component: () => import('./annotations/AnnotationPage.vue'),
