@@ -1,29 +1,35 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref } from 'vue'
 import { ArrowRight, ChartLine, Download, Info, Layers } from '@lucide/vue'
-import type { Detail } from '../../types/experiment'
+import type { Budget, Detail } from '../../types/experiment'
 import { comparisonWarning, displayValue } from '../../utils/comparison'
 import RunMetadata from './RunMetadata.vue'
 import EpochControls from './EpochControls.vue'
+import TimeSetup from './TimeSetup.vue'
+import { useComparisonTime } from './useComparisonTime'
 import SourceDialog from '../dialogs/SourceDialog.vue'
 
 const TrainingChart = defineAsyncComponent(() => import('./TrainingChart.vue'))
 const props = defineProps<{ active: Detail[]; busy: boolean; common: string[]; epochs: number[] }>()
-const emit = defineEmits<{ download: [] }>()
+const emit = defineEmits<{ download: [budget?: Budget] }>()
 const metric = defineModel<string>('metric', { required: true })
 const epoch = defineModel<number>('epoch', { required: true })
 const source = ref<InstanceType<typeof SourceDialog>>()
 
 const warning = computed(() => comparisonWarning(props.active))
-const rows = computed(() =>
-  props.active.map((run) => new Map(run.rows.map((row) => [row.epoch, row]))),
-)
-const cards = computed(() =>
-  props.active.map((run, i) => ({
-    run,
-    value: rows.value[i].get(epoch.value)?.values[metric.value],
-  })),
-)
+const {
+  enabled,
+  units,
+  timing,
+  problem,
+  canCompare,
+  metrics,
+  positions,
+  position,
+  budget,
+  cards,
+  markers,
+} = useComparisonTime(props, metric, epoch)
 const missing = computed(
   () =>
     props.active.some(
@@ -43,7 +49,7 @@ const missing = computed(
         class="btn"
         :disabled="busy || !metric"
         title="导出当前指标和实验元数据"
-        @click="emit('download')"
+        @click="emit('download', budget)"
       >
         <Download />
         导出 CSV
@@ -70,9 +76,17 @@ const missing = computed(
           训练曲线
         </h2>
         <select id="metric" v-model="metric" aria-label="切换指标" :title="metric">
-          <option v-for="m in common" :key="m" :value="m">{{ m }}</option>
+          <option v-for="m in metrics" :key="m" :value="m">{{ m }}</option>
         </select>
       </div>
+      <TimeSetup
+        v-if="canCompare"
+        v-model:enabled="enabled"
+        v-model:units="units"
+        :runs="active"
+        :problem="problem"
+        :timing="timing"
+      />
       <div class="legend">
         <span v-for="run in active" :key="run.id">
           <i class="line"></i>
@@ -82,33 +96,48 @@ const missing = computed(
       </div>
       <TrainingChart
         :runs="active"
-        :epochs="epochs"
-        :epoch="epoch"
+        :positions="positions"
+        :position="position"
+        :timing="timing"
+        :markers="markers"
         :metric="metric"
-        @pick="epoch = $event"
+        @pick="position = $event"
       />
-      <EpochControls v-model="epoch" :epochs="epochs" />
+      <EpochControls v-model="position" :epochs="positions" :timed="!!timing" />
       <p v-if="missing" class="footnote">
         <Info />
         曲线断点表示缺失值或未记录的轮次。
       </p>
       <div class="cards" aria-live="polite">
         <button
-          v-for="{ run, value } in cards"
+          v-for="{ run, row, time, value } in cards"
           :key="run.id"
           :data-source-id="run.id"
           class="value-card"
           :disabled="value === undefined"
-          @click="source?.open(run, epoch, metric)"
+          @click="row && source?.open(run, row.epoch, metric)"
         >
           <span>
             <small>{{ run.name }} · #{{ run.id }}</small>
             <strong>{{ displayValue(value) }}</strong>
+            <small v-if="timing && row">实测 {{ time }} 秒 · Epoch {{ row.epoch }}</small>
           </span>
           <span v-if="value !== undefined" class="trace">
             查看来源
             <ArrowRight />
           </span>
+        </button>
+      </div>
+      <div class="tools-row" v-if="timing">
+        <button
+          v-for="{ run, row } in cards"
+          :key="run.id"
+          class="text-button"
+          :data-time-source-id="run.id"
+          :disabled="!row"
+          @click="row && source?.open(run, row.epoch, 'time')"
+        >
+          核对 #{{ run.id }} 的原始 time
         </button>
       </div>
     </section>

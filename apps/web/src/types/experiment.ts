@@ -13,6 +13,8 @@ export type Run = {
 
 export type Row = { epoch: number; line: number; values: Record<string, number | null> }
 export type Detail = Run & { rows: Row[] }
+export type TimeUnit = 's' | 'ms' | 'min' | 'h'
+export type Budget = { seconds: number; units: TimeUnit[] }
 export type Source = {
   filename: string
   sha256: string

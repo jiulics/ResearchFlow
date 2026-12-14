@@ -2,7 +2,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/runs'
 import { errorText } from '../api/http'
-import type { Detail, Run } from '../types/experiment'
+import type { Budget, Detail, Run } from '../types/experiment'
 import { exampleSelection, sampleData, samples } from '../data/samples'
 
 type View = { ids: number[]; metric: string; epoch: number }
@@ -143,13 +143,19 @@ export function useWorkspace() {
     await act(() => select(remaining))
   }
 
-  function download() {
-    return act(() => api.download(ids.value, metric.value))
+  function download(budget?: Budget) {
+    return act(() => api.download(ids.value, metric.value, budget))
   }
   function reload() {
     return act(load)
   }
   onMounted(reload)
+  watch(
+    () => route.fullPath,
+    () => {
+      if (route.name === 'experiments' && route.query.run) void reload()
+    },
+  )
   return {
     active,
     runs,

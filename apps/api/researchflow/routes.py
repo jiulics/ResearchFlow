@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, HTTPException, Path, Query, Response, UploadFile
 
-from . import store
+from . import elapsed, store
 from .export import comparison_csv
 from .importers import parse_log
 from .middleware import MAX_CSV_BYTES
@@ -98,11 +98,16 @@ def original(run_id: RunID) -> Response:
 def export_csv(
     run_id: Annotated[list[int], Query(min_length=1, max_length=2)],
     metric: Metric,
+    time_unit: Annotated[list[elapsed.TimeUnit] | None, Query(max_length=2)] = None,
+    budget_seconds: Annotated[float | None, Query(ge=0, allow_inf_nan=False)] = None,
 ) -> Response:
     if len(set(run_id)) != len(run_id) or any(not 1 <= i <= MAX_SAFE_INT for i in run_id):
         raise HTTPException(422, "请选择一个或两个不同的有效实验")
     with store.database() as db:
-        content = comparison_csv(db, run_id, metric)
+        try:
+            content = comparison_csv(db, run_id, metric, time_unit, budget_seconds)
+        except elapsed.InvalidTimeline as exc:
+            raise HTTPException(422, str(exc)) from exc
     return Response(
         content=content,
         media_type="text/csv",
