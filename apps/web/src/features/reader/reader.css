@@ -1,5 +1,5 @@
 .reader-view {
-  height: calc(100dvh - 60px);
+  height: calc(100dvh - 60px - var(--example-height, 0px));
   display: flex;
   flex-direction: column;
   font-size: 14px;

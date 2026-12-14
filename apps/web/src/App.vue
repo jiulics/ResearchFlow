@@ -4,6 +4,8 @@ import { useRoute } from 'vue-router'
 import { usePreferences } from './stores/preferences'
 import NavigationRail from './components/shell/NavigationRail.vue'
 import WorkspaceTabs from './components/shell/WorkspaceTabs.vue'
+import { isExample } from './api/workspaceMode'
+import ExampleBar from './features/example/ExampleBar.vue'
 const prefs = usePreferences()
 const route = useRoute()
 const menu = ref(false)
@@ -22,7 +24,8 @@ watch(
   >
     <button v-if="menu" class="nav-overlay" aria-label="收起导航" @click="menu = false"></button>
     <NavigationRail @navigate="menu = false" />
-    <div class="page-area">
+    <div class="page-area" :class="{ 'in-example': isExample }">
+      <ExampleBar v-if="isExample" />
       <WorkspaceTabs @menu="menu = !menu" />
       <main class="content-area" :class="{ bleed: route.meta.fullBleed }">
         <RouterView v-slot="{ Component }">

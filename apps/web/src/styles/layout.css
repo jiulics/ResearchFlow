@@ -13,6 +13,12 @@ a {
 .page-area {
   min-width: 0;
 }
+.page-area.in-example {
+  --example-height: 42px;
+}
+.page-area.in-example .tab-strip {
+  top: var(--example-height);
+}
 .content-area {
   width: min(100%, 1450px);
   padding: 26px clamp(16px, 2.2vw, 36px) 48px;
@@ -21,7 +27,7 @@ a {
 .content-area.bleed {
   width: 100%;
   padding: 0;
-  height: calc(100dvh - 52px);
+  height: calc(100dvh - 52px - var(--example-height, 0px));
 }
 .page-heading,
 .tools-row,

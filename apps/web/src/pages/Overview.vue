@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import TaskBoard from '../features/planning/TaskBoard.vue'
+import { isExample } from '../api/workspaceMode'
 import { onMounted, computed } from 'vue'
 import { ArrowRight, BookOpen, FolderOpen, FlaskConical, BookMarked, RefreshCw } from '@lucide/vue'
 import { useCatalog } from '../stores/catalog'
@@ -34,10 +35,16 @@ onMounted(db.reload)
       <h1>工作台</h1>
       <p>{{ today }}</p>
     </div>
-    <button class="btn" :disabled="db.loading" @click="db.reload">
-      <RefreshCw />
-      刷新
-    </button>
+    <div class="page-actions">
+      <RouterLink v-if="!isExample" class="btn" to="/tour">
+        体验完整项目
+        <ArrowRight />
+      </RouterLink>
+      <button class="btn" :disabled="db.loading" @click="db.reload">
+        <RefreshCw />
+        刷新
+      </button>
+    </div>
   </div>
   <p v-if="db.error" class="notice error page-message" role="alert">{{ db.error }}</p>
   <section class="summary-grid">

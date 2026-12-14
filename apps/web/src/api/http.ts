@@ -1,9 +1,15 @@
+import { exampleId } from './workspaceMode'
+
 type ValidationMessage = { msg: string }
 
 export async function request(path: string, options?: RequestInit): Promise<Response> {
-  const response = await fetch('/api' + path, { ...options, cache: 'no-store' }).catch(() => {
-    throw new Error('无法连接本地服务，请检查服务是否已启动。')
-  })
+  const headers = new Headers(options?.headers)
+  if (exampleId) headers.set('X-ResearchFlow-Example', exampleId)
+  const response = await fetch('/api' + path, { ...options, headers, cache: 'no-store' }).catch(
+    () => {
+      throw new Error('无法连接本地服务，请检查服务是否已启动。')
+    },
+  )
   if (!response.ok) {
     const { detail } = await response.json().catch(() => ({}))
     if (Array.isArray(detail))

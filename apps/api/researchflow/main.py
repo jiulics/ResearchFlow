@@ -9,6 +9,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import plots, remote, services
+from .example import router as example_router
+from .example.session import Sessions, route_example
 from .library import annotations, attachments, bibliography
 from .library import routes as papers
 from .middleware import install_guards
@@ -23,13 +25,17 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         services.stop()
+        _app.state.examples.shutdown()
 
 
 def create_app() -> FastAPI:
     app = FastAPI(
         title="ResearchFlow", version="0.3.0", lifespan=lifespan, docs_url=None, redoc_url=None
     )
+    app.state.examples = Sessions()
+    app.middleware("http")(route_example)
     install_guards(app)
+    app.include_router(example_router)
     app.include_router(router)
     for module in (
         projects,

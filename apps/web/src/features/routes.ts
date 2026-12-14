@@ -4,6 +4,12 @@ import { BookOpen, BrainCircuit, NotebookPen, FileChartColumn } from '@lucide/vu
 import { plotRoutes } from './plots/routes'
 import { remoteRoutes } from './remote/routes'
 export const featureRoutes: RouteRecordRaw[] = [
+  {
+    path: '/tour',
+    name: 'tour',
+    component: () => import('./example/TourPage.vue'),
+    meta: { title: '示例项目', nav: false },
+  },
   ...remoteRoutes,
   ...plotRoutes,
   {

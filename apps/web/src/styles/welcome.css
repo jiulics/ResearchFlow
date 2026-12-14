@@ -26,6 +26,12 @@
   gap: 12px;
   margin-block: 27px 20px;
 }
+.welcome .tour-link {
+  display: flex;
+  width: fit-content;
+  margin: 18px 0 6px;
+  font-size: 14px;
+}
 .welcome-buttons .btn {
   min-height: 45px;
 }

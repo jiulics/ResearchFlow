@@ -10,6 +10,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
+from verify_example_windows import verify_example
+
 
 def read_ready(process: subprocess.Popen) -> tuple[int, str]:
     process.stdin.write(b"researchflow-v1\n")
@@ -73,7 +75,9 @@ def verify_service(
         try:
             port, secret = read_ready(process)
             http_checks(port, secret)
-            if database is not None:
+            if database is None:
+                verify_example(port, secret)
+            else:
                 expected = check_project(port, secret, expected)
         finally:
             process.stdin.close()

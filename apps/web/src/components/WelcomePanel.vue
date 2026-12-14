@@ -10,6 +10,7 @@ import {
   Upload,
 } from '@lucide/vue'
 import { samples } from '../data/samples'
+import { isExample } from '../api/workspaceMode'
 
 defineProps<{ busy: boolean }>()
 const emit = defineEmits<{ requestImport: []; loadSamples: [] }>()
@@ -47,6 +48,10 @@ const previews = samples.map((sample) =>
           载入示例
         </button>
       </div>
+      <RouterLink v-if="!isExample" class="text-button tour-link" to="/tour">
+        体验完整项目 · 从读论文到写报告
+        <ArrowRight />
+      </RouterLink>
       <small>
         <HardDrive />
         实验记录保存在本机

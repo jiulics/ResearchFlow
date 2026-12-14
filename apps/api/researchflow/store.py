@@ -15,6 +15,7 @@ from .importers.locations import locate
 from .migrations import connect
 from .parser import ParsedCSV, original_fields
 from .schemas import Row, Run, RunInput, Source
+from .workspace.scope import example_path
 
 SUMMARY = "id,name,filename,sha256,dataset,seed,evaluation,created_at,row_count,metrics"
 
@@ -24,6 +25,8 @@ class NotFound(Exception):
 
 
 def database_path() -> Path:
+    if scoped := example_path.get():
+        return scoped
     if path := os.environ.get("RESEARCHFLOW_DB"):
         target = Path(path).expanduser()
         if not target.is_absolute():

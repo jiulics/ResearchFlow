@@ -1,3 +1,4 @@
+import { tabStorage } from '../../api/workspaceMode'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { json, errorText } from '../../api/http'
 import { download, send, defaultModel } from '../shared'
@@ -64,7 +65,7 @@ export function useTranslation(props: ReaderContext) {
       safe(async () => {
         cfg.value = await json('/model')
         await load()
-        const pending = sessionStorage.getItem(key.value)
+        const pending = tabStorage.getItem(key.value)
         if (pending) await poll(pending)
       }),
     { immediate: true },
@@ -87,7 +88,7 @@ export function useTranslation(props: ReaderContext) {
     if (last !== j.current || !active.value) await load()
     if (active.value) timer = window.setTimeout(() => safe(() => poll(id)), 850)
     else {
-      sessionStorage.removeItem(key.value)
+      tabStorage.removeItem(key.value)
       message.value =
         j.state === 'failed'
           ? j.message
@@ -118,7 +119,7 @@ export function useTranslation(props: ReaderContext) {
           paragraphs: mode === 'paragraphs',
         })
         if (data.id) {
-          sessionStorage.setItem(key.value, data.id)
+          tabStorage.setItem(key.value, data.id)
           await poll(data.id)
         } else result.value = data.translated
       } finally {

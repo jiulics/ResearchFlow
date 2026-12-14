@@ -1,3 +1,4 @@
+import { viewStorage } from '../api/workspaceMode'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/runs'
@@ -10,7 +11,7 @@ const viewKey = 'researchflow.view.v1'
 
 function remembered(): View | undefined {
   try {
-    const view = JSON.parse(localStorage.getItem(viewKey) ?? 'null')
+    const view = JSON.parse(viewStorage.getItem(viewKey) ?? 'null')
     if (Array.isArray(view?.ids) && view.ids.every(Number.isSafeInteger)) return view
   } catch {
     /* The service still persists experiments if browser storage is unavailable. */
@@ -42,7 +43,7 @@ export function useWorkspace() {
 
   watch([ids, metric, epoch], () => {
     try {
-      localStorage.setItem(
+      viewStorage.setItem(
         viewKey,
         JSON.stringify({ ids: ids.value, metric: metric.value, epoch: epoch.value }),
       )

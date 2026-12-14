@@ -1,8 +1,6 @@
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { readFile } from 'node:fs/promises'
-import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { readExport } from './read-export.js'
 import { test as base, expect } from './research-fixtures.js'
 
 const modelName = 'Synthetic local model'
@@ -83,37 +81,12 @@ const test = base.extend({
   },
 })
 
-// Read actual export content using the project's locked dependencies on Windows and Linux.
 async function exported(page, action, extension) {
   const pending = page.waitForEvent('download')
   await button(page, action).click()
   const download = await pending
   expect(download.suggestedFilename()).toMatch(new RegExp('\\.' + extension + '$'))
-  const bytes = await readFile(await download.path())
-  const project = fileURLToPath(new URL('../../../apps/api', import.meta.url))
-  const inspect = `
-import json, sys
-from io import BytesIO
-from pypdf import PdfReader
-from docx import Document
-source = BytesIO(sys.stdin.buffer.read())
-if sys.argv[1] == 'pdf':
-    print(json.dumps([page.extract_text() for page in PdfReader(source).pages]))
-else:
-    print(json.dumps([p.text for p in Document(source).paragraphs]))
-`
-  const args = [
-    'run',
-    '--project',
-    project,
-    '--locked',
-    '--no-sync',
-    'python',
-    '-c',
-    inspect,
-    extension,
-  ]
-  return JSON.parse(execFileSync('uv', args, { input: bytes, windowsHide: true }).toString())
+  return readExport(download, extension)
 }
 
 test('translate text pages, retain corrections and pair each original with its translation', async ({

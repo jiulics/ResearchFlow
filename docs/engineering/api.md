@@ -10,6 +10,15 @@ Tauri 窗口会给同源 `/api/` 的 `fetch` 请求附加 `X-ResearchFlow-Sessio
 
 成功查询通常返回 200，新增记录通常返回 201，删除成功返回 204 且无正文。失败响应的 `detail` 为说明文字或 FastAPI 参数错误列表。常见状态包括 403 会话或来源不匹配、404 记录不存在、409 当前状态冲突、413 文件过大、422 参数或数据无效。
 
+## 临时示例工作区
+
+| 方法 | 路径 | 参数与结果 |
+| --- | --- | --- |
+| POST | `/api/example` | 提交随应用发布的两份 CSV 字符串 `augment, baseline`，按 SHA-256 核对后创建独立的临时工作库，返回 `id` |
+| GET, DELETE | `/api/example` | 用当前示例的请求头获取项目、原文位置、实验、分析与报告的链接，或关闭该示例 |
+
+在进入示例后，每个 API 请求都附带 `X-ResearchFlow-Example`，值为示例的 `id`。示例独立保存中英文文本与合成训练记录，允许修改和导出。示例关闭后，使用旧标识访问会返回 410。正常个人工作区不发送此请求头。桌面端仍需本机服务的会话校验。
+
 ## 实验与精确溯源
 
 | 方法 | 路径 | 参数与结果 |
@@ -19,7 +28,7 @@ Tauri 窗口会给同源 `/api/` 的 `fetch` 请求附加 `X-ResearchFlow-Sessio
 | GET, DELETE | `/api/runs/{run_id}` | 读取 `Detail`，记录按 epoch 升序。删除会移除快照和指标，界面先请求确认 |
 | GET | `/api/runs/{run_id}/source` | 查询 `epoch`、`metric`，返回 `Source`。不存在的实验、轮次或指标返回 404 |
 | GET | `/api/runs/{run_id}/original` | 下载导入时的原始文件字节，文件名来自 `Content-Disposition` |
-| GET | `/api/export.csv` | 查询 `metric`，传入一或两个不同的 `run_id`。返回带 UTF-8 BOM 的单指标长表 |
+| GET | `/api/export.csv` | 查询 `metric`，传入一或两个不同的 `run_id`。返回带 UTF-8 BOM 的单指标长表。按耗时对齐可同时传入非负的 `budget_seconds` 和按实验顺序排列的 `time_unit`（`s, ms, min, h`），附带实际时间、来源位置和预算选中标记 |
 | GET | `/api/experiment-details` | 返回按实验 ID 索引的档案对象 |
 | PUT | `/api/experiment-details/{key}` | 按实验 ID 替换档案。字段有 `group`、`labels`、`notes`、`code_version`、`environment`、`parameters`、`link_seed`、`fold`、`resampling_seed`、`archived` |
 | POST | `/api/experiment-details/ranking` | 提交 `runs`（1 至 8 项）、`metric`、`direction`（`min` 或 `max`）、`mode`（`best`、`last` 或 `epoch`）。指定轮次时传 `epoch`。返回含 `id`、`name`、`value` 和 `source` 的排名，空值排在末尾 |
@@ -96,6 +105,8 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | GET, POST | `/api/plots/saved` | 查询全部版本或提交 `{name, config}`。`config` 为 `Plot`，同名保存递增 `version` |
 | GET | `/api/plots/saved/{plot_id}` | 按独立版本 ID 返回 `id, name, version, created_at, metric, config, sources` |
 | GET | `/api/plots/saved/{plot_id}/image` | 获取该版本保存的 PNG 字节 |
+| GET, POST | `/api/plots/styles` | 查询样式或提交 `{name, appearance}`。保存尺寸、DPI、线宽、字体、图例、网格和配色，独立于实验数据和统计选项 |
+| PUT, DELETE | `/api/plots/styles/{key}` | 替换、重命名或删除指定样式。名称冲突返回 409 |
 
 `kind` 取 `line`、`scatter`、`heatmap`、`bar` 或 `box`。柱状图和箱线图按 `summary` 选取 `last`、`mean`、`max`、`min` 或 `epoch`，最后一种另传轮次。绘图的 `last` 取最后有效值，档案排名的 `last` 取最后记录轮次，后者可能缺失。
 
@@ -150,8 +161,9 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | 方法 | 路径 | 参数与结果 |
 | --- | --- | --- |
 | GET, PUT | `/api/reading/{paper_id}/{version_id}/pages/{page}` | 读取页文本，或用 `{body}` 保存 OCR 结果。返回 `body, ocr` |
+| GET | `/api/reading/{paper_id}/{version_id}/paragraphs/{page}` | 返回阅读顺序、栏位、段落原文和定位矩形，OCR 纯文本不带矩形 |
 | GET | `/api/reading/{paper_id}/{version_id}/search` | 查询 `q`，返回匹配页码及片段 |
-| POST | `/api/reading/{paper_id}/{version_id}/translate` | 提交 `page`，可选 `language, project_id, refresh`。有 `selection` 时直接返回 `translated`，否则返回任务，`all_pages=true` 请求全文 |
+| POST | `/api/reading/{paper_id}/{version_id}/translate` | 提交 `page`，可选 `language, project_id, refresh`。有 `selection` 时直接返回 `translated`，否则返回任务，`all_pages=true` 请求全文，`paragraphs=true` 逐段翻译 |
 | GET | `/api/reading/{paper_id}/{version_id}/translations` | 查询 `language`，每页取最近更新的译文 |
 | PUT | `/api/reading/{paper_id}/{version_id}/translations/{page}` | 提交 `fingerprint, translated, language` 校订对应译文 |
 | GET | `/api/reading/{paper_id}/{version_id}/export` | 查询 `language` 和必填的 `format`，支持 `paired`（对照 PDF）、`pdf`、`md`、`txt` |
@@ -165,10 +177,15 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | --- | --- | --- |
 | GET, PUT | `/api/model` | 读取或配置 `url, model, glossary`。保存时可提交 `key`，`clear_key=true` 清除凭据。响应包含 `configured, key_saved` |
 | POST | `/api/model/check` | 向配置的模型发送连接测试，成功返回 `{"ok":true}` |
-| GET, POST | `/api/assistant` | 查询最近 100 条记录，或提交 `question`，可选 `project_id, papers, runs, metric, training_log`。默认本地检索，`generate=true` 将问题和编号证据交给配置的模型。返回回答和 `evidence` |
+| GET, POST | `/api/assistant` | 查询最近 100 条记录，或提交 `question`，可选 `project_id, papers, runs, metric, training_log`。默认本地检索，`generate=true` 将问题和编号证据交给配置的模型。返回回答、`evidence`、原项目 `project_id` 和 `details`。`comparisons` 保存最多 8 次实验的最终轮差值和条件差异，`checks` 记录模型回答的引用编号及数字核对提示 |
+| DELETE | `/api/assistant/{key}` | 删除一条分析及其引用快照，保留已保存的报告 |
 | GET, POST | `/api/documents` | 按 `kind, project_id` 查询。创建需 `kind`（`note` 或 `report`）和 `title`，可选 `body, project_id, papers, runs, tags, evidence` |
-| GET, PUT, DELETE | `/api/documents/{key}` | 读取、替换或删除文档 |
+| GET, PUT, DELETE | `/api/documents/{key}` | 读取、替换或删除文档。更新传正文中的 `version`，删除可传查询参数 `expected_version`。版本冲突返回 409 |
 | GET | `/api/documents/{key}/export` | 查询 `format`，支持 `md`、`pdf`、`docx`，导出时附上文档证据 |
+| GET | `/api/documents/{key}/versions` | 查询历史记录，返回版本号、保存时间、恢复来源版本和快照摘要 |
+| GET | `/api/documents/{key}/versions/{version}` | 获取历史正文 `document` 和当时的资料快照 `sources` |
+| GET | `/api/documents/{key}/versions/{version}/export` | `format=md, docx, pdf` 导出旧稿，`format=json` 返回与版本 SHA-256 对应的原始字节 |
+| POST | `/api/documents/{key}/versions/{version}/restore` | 提交当前 `expected_version`，把历史内容恢复为新版本 |
 | POST | `/api/figures` | 表单上传 PNG 或 JPEG `file`，最多 12 MiB、2400 万像素，返回 `id, sha256` |
 | GET | `/api/figures/{key}` | 读取文档插图，正文用 `![图题](rf-image:编号)` 引用 |
 
@@ -177,13 +194,16 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | 方法 | 路径 | 参数与结果 |
 | --- | --- | --- |
 | GET, POST | `/api/servers` | 查询配置或提交 `name, host, username`，`port` 默认 22 |
+| GET, POST | `/api/servers/training-draft` | GET 返回当前模型与 `ETag`。POST 使用 `If-Match` 和 `{template, goal}` 获取经模板校验的数值建议。地址或模型变更返回 412，应用草稿与确认训练分开操作 |
 | DELETE | `/api/servers/{key}` | 删除配置，尚有未结束任务时返回 409 |
 | POST | `/api/servers/{key}/sample` | 发起只读采样，返回 CPU、内存、磁盘、GPU 和时间 |
 | GET | `/api/servers/{key}/samples` | 读取本地历史，按采样顺序保留最近 240 条 |
-| POST | `/api/servers/{key}/preview` | `files` 是相对路径到 SHA-256 的映射，可加 `rules, base_id`。返回 `upload, reuse, excluded` |
-| GET, POST | `/api/servers/{key}/jobs` | 查询任务或表单提交。`config` 为 JSON 字符串，包含 `name, template`（`python` 或 `yolo`）及适用的 `entry, executable, arguments`。确认字段为 `confirmed=submit`，可传 `files` 和 JSON 字符串 `manifest` |
+| POST | `/api/servers/{key}/preview` | `files` 是相对路径到 SHA-256 的映射，可加 `rules, base_id`。返回 `upload, reuse, excluded, added, modified, removed` |
+| GET, POST | `/api/servers/{key}/jobs` | 查询任务或表单提交。`config` 为 JSON 字符串，包含 `name, template`（`python` 或 `yolo`）及适用的 `entry, executable, arguments, git_commit`。确认字段为 `confirmed=submit`，可传 `files` 和 JSON 字符串 `manifest` |
 | POST | `/api/servers/{key}/jobs/{job_id}/refresh` | 刷新指定训练任务的状态 |
 | POST | `/api/servers/{key}/jobs/{job_id}/log` | 获取训练日志末尾最多 16 KiB |
+| POST | `/api/servers/{key}/jobs/{job_id}/follow` | 首次传 `{}`，随后带回 `cursor, stamp`。返回任务、日志增量、新位置、重置标记 `reset` 和剩余标记 `more` |
+| POST | `/api/servers/{key}/jobs/{job_id}/verify` | 按原清单核对远端代码，返回 `matches, changed, missing, redirected` |
 | POST | `/api/servers/{key}/jobs/{job_id}/results` | 提交任务目录下的相对 `path`，可带 `dataset, evaluation, seed`，按实验导入规则创建本地 `Run` |
 | POST | `/api/servers/{key}/jobs/{job_id}/{action}` | `action` 为 `stop` 或 `retry`，正文须含 `{"confirmed":true}` |
 
@@ -194,5 +214,7 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | GET, POST | `/api/backups` | 查询或新建备份，元数据为 `name, size, created_at` |
 | GET | `/api/backups/{name}` | 用列表返回的备份名下载数据库快照 |
 | POST | `/api/backups/{name}/restore` | 恢复指定快照，返回 `restored` 和恢复前自动备份的 `previous` |
+| POST | `/api/backups/import/preview` | 表单上传 `file`（最多 100 MiB），只读预检后返回版本、条目数量、SHA-256 和十分钟内有效的 `ticket` |
+| POST | `/api/backups/import/restore` | 再次上传同一文件，携带 `sha256, ticket, confirmed=restore`。完成恢复前创建原库恢复点，凭证仅可使用一次 |
 | GET | `/api/updates` | 获取当前版本与发布页地址 |
 | POST | `/api/updates/check` | 联网查询 GitHub 正式版，返回 `latest, available` 及可用的安装包信息 |

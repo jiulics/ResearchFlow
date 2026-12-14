@@ -29,8 +29,7 @@ async function startSession(child, page) {
 }
 
 async function readScan(page, origin) {
-  const response = await page.goto(origin + '/#/library')
-  expect(response.headers()['content-security-policy']).toContain("default-src 'self'")
+  await page.goto(origin + '/#/library')
   await page.locator('#import-papers').click()
   await page.locator('[name=papers]').setInputFiles(paperFile('Synthetic desktop study'))
   await submitEditor(page)
@@ -49,7 +48,19 @@ async function readScan(page, origin) {
   })
 }
 
-test('desktop session can open a paper and recognize a scan under its resource policy', async ({
+async function exploreExample(page, origin) {
+  const response = await page.goto(origin + '/#/tour', { waitUntil: 'domcontentloaded' })
+  expect(response.headers()['content-security-policy']).toContain("default-src 'self'")
+  await page.getByRole('button', { name: '打开临时工作区' }).click()
+  await page.getByRole('link', { name: '从论文开始' }).click()
+  await expect(page.locator('.pdf-sheet .is-target')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.passage.active textarea')).toHaveValue(/相同的验证集划分/)
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: '退出示例' }).click()
+  await expect(page.getByRole('button', { name: '打开临时工作区' })).toBeVisible()
+}
+
+test('desktop session can explore the sample and recognize a scan under its resource policy', async ({
   page,
 }) => {
   test.setTimeout(140_000)
@@ -77,6 +88,7 @@ test('desktop session can open a paper and recognize a scan under its resource p
     page.on('response', (response) => {
       if (response.status() === 403) blocked.push(new URL(response.url()).pathname)
     })
+    await exploreExample(page, origin)
     await readScan(page, origin)
     expect(blocked).toEqual([])
   } finally {

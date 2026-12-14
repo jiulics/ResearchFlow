@@ -1,3 +1,4 @@
+import { tabStorage } from '../../api/workspaceMode'
 import { computed, ref, watch, type Ref } from 'vue'
 import { blank, type Draft, type Kind } from './types'
 
@@ -5,7 +6,7 @@ type CachedDraft = { id?: number; unsaved?: Draft }
 
 function readCache(key: string): CachedDraft | undefined {
   try {
-    const raw = sessionStorage.getItem(key)
+    const raw = tabStorage.getItem(key)
     if (!raw) return
     const data = JSON.parse(raw) as CachedDraft | Draft
     if ('kind' in data) return { id: data.id, unsaved: data }
@@ -49,7 +50,7 @@ export function useDraft(kind: Kind, items: Ref<Draft[]>, status: Ref<string>) {
       if (!baseline.value) return
       try {
         const cache = { id: value.id, unsaved: dirty.value ? value : undefined }
-        sessionStorage.setItem(key, JSON.stringify(cache))
+        tabStorage.setItem(key, JSON.stringify(cache))
       } catch {
         if (dirty.value) status.value = '本页无法暂存草稿，请及时保存。'
       }

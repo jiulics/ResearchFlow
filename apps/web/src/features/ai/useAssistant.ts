@@ -1,11 +1,12 @@
 import { onMounted, ref, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { json, request, errorText } from '../../api/http'
 import { send, defaultModel } from '../shared'
 import { blank, collections, type Draft } from '../knowledge/types'
 import type { Analysis } from './types'
 export function useAssistant() {
   const router = useRouter()
+  const route = useRoute()
   const list = ref<Awaited<ReturnType<typeof collections>>>([[], [], [], []])
   const model = ref(defaultModel()),
     question = ref(''),
@@ -55,6 +56,15 @@ export function useAssistant() {
       list.value = await collections()
       model.value = await json('/model')
       history.value = await json('/assistant')
+      const linked = history.value.find((h) => h.id === Number(route.query.analysis))
+      if (linked) {
+        current.value = linked
+        project.value = linked.project_id
+        papers.value = linked.evidence.filter((e) => e.kind === 'paper').map((e) => e.id)
+        runs.value = linked.evidence.filter((e) => e.kind === 'run').map((e) => e.id)
+        metric.value = linked.details.metric || ''
+        question.value = linked.question
+      }
     } catch (e) {
       error.value = errorText(e)
     }

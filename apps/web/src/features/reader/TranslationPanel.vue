@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { isExample } from '../../api/workspaceMode'
 import { languages } from './passageNote'
 import ParallelReading from './ParallelReading.vue'
 import type { Mark } from './pdf'
@@ -44,7 +45,8 @@ watch(
       对照翻译
       <small>{{ rows.length }} / {{ pages }} 页</small>
     </h2>
-    <RouterLink v-if="!cfg.configured" to="/settings">配置翻译模型和术语表 →</RouterLink>
+    <small v-if="isExample">示例附有中文译文，可逐段核对和修改。</small>
+    <RouterLink v-else-if="!cfg.configured" to="/settings">配置翻译模型和术语表 →</RouterLink>
     <small v-else>{{ cfg.model }} · {{ cfg.url }}</small>
     <GlossaryEditor
       v-if="projectIds.length"
