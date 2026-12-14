@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { RotateCcw, ScanText, Undo2 } from '@lucide/vue'
+import { selectText } from '../selectText'
+import OcrReview from './OcrReview.vue'
+import type { OcrIssue } from './ocrReview'
 import { useTextActions } from './useTextActions'
 import { hasConflict, type TextSource } from './usePageText'
 
@@ -40,6 +43,16 @@ const canSave = computed(
     count.value > 0 &&
     count.value <= 200000,
 )
+
+const editor = ref<HTMLTextAreaElement>()
+async function locate(issue: OcrIssue) {
+  const current = page.value
+  if (!current?.saved || current.pending || conflict.value) return
+  if (!current.editing) edit(current, current.saved.body)
+  await nextTick()
+  if (current === page.value && props.visible && editor.value && !editor.value.readOnly)
+    selectText(editor.value, issue.start, issue.end)
+}
 </script>
 
 <template>
@@ -112,6 +125,13 @@ const canSave = computed(
         <button class="text-button" :disabled="!!page.pending" @click="load(page)">重新载入</button>
       </p>
       <small role="status">{{ page.pending === 'load' ? '正在读取本页文字…' : page.status }}</small>
+      <OcrReview
+        v-if="page.saved && (page.saved.ocr || page.editing) && !conflict"
+        :key="page.key"
+        :text="draft"
+        :disabled="!!page.pending"
+        @locate="locate"
+      />
       <template v-if="page.saved && page.editing">
         <div v-if="conflict" class="review rf-stack" role="alert">
           <strong>本页文字已更新，草稿已保留</strong>
@@ -133,6 +153,7 @@ const canSave = computed(
         <label>
           文字草稿
           <textarea
+            ref="editor"
             v-model="draft"
             rows="8"
             :readonly="!!page.pending || conflict"
@@ -155,40 +176,4 @@ const canSave = computed(
   </section>
 </template>
 
-<style scoped>
-.text-panel,
-.review {
-  gap: 10px;
-}
-.text-panel small:empty {
-  display: none;
-}
-.review {
-  border-left: 3px solid var(--blue);
-  background: var(--soft);
-  padding: 12px;
-}
-.text-panel summary {
-  cursor: pointer;
-  color: var(--blue);
-}
-@media (max-width: 480px) {
-  .text-panel textarea {
-    max-height: 150px;
-  }
-}
-.text-panel label {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-}
-.text-panel .text-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.text-panel svg {
-  width: 15px;
-  height: 15px;
-}
-</style>
+<style scoped src="./textPanel.css"></style>
