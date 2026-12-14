@@ -5,13 +5,21 @@ from io import BytesIO
 from unicodedata import normalize
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
 from ..library.files import get_pdf, version_info
 from ..library.papers import get_paper
 from .columns import read_columns
 from .database import workspace
+from .page_edits import (
+    RestoreText,
+    Text,
+    cached_text,
+    check_pdf,
+    check_text,
+    save_text,
+    with_revision,
+)
 
 router = APIRouter(prefix="/api/reading/{paper_id}/{version_id}")
 
@@ -50,33 +58,26 @@ def extract_text(reader, page):
 def page_text(doc, page, reader=None):
     check_page(doc, page)
     with workspace() as db:
-        found = db.execute(
-            "SELECT body,ocr FROM paper_text WHERE sha=? AND page=?", (doc["sha256"], page)
-        ).fetchone()
+        found = cached_text(db, doc, page)
     if found:
-        return dict(found)
+        return found
     reader = reader or open_reader(doc)
     text = extract_text(reader, page)
     with workspace() as db:
+        check_pdf(db, doc, page)
         stored = db.execute(
             "INSERT OR IGNORE INTO paper_text VALUES(?,?,?,0)", (doc["sha256"], page, text)
         )
         if not stored.rowcount:
-            return dict(
-                db.execute(
-                    "SELECT body,ocr FROM paper_text WHERE sha=? AND page=?", (doc["sha256"], page)
-                ).fetchone()
-            )
+            return cached_text(db, doc, page)
     return {"body": text, "ocr": 0}
 
 
 @router.get("/pages/{page}")
-def get_text(paper_id: int, version_id: int, page: int):
-    return page_text(document(paper_id, version_id), page)
-
-
-class Text(BaseModel):
-    body: str = Field(min_length=1, max_length=200000)
+def get_text(paper_id: int, version_id: int, page: int, editing: bool = False):
+    doc = document(paper_id, version_id)
+    text = page_text(doc, page)
+    return with_revision(doc, page, text) if editing else text
 
 
 @router.put("/pages/{page}")
@@ -85,12 +86,18 @@ def ocr(paper_id: int, version_id: int, page: int, data: Text):
     check_page(doc, page)
     if not data.body.strip():
         raise HTTPException(422, "未识别到文字")
+    return save_text(doc, page, data.body.strip(), 1, data.expected_revision)
+
+
+@router.post("/pages/{page}/restore-text")
+def restore_text(paper_id: int, version_id: int, page: int, data: RestoreText):
+    doc = document(paper_id, version_id)
+    check_page(doc, page)
     with workspace() as db:
-        db.execute(
-            "INSERT OR REPLACE INTO paper_text VALUES(?,?,?,1)",
-            (doc["sha256"], page, data.body.strip()),
-        )
-    return {"body": data.body.strip(), "ocr": 1}
+        check_text(db, doc, page, data.expected_revision)
+    # Extraction can be slow. Release the database and recheck before saving.
+    native = extract_text(open_reader(doc), page)
+    return save_text(doc, page, native, 0, data.expected_revision)
 
 
 def cached_pages(db, sha):
@@ -109,6 +116,7 @@ def page_texts(doc: dict, reader: PdfReader | None = None) -> dict[int, str]:
     reader = reader or open_reader(doc)
     rows = [(sha, number, extract_text(reader, number)) for number in missing]
     with workspace() as db:
+        check_pdf(db, doc, missing[-1])
         # A concurrent OCR result takes precedence over native extracted text.
         db.executemany("INSERT OR IGNORE INTO paper_text VALUES(?,?,?,0)", rows)
         return cached_pages(db, sha)

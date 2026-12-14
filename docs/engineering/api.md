@@ -167,7 +167,7 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 
 | 方法 | 路径 | 参数与结果 |
 | --- | --- | --- |
-| GET, PUT | `/api/reading/{paper_id}/{version_id}/pages/{page}` | 读取页文本，或用 `{body}` 保存 OCR 结果。返回 `body, ocr` |
+| GET, PUT | `/api/reading/{paper_id}/{version_id}/pages/{page}` | [读取和校订页文字](ocr-api.md)。读取时可传 `editing=true` 获取 `revision`，更新时带 `expected_revision` 校验原文。支持旧版 `{body}` |
 | GET | `/api/reading/{paper_id}/{version_id}/paragraphs/{page}` | 返回阅读顺序、栏位、段落原文和定位矩形，OCR 纯文本不带矩形 |
 | GET | `/api/reading/{paper_id}/{version_id}/search` | 查询 `q`，返回匹配页码及片段 |
 | POST | `/api/reading/{paper_id}/{version_id}/translate` | 提交 `page`，可选 `language, project_id, refresh`。有 `selection` 时直接返回 `translated`，否则返回任务，`all_pages=true` 请求全文，`paragraphs=true` 逐段翻译 |
