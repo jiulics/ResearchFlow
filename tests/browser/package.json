@@ -1,0 +1,11 @@
+{
+  "name": "researchflow-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:site": "playwright test site.spec.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1"
+  }
+}

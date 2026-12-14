@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="用研流 ResearchFlow 对比 YOLO 训练曲线，点击指标追溯 results.csv 原始记录。在线体验交互式合成示例，了解本地优先的实验工作台。">
+  <title>研流 ResearchFlow · 实验对比与结果溯源</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./demo.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19L19 5M6 5H19V18"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M6 9L12 15L18 9"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6L18 18M6 18L18 6"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15"/></symbol>
+    <symbol id="plot" viewBox="0 0 24 24"><path d="M3 4V20H21M7 15L12 9L15 12L21 5"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M6 2H14L20 8V20Q20 22 18 22H6Q4 22 4 20V4Q4 2 6 2ZM14 2V8H20M8 12H16M8 16H13"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="M8 6L2 12L8 18M16 6L22 12L16 18M14 3L10 21"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M3 16V19Q3 21 5 21H19Q21 21 21 19V16M12 3V16M6 10L12 16L18 10"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M2 12H6M18 12H22M12 2V6M12 18V22"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="M2 7L12 2L22 7L12 12ZM2 12L12 17L22 12M2 17L12 22L22 17"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M3 5H21M3 12H21M3 19H21"/></symbol>
+  </svg>
+  <a class="skip" href="#intro">跳到主要内容</a>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#intro"><img src="./mark.svg" alt="" width="35" height="35">ResearchFlow<span>研流</span></a>
+      <nav id="navigation" aria-label="主导航">
+        <a href="#intro" aria-current="location">产品概览</a>
+        <a href="#workflow">工作流程</a>
+        <a href="#roadmap">产品路线图</a>
+      </nav>
+      <a class="github" href="https://github.com/jiulics/ResearchFlow" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开 GitHub 仓库">
+        <svg class="icon" aria-hidden="true"><use href="#code"/></svg>GitHub<svg class="icon" aria-hidden="true"><use href="#external"/></svg>
+      </a>
+      <button class="square menu" aria-label="导航菜单" aria-expanded="false" aria-controls="navigation"><svg class="icon" aria-hidden="true"><use href="#menu"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="intro" aria-labelledby="headline">
+      <svg class="waves" aria-hidden="true" viewBox="0 0 1440 450" preserveAspectRatio="none"></svg>
+      <div class="wrap hero-layout">
+        <div class="copy">
+          <p class="kicker">本地优先的科研实验工作台</p>
+          <h1 id="headline">每个实验结果，<br>都能追到<span>原始记录</span></h1>
+          <p class="lead">导入 YOLO 训练日志，对比两次实验的指标曲线。<br>点选数据，核对原始 CSV 中的行号、列名和数值。</p>
+          <div class="actions">
+            <button class="button primary" data-open>体验示例<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+            <a class="button secondary" href="#workflow">了解工作流程<svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
+          </div>
+        </div>
+        <div id="preview">
+          <section class="workbench" aria-label="实验对比交互示例">
+            <div class="topbar">
+              <svg class="icon" aria-hidden="true"><use href="#plot"/></svg>
+              <h2>实验对比</h2>
+              <span class="sample">合成示例</span>
+              <button class="square expand" data-open title="展开示例" aria-label="展开交互示例"><svg class="icon" aria-hidden="true"><use href="#expand"/></svg></button>
+              <button class="square quit" data-close aria-label="关闭交互示例"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+            </div>
+            <div class="tools">
+              <div class="runs" role="group" aria-label="选择要溯源的实验">
+                <button data-run="0" aria-pressed="true" title="查看 Augment 的来源"><span class="line"></span>Augment</button>
+                <button data-run="1" aria-pressed="false" title="查看 Baseline 的来源"><span class="line alt"></span>Baseline</button>
+              </div>
+              <label class="metric">
+                <select aria-label="切换指标">
+                  <option value="0">mAP50-95</option>
+                  <option value="1">mAP50</option>
+                  <option value="2">Precision</option>
+                </select>
+                <svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+              </label>
+            </div>
+            <div class="chart">
+              <svg class="canvas" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
+              <div class="tooltip" aria-hidden="true">
+                <b>Epoch <span id="point"></span></b>
+                <div><i></i>Augment<output></output></div>
+                <div><i></i>Baseline<output></output></div>
+              </div>
+              <input id="epoch" type="range" min="1" max="100" value="74" aria-label="选择训练轮次，按左右方向键调整">
+            </div>
+            <div class="source-bar">
+              <svg class="icon" aria-hidden="true"><use href="#file"/></svg>
+              <span class="where"><strong id="source-file"></strong><span id="source-line"></span></span>
+              <button data-source>查看来源<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap workflow" id="workflow" aria-labelledby="workflow-title">
+      <p class="eyebrow" lang="en">Workflow</p>
+      <h2 id="workflow-title">从训练日志到可核对的结果</h2>
+      <div class="steps">
+        <article>
+          <svg class="icon" aria-hidden="true"><use href="#layers"/></svg>
+          <h3>导入实验记录</h3>
+          <p>用本地工作台读取 YOLO 的 <code>results.csv</code>，为每次实验记录数据集、训练种子和评估设置。</p>
+        </article>
+        <article>
+          <svg class="icon" aria-hidden="true"><use href="#plot"/></svg>
+          <h3>对比训练曲线</h3>
+          <p>把两次实验放到同一张图上，切换指标，按相同的训练轮次核对两个数值。</p>
+        </article>
+        <article>
+          <svg class="icon" aria-hidden="true"><use href="#target"/></svg>
+          <h3>追溯指标来源</h3>
+          <p>定位到原始文件中的行和列，用 SHA-256 校验文件内容，再导出对比表格。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="roadmap" id="roadmap" aria-labelledby="roadmap-title">
+      <div class="wrap plan">
+        <div>
+          <p class="eyebrow" lang="en">Roadmap</p>
+          <h2 id="roadmap-title">产品路线图</h2>
+          <p>研流面向研究生和算法工程师，优先支持本地分析。在线示例只使用合成数据。</p>
+          <a href="https://github.com/jiulics/ResearchFlow" class="text-link">在 GitHub 查看开发进度<svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+        <ol>
+          <li><span>可体验</span><div><h3>在线交互示例</h3><p>切换训练指标，查看原始行，下载对应的合成 CSV。</p></div></li>
+          <li><span>开发中</span><div><h3>本地实验工作台</h3><p>从 YOLO 日志导入到结果导出，逐步完善 Windows 桌面体验。</p></div></li>
+          <li><span>规划中</span><div><h3>监控、绘图与 AI 分析</h3><p>只读监控服务器任务，绘制科研图表，探索带来源的 AI 分析与团队协作。</p></div></li>
+        </ol>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#intro"><img src="./mark.svg" width="28" height="28" alt="">ResearchFlow<span>研流</span></a>
+    <a href="#intro">返回顶部 ↑</a>
+  </footer>
+  <dialog id="example" aria-label="合成实验示例">
+    <div id="stage"></div>
+    <div class="tips">拖动曲线上的竖线，选择实验名称，再点「查看来源」核对原始行。也可以用方向键调整训练轮次。</div>
+  </dialog>
+  <dialog id="source" aria-labelledby="source-title">
+    <div class="topbar">
+      <svg class="icon" aria-hidden="true"><use href="#target"/></svg>
+      <h2 id="source-title">指标来源</h2>
+      <span class="sample">合成示例</span>
+      <button class="square" data-close aria-label="关闭指标来源"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div class="details">
+      <p class="result"></p>
+      <dl>
+        <dt>文件</dt><dd id="origin"></dd>
+        <dt>位置</dt><dd id="location"></dd>
+        <dt>指标列</dt><dd id="column"></dd>
+        <dt>数据集</dt><dd>Orchard-demo · 验证集</dd>
+        <dt>训练种子</dt><dd>42</dd>
+        <dt>评估设置</dt><dd>目标检测 · 输入尺寸 640 × 640</dd>
+        <dt>SHA-256</dt><dd id="hash"></dd>
+      </dl>
+      <div class="snippet" tabindex="0" role="region" aria-label="合成 CSV 原始行"><code id="line"></code></div>
+      <a class="button primary" id="save"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>下载合成 CSV</a>
+    </div>
+  </dialog>
+</body>
+</html>
