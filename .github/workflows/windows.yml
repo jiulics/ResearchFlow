@@ -2,7 +2,7 @@ name: Windows installer
 on:
   push:
     branches: [main]
-    paths: ['apps/desktop/**', 'apps/web/**', 'apps/api/**', 'scripts/**', '.github/workflows/windows.yml']
+    paths: ['apps/desktop/**', 'apps/web/**', 'apps/api/**', 'apps/extension/**', 'scripts/**', 'tests/browser/extension/**', '.github/workflows/windows.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +29,7 @@ jobs:
             apps/desktop/src-tauri/target/release/build
             apps/desktop/src-tauri/target/release/.fingerprint
           key: windows-rust-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: windows-rust-
       - name: Build web assets
         run: |
           npm --prefix apps/web ci
@@ -38,6 +39,21 @@ jobs:
         run: |
           python -m pip install uv==0.11.24
           uv run --managed-python --python 3.13 --project apps/api --locked --no-dev --group package scripts/build_windows.py --test-install
+      - name: Install isolated Chromium for extension acceptance
+        working-directory: tests/browser
+        run: |
+          $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $env:RUNNER_TEMP 'rf-browsers'
+          "PLAYWRIGHT_BROWSERS_PATH=$env:PLAYWRIGHT_BROWSERS_PATH" >> $env:GITHUB_ENV
+          "RF_RUNNER_ENVIRONMENT=${{ runner.environment }}" >> $env:GITHUB_ENV
+          npm ci
+          npx playwright install chromium --no-shell
+      - name: Verify packaged Native Messaging in Chromium
+        run: python scripts/verify_capture_windows.py chromium
+      - name: Check Edge compatibility when the runner supports unpacked extensions
+        continue-on-error: true
+        run: python scripts/verify_capture_windows.py msedge
+      - name: Check upgrade from the 0.2.0 release
+        run: python scripts/verify_upgrade_windows.py
       - name: Verify Rust formatting and optional updater
         working-directory: apps/desktop/src-tauri
         run: |

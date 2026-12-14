@@ -32,3 +32,14 @@
 ```
 
 如连接失败，请核对扩展 ID、安装路径和当前用户。若浏览器禁止在某些内部页面注入脚本，可改在论文公开详情页操作。权限及消息格式参见 [Chrome 原生消息](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) 和 [Edge 原生消息](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/native-messaging)。
+
+## 发布前的自动验收
+
+[Windows installer 工作流](../.github/workflows/windows.yml) 在 GitHub 托管的临时 Windows 运行器上执行原生消息测试。修改扩展、桌面程序或相关验收脚本后可在 Actions 中查看结果，也可手动触发该工作流。
+
+- **Chromium** 是必测项。运行器将本次提交的扩展文件打成临时 ZIP 并解压，Playwright 用独立配置加载它，打开回环地址上的合成论文页，通过浏览器扩展按钮触发真实弹窗。验收检查作者顺序、DOI、arXiv 版本、摘要、年份和去掉查询参数与片段的来源网址。
+- **发送与入库** 使用本次 Windows 构建生成的 `researchflow-service.exe`，只授权测试扩展的实际 ID。弹窗确认后再发送一次相同的原生消息，检查收件箱收到两份记录。启动打包服务后同步到临时 SQLite 库，核对只新增一篇文献，第二次同步新增零篇，原始字段一致且队列已清空。
+- **注销** 在清理阶段执行，检查当前运行器的 Chrome 与 Edge 注册项和主机清单已移除。重开浏览器后再次发送，预期出现注册提示且收件箱仍为空。若已有同名注册项，测试直接停止，避免覆盖已有配置。
+- **Edge** 复用同一套检查。不同运行器内置的 Edge 版本对加载解压扩展和自动触发弹窗的支持有所差异，因此此步骤的失败会单独显示，不阻止 Chromium 验收通过的构建归档。
+
+[验收脚本](../scripts/verify_capture_windows.py) 只允许在 GitHub 托管的 Windows 运行器中执行注册。个人设备请使用上文的手动注册与注销步骤。自动验收范围限于合成网页和本次源码生成的临时扩展包，不覆盖浏览器商店发布、真实论文网站或受组织策略管理的浏览器。
