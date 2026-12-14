@@ -1,14 +1,16 @@
 """Identify the editor context and compare the latest saved translation before writing."""
 
 import json
+from functools import partial
 from hashlib import sha256
 
 from fastapi import HTTPException
 
 from . import glossary, model
 from .database import workspace
-from .paragraphs import as_text
+from .page_edits import cached_text, check_pdf
 from .reading import document
+from .translation_sources import NativePages, matches
 
 RECENT = "SELECT * FROM translations WHERE sha=? AND language=?"
 NEWEST = " ORDER BY updated_at DESC, rowid DESC"
@@ -31,15 +33,16 @@ def context_id(doc, project_id):
     )
 
 
-def different_source(original, ocr):
-    if ocr is None or original == ocr:
-        return False
-    # Paragraph translation joins OCR blocks with precisely one blank line.
-    blocks = as_text(ocr, "ocr")["items"]
-    return original != "\n\n".join(block["original"] for block in blocks)
+def source_changed(row, source, layouts):
+    native = partial(layouts.paragraphs, row["page"])
+    return source is not None and not matches(
+        row["original"], source["body"], bool(source["ocr"]), native
+    )
 
 
-def editable(row, context, ocr):
+def editable(row, context, source, layouts):
+    # Loading an unchanged native page into the text cache must not invalidate an open draft.
+    ocr = source["body"] if source and source["ocr"] else None
     revision = token(
         context,
         row["page"],
@@ -54,7 +57,7 @@ def editable(row, context, ocr):
         **row,
         "context_id": context,
         "revision": revision,
-        "source_changed": different_source(row["original"], ocr),
+        "source_changed": source_changed(row, source, layouts),
     }
 
 
@@ -68,23 +71,28 @@ def latest(doc, language, *, editing=False, project_id=None):
         if not editing or not rows:
             return rows
         context = context_id(doc, project_id)
-        ocr = dict(
-            db.execute("SELECT page,body FROM paper_text WHERE sha=? AND ocr=1", (doc["sha256"],))
-        )
-        return [editable(row, context, ocr.get(row["page"])) for row in rows]
+        layouts = NativePages(doc)
+        return [editable(row, context, cached_text(db, doc, row["page"]), layouts) for row in rows]
 
 
 def check_revision(db, doc, page, data):
-    record = db.execute(
-        RECENT + " AND page=?" + NEWEST + " LIMIT 1",
-        (doc["sha256"], data.language, page),
-    ).fetchone()
+    args = (doc["sha256"], data.language, page)
+    source = cached_text(db, doc, page)
+    layouts = NativePages(doc)
+    if data.expected_revision is None:
+        # Legacy clients identify an exact translation but cannot compare edit revisions.
+        record = db.execute(
+            RECENT + " AND page=? AND fingerprint=?", (*args, data.fingerprint)
+        ).fetchone()
+        if not record:
+            raise HTTPException(404, "译文不存在")
+        if source_changed(record, source, layouts):
+            raise HTTPException(409, "原文已更新，请先重译本页。")
+        return
+    record = db.execute(RECENT + " AND page=?" + NEWEST + " LIMIT 1", args).fetchone()
     if not record or record["fingerprint"] != data.fingerprint:
         raise HTTPException(409, "本页译文已被替换，请重新核对。")
-    ocr = db.execute(
-        "SELECT body FROM paper_text WHERE sha=? AND page=? AND ocr=1", (doc["sha256"], page)
-    ).fetchone()
-    current = editable(record, context_id(doc, data.project_id), ocr[0] if ocr else None)
+    current = editable(record, context_id(doc, data.project_id), source, layouts)
     if current["source_changed"]:
         raise HTTPException(409, "原文已更新，请先重译本页。")
     if current["revision"] != data.expected_revision:
@@ -95,8 +103,8 @@ def save_revision(paper_id, version_id, page, data):
     # Read the selected file and compare its last revision under the same workspace lock.
     with workspace() as db:
         doc = document(paper_id, version_id)
-        if data.expected_revision is not None:
-            check_revision(db, doc, page, data)
+        check_pdf(db, doc, page)
+        check_revision(db, doc, page, data)
         result = db.execute(
             """UPDATE translations SET translated=?,updated_at=CURRENT_TIMESTAMP
             WHERE sha=? AND page=? AND fingerprint=? AND language=?""",

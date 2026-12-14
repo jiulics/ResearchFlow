@@ -1,6 +1,7 @@
 """Find relevant pages using saved translations, then cite the actual PDF text."""
 
 from collections import defaultdict
+from functools import partial
 from hashlib import sha256
 from unicodedata import normalize
 from urllib.parse import urlencode
@@ -9,10 +10,7 @@ from .database import workspace
 from .paragraphs import paragraphs
 from .reading import document, open_reader, page_texts
 from .retrieval import chunks, terms
-
-
-def compact(text: str) -> str:
-    return "".join(normalize("NFC", text).split())
+from .translation_sources import NativePages, matches, native_words
 
 
 def page_notes(doc: dict):
@@ -29,13 +27,19 @@ def page_notes(doc: dict):
             (doc["sha256"],),
         ):
             hints[row[0]].setdefault(row[1], (row[2], row[3]))
-    return notes, hints
+        ocr_pages = {
+            row[0]
+            for row in db.execute(
+                "SELECT page FROM paper_text WHERE sha=? AND ocr=1", (doc["sha256"],)
+            )
+        }
+    return notes, hints, ocr_pages
 
 
-def matching_translations(body, versions):
+def matching_translations(body, versions, *, ocr=False, native=None):
     # A saved translation from an earlier OCR revision must not influence this page.
     for language, (original, translated) in versions.items():
-        if compact(original) != compact(body):
+        if not matches(original, body, ocr, native):
             continue
         inputs, outputs = original.split("\n\n"), translated.split("\n\n")
         if len(inputs) == len(outputs):
@@ -49,13 +53,23 @@ def literature(paper):
     path = f"/reader/{pid}?version={version}" if version else "/library"
     if version:
         doc = document(pid, version)
-        notes, hints = page_notes(doc)
+        notes, hints, ocr_pages = page_notes(doc)
+        layouts = NativePages(doc)
         for page, body in page_texts(doc).items():
             label = f"{title} · PDF #{version} 第 {page} 页"
             url = path + f"&page={page}"
-            pairs = list(matching_translations(body, hints[page]))
+            pairs = list(
+                matching_translations(
+                    body,
+                    hints[page],
+                    ocr=page in ocr_pages,
+                    native=partial(layouts.paragraphs, page),
+                )
+            )
+            indexed = [(native_words(pair[1]), pair) for pair in pairs]
             for part in chunks("paper", pid, label, body, url):
-                selected = [p for p in pairs if compact(p[1]) in compact(part["text"])]
+                snippet = native_words(part["text"]) if indexed else ""
+                selected = [pair for key, pair in indexed if key and key in snippet]
                 part["_hint"] = " ".join(p[2] for p in selected)
                 part["_location"] = (doc, page, selected)
                 yield part
@@ -69,17 +83,18 @@ def best_passage(items, chunk, pairs, tokens):
     best, score = None, 0
     for index, item in enumerate(items, 1):
         raw = item["original"]
-        if not raw.strip() or compact(raw) not in chunk:
+        canonical = native_words(raw)
+        if not canonical or canonical not in chunk:
             continue
         hits = len(tokens.intersection(terms(raw)))
         language = "中文"
         for lang, original, translated in pairs:
-            if compact(original) != compact(raw):
+            if native_words(original) != canonical:
                 continue
             overlap = len(tokens.intersection(terms(translated)))
             if overlap > hits:
                 hits, language = overlap, lang
-        if hits > score or (len(items) == 1 and chunk == compact(raw)):
+        if hits > score or (len(items) == 1 and chunk == canonical):
             best, score = (index, raw, language), hits
     return best
 
@@ -121,6 +136,6 @@ def locate(question, chosen):
         for entry, doc, page, pairs in references:
             if page not in layouts:
                 layouts[page] = paragraphs(doc, page, reader)["items"]
-            target = best_passage(layouts[page], compact(entry["text"]), pairs, tokens)
+            target = best_passage(layouts[page], native_words(entry["text"]), pairs, tokens)
             if target:
                 add_anchor(entry, target, page, doc)

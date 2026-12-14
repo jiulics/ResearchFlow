@@ -1,5 +1,6 @@
 """Translation memory and resumable, page-addressed translation work."""
 
+from functools import partial
 from io import BytesIO
 from typing import Literal
 
@@ -15,6 +16,7 @@ from .paragraphs import originals, paragraphs
 from .reading import check_page, document, page_text, source
 from .translation_markers import translate_paragraphs
 from .translation_revisions import latest, save_revision
+from .translation_sources import NativePages
 from .translation_writeback import digest, matching_paragraph, reactivate, save, snapshot
 
 router = APIRouter(prefix="/api/reading/{paper_id}/{version_id}")
@@ -56,6 +58,7 @@ def translate(text, language, cfg):
 def run(job, doc, data, cfg):
     pages = range(1, doc["page_count"] + 1) if data.all_pages else [data.page]
     pdf = PdfReader(BytesIO(source(doc)))
+    layouts = NativePages(doc, pdf)
     empty = []
     for number in pages:
         job.checkpoint()
@@ -64,25 +67,27 @@ def run(job, doc, data, cfg):
             originals(doc, number, pdf) if data.paragraphs else page_text(doc, number, pdf)["body"]
         )
         if text:
-            translate_page(doc, number, text, data, cfg, job.checkpoint)
+            translate_page(
+                doc, number, text, data, cfg, job.checkpoint, partial(layouts.paragraphs, number)
+            )
         else:
             empty.append(number)
         job.current += 1
     return {"empty": empty}
 
 
-def translate_page(doc, number, text, data, cfg, checkpoint):
+def translate_page(doc, number, text, data, cfg, checkpoint, native):
     fingerprint = digest(text, cfg, data.paragraphs)
     key = (doc["sha256"], number, fingerprint, data.language)
     with workspace() as db:
-        state = snapshot(db, doc, key, text, data.paragraphs)
+        state = snapshot(db, doc, key, text, data.paragraphs, native)
         resume = data.all_pages and not data.refresh
-        if resume and reactivate(db, state, key, text, cfg, data.paragraphs):
+        if resume and reactivate(db, state, key, text, cfg, data.paragraphs, native):
             return
         if state.target and not data.refresh:
             return
         # A full-document resume must keep manually revised paragraph translations.
-        if resume and not data.paragraphs and matching_paragraph(state, text, cfg):
+        if resume and not data.paragraphs and matching_paragraph(state, text, cfg, native):
             return
     result = (
         translate_paragraphs(text, data.language, cfg, checkpoint)
