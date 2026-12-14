@@ -43,3 +43,4 @@ foreach ($name in @('python3.exe', 'uv.exe', 'git.exe', 'node.exe')) {
 $listener.LocalAddress = '0.0.0.0'
 Assert-ResearchFlowRejection { Assert-ResearchFlowRuntime 54 $directory @($listener) $modules @() } 'loopback'
 Write-Host 'Synthetic Windows process and listener checks passed.'
+& (Join-Path $PSScriptRoot 'test_windows_example.ps1')

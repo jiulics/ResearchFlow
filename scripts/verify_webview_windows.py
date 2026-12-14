@@ -13,6 +13,18 @@ from windows_test_profile import InstalledUser, install_directory
 ROOT = Path(__file__).resolve().parents[1]
 UIA = Path(__file__).resolve().with_name("windows_webview.ps1")
 FIXTURES = ("Augment", "Baseline")
+EXAMPLE_TABLES = (
+    "projects",
+    "plans",
+    "papers",
+    "paper_versions",
+    "translations",
+    "reading_positions",
+    "documents",
+    "figures",
+    "saved_plots",
+    "analyses",
+)
 Snapshot = list[tuple[int, str, str, str]]
 
 
@@ -80,6 +92,19 @@ def read_back(database: Path) -> Snapshot:
     return [row[:4] for row in rows]
 
 
+def personal_state(database: Path) -> tuple[list[tuple], ...]:
+    """The freshly seeded UI profile can contain only the two synthetic experiments."""
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+        for table in EXAMPLE_TABLES:
+            if db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone():
+                raise RuntimeError(f"Unexpected example content in the personal {table} table")
+        return (
+            db.execute("SELECT * FROM runs ORDER BY id").fetchall(),
+            db.execute("SELECT * FROM observations ORDER BY run_id, epoch").fetchall(),
+            db.execute("SELECT * FROM run_meta ORDER BY run_id").fetchall(),
+        )
+
+
 def exercise(target: Path, user: InstalledUser, phase: str) -> None:
     executable = target / "researchflow.exe"
     shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
@@ -106,7 +131,7 @@ def exercise(target: Path, user: InstalledUser, phase: str) -> None:
                 ],
                 cwd=target.parent,
                 check=True,
-                timeout=230,
+                timeout=300 if phase == "Example" else 230,
             )
             if process.wait(timeout=40):
                 raise RuntimeError("The normal desktop session did not exit cleanly")
@@ -114,6 +139,8 @@ def exercise(target: Path, user: InstalledUser, phase: str) -> None:
             if process.poll() is None:
                 process.terminate()
                 process.wait(timeout=15)
+    if phase == "Example" and any(Path(context["env"]["TEMP"]).glob("researchflow-example-*")):
+        raise RuntimeError("The closed WebView left a temporary example workspace on disk")
 
 
 def verify_window(
@@ -126,6 +153,12 @@ def verify_window(
     phase = "Seed" if previous is None else "Reopen"
     exercise(target, user, phase)
     current = read_back(user.database)
+    if previous is None and migrated is None:
+        before = personal_state(user.database)
+        exercise(target, user, "Example")
+        if read_back(user.database) != current or personal_state(user.database) != before:
+            raise RuntimeError("The example tour modified personal experiment data")
+        print("Installed example preview and personal workspace isolation verified.", flush=True)
     if previous is not None and current != previous:
         raise RuntimeError("Reopening the installed UI changed run IDs, hashes or creation times")
     print(f"Native WebView2 {phase} verified synthetic CSVs and persisted identities.", flush=True)

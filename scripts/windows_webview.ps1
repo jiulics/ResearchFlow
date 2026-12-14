@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][int]$ApplicationId,
     [Parameter(Mandatory)][string]$Executable,
     [Parameter(Mandatory)][string]$WebViewFolder,
-    [Parameter(Mandatory)][ValidateSet('Seed', 'Reopen')][string]$Phase
+    [Parameter(Mandatory)][ValidateSet('Seed', 'Reopen', 'Example')][string]$Phase
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,6 +27,11 @@ if ($application.Path -ne $installed.FullName -or $installed.Name -ne 'researchf
 }
 
 . (Join-Path $PSScriptRoot 'windows_process_chain.ps1')
+if ($Phase -eq 'Example') {
+    if ($workspace.Name -notlike 'rf-install-*') { throw 'Expected a new disposable installation.' }
+    . (Join-Path $PSScriptRoot 'windows_webview_nodes.ps1')
+    . (Join-Path $PSScriptRoot 'windows_webview_example.ps1')
+}
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $descendants = [System.Windows.Automation.TreeScope]::Descendants
@@ -41,6 +46,7 @@ function Get-ResearchFlowView {
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
     if ($null -eq $root) { return }
     if ($root.Current.ProcessId -ne $ApplicationId) { throw 'Unexpected window owner.' }
+    if ($Phase -eq 'Example') { return Get-ResearchFlowExampleView $root }
     $nodes = $root.FindAll($descendants, $any)
     $text = [System.Text.StringBuilder]::new()
     $actions = @()
@@ -110,17 +116,24 @@ function Step-ResearchFlowWindow($View, [string]$Stage) {
     return $Stage
 }
 
-$stage = if ($Phase -eq 'Seed') { 'Load' } else { 'Pair' }
+$stage = @{ Seed = 'Load'; Reopen = 'Pair'; Example = 'Workspace' }[$Phase]
+$deadline = if ($Phase -eq 'Example') { 220 } else { 155 }
 $clock = [System.Diagnostics.Stopwatch]::StartNew()
 $summary = 'Waiting for the native window'
 try {
-    while ($clock.Elapsed.TotalSeconds -lt 155) {
+    while ($clock.Elapsed.TotalSeconds -lt $deadline) {
         Start-Sleep -Milliseconds 250
         try {
             $view = Get-ResearchFlowView
             if ($null -eq $view) { continue }
-            $summary = "$($view.Count) elements, $($view.Buttons.Count) enabled buttons"
-            $next = Step-ResearchFlowWindow $view $stage
+            if ($Phase -eq 'Example') {
+                $next = Step-ResearchFlowExample $view $stage
+                $summary = "$($view.Count) elements, $($view.Images.Count) images, $($view.Actions.Count) actions"
+                if ($next -eq $stage) { $summary += ", waiting for $($view.Pending)" }
+            } else {
+                $summary = "$($view.Count) elements, $($view.Buttons.Count) enabled buttons"
+                $next = Step-ResearchFlowWindow $view $stage
+            }
             if ($next -ne $stage) {
                 Write-Host "WebView2 $Phase $stage passed ($summary)"
                 $stage = $next
