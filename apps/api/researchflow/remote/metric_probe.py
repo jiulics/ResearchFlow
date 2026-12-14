@@ -38,6 +38,24 @@ def reset(old, file_id, size, data):
         return 'rewritten'
     return None
 
+def version(info):
+    return (info.st_dev, info.st_ino, info.st_size,
+            getattr(info, 'st_mtime_ns', None), getattr(info, 'st_ctime_ns', None))
+
+def unchanged(path, fd, original):
+    # A pinned descriptor alone cannot see a replacement at the requested path.
+    try:
+        expected = version(original)
+        if version(os.fstat(fd)) != expected:
+            return False
+        current = log_fd(path)
+        try:
+            return version(os.fstat(current)) == expected
+        finally:
+            os.close(current)
+    except OSError:
+        return False
+
 def inspect(fd, old):
     info = os.fstat(fd)
     size = info.st_size
@@ -55,9 +73,13 @@ def inspect(fd, old):
     data = raw[:start + old['chunk']]
     end = len(data)
     length = completed(data, old['success'] and end == size)
-    return {'status':'ok', 'file_id':file_id, 'reset_reason':reason, 'size':size,
-            'cursor':end, 'stamp':digest(data), 'length':length,
-            'sha256':digest(data[:length]), 'block':base64.b64encode(data[start:]).decode()}
+    frame = {'status':'ok', 'file_id':file_id, 'reset_reason':reason, 'size':size,
+             'cursor':end, 'stamp':digest(data), 'length':length,
+             'sha256':digest(data[:length]), 'block':base64.b64encode(data[start:]).decode()}
+    # Do this last: even two identical preads can miss an appended final epoch.
+    if (old['success'] or end == size) and not unchanged(old['path'], fd, info):
+        return {'status':'changing'}
+    return frame
 
 def sample(old):
     try:

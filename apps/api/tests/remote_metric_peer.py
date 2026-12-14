@@ -15,11 +15,18 @@ class MetricLinux(SyntheticLinux):
         self.file = None
         self.changing = False
         self.path_parts = []
+        self.expected_parts = []
 
     def open(self, path, flags, *, dir_fd=None):
         if self.file is None:
             raise FileNotFoundError()
         if flags & self.O_DIRECTORY:
+            if dir_fd is None:
+                # The final consistency check must walk the same path from root again.
+                if self.path_parts:
+                    self.expected_parts = self.path_parts.copy()
+                else:
+                    self.path_parts = self.expected_parts.copy()
             assert path == self.path_parts.pop(0)
             assert dir_fd is None or flags & self.O_NOFOLLOW
         elif flags & self.O_PATH:

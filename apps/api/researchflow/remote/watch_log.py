@@ -31,48 +31,78 @@ import codecs
 import hashlib
 
 LIMIT = 16384
+VISIBLE = 65536
+MAX_HISTORY = 3 * VISIBLE
 
-def checkpoint(fd, cursor):
-    if not cursor:
+def read_bytes(fd, start, count):
+    parts = []
+    while count:
+        width = min(count, LIMIT)
+        data = os.pread(fd, width, start)
+        if len(data) != width:
+            raise OSError()
+        parts.append(data)
+        count -= width
+        start += width
+    return b''.join(parts)
+
+def visible(data):
+    # The renderer retains 65536 UTF-16 units, dropping an initial split surrogate.
+    if len(data) <= VISIBLE:
+        return data
+    if data.isascii():
+        return data[-VISIBLE:]
+    try:
+        units = data.decode('utf-8').encode('utf-16-le')
+    except UnicodeDecodeError:
+        # Replacement glyphs cannot be mapped back to a unique number of raw bytes.
+        return data[-MAX_HISTORY:]
+    text = units[-2 * VISIBLE:].decode('utf-16-le', errors='ignore')
+    return data[-len(text.encode('utf-8')):]
+
+def checkpoint(data):
+    if not data:
         return ''
-    width = min(cursor, 128)
-    prefix = os.pread(fd, width, 0)
-    boundary = os.pread(fd, width, cursor - width)
-    if len(prefix) != width or len(boundary) != width:
-        raise OSError()
-    return hashlib.sha256(prefix + boundary).hexdigest()
+    # Preserve the 64-hex wire shape. Legacy first/last stamps reset once.
+    return '%06x' % len(data) + hashlib.sha256(data).hexdigest()[:58]
 
-def reset_reason(fd, info, file_id, old):
+def previous(fd, info, file_id, old):
+    cursor = old['cursor']
     if not old['file_id']:
-        return 'initial'
+        return 'initial', b''
     if file_id != old['file_id']:
-        return 'rotated'
-    if old['cursor'] > info.st_size:
-        return 'truncated'
-    if checkpoint(fd, old['cursor']) != old['stamp']:
-        return 'rewritten'
-    return None
+        return 'rotated', b''
+    if cursor > info.st_size:
+        return 'truncated', b''
+    if not cursor and not old['stamp']:
+        return None, b''
+    width = int(old['stamp'][:6] or '0', 16)
+    if 0 < width <= min(cursor, MAX_HISTORY):
+        history = read_bytes(fd, cursor - width, width)
+        if checkpoint(history) == old['stamp']:
+            return None, history
+    return 'rewritten', b''
 
 def log_chunk(fd, old):
     info = os.fstat(fd)
     file_id = hashlib.sha256(('%d:%d' % (info.st_dev, info.st_ino)).encode()).hexdigest()
-    reason = reset_reason(fd, info, file_id, old)
+    reason, history = previous(fd, info, file_id, old)
     start = max(0, info.st_size - LIMIT) if reason else old['cursor']
     count = min(LIMIT, info.st_size - start)
-    block = os.pread(fd, count, start)
-    if len(block) != count:
-        raise OSError()
+    block = read_bytes(fd, start, count)
     skip = 0
     while reason and start and skip < min(3, count) and block[skip] & 0xc0 == 0x80:
         skip += 1
     decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
     text = decoder.decode(block[skip:])
-    cursor = start + count - len(decoder.getstate()[0])
-    stamp = checkpoint(fd, cursor)
-    if os.pread(fd, count, start) != block:
+    consumed = count - len(decoder.getstate()[0])
+    cursor = start + consumed
+    # Bind the token to the returned bytes. Never sign bytes from a later reread.
+    retained = visible(history + block[skip:consumed])
+    if read_bytes(fd, start - len(history), len(history) + count) != history + block:
         raise OSError()
-    return {'log':text, 'cursor':cursor, 'file_id':file_id, 'stamp':stamp,
-            'more':start + count < info.st_size, 'reset_reason':reason, 'status':'ok'}
+    return {'log':text, 'cursor':cursor, 'file_id':file_id, 'stamp':checkpoint(retained),
+            'more':start + count < os.fstat(fd).st_size, 'reset_reason':reason, 'status':'ok'}
 
 def read_log(path, old):
     if not path:

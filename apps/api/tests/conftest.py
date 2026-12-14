@@ -12,7 +12,8 @@ from researchflow.schemas import Run
 from .helpers import EXAMPLES, upload
 
 
-@pytest.fixture
+# A service test may open SQLite without requesting a TestClient.
+@pytest.fixture(autouse=True)
 def database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     db = tmp_path / "private" / "runs.sqlite3"
     monkeypatch.setenv("RESEARCHFLOW_DB", str(db))
