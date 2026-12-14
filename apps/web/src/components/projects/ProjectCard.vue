@@ -7,16 +7,12 @@ import {
   RotateCcw,
   BookOpen,
   FlaskConical,
+  ArrowUpRight,
 } from '@lucide/vue'
-import { computed } from 'vue'
-import { useCatalog } from '../../stores/catalog'
-import type { Project } from '../../types/library'
+import type { Card } from '../../features/projects/models'
 import { displayDate } from '../../utils/display'
-const { project } = defineProps<{ project: Project; busy: boolean }>()
+const { project } = defineProps<{ project: Card; busy: boolean }>()
 const emit = defineEmits<{ edit: []; archive: []; remove: []; restore: [] }>()
-const db = useCatalog()
-const count = computed(() => db.papers.filter((p) => p.project_ids.includes(project.id)).length)
-const runs = computed(() => db.runs.filter((r) => project.run_ids.includes(r.id)))
 </script>
 
 <template>
@@ -68,35 +64,60 @@ const runs = computed(() => db.runs.filter((r) => project.run_ids.includes(r.id)
         </button>
       </div>
     </div>
-    <h2>{{ project.name }}</h2>
+    <h2 v-if="project.deleted_at">{{ project.name }}</h2>
+    <h2 v-else>
+      <RouterLink class="project-name" :to="'/projects/' + project.id">
+        {{ project.name }}
+        <ArrowUpRight />
+      </RouterLink>
+    </h2>
     <p v-if="project.description">{{ project.description }}</p>
-    <div v-if="project.tag_ids.length" class="tools-row">
-      <span
-        v-for="t in db.tags.filter((item) => project.tag_ids.includes(item.id))"
-        :key="t.id"
-        class="badge"
-      >
-        {{ t.name }}
-      </span>
+    <div v-if="project.tags.length" class="tools-row">
+      <span v-for="tag in project.tags" :key="tag" class="badge">{{ tag }}</span>
+    </div>
+    <div v-if="project.tasks" class="project-progress">
+      <progress
+        :aria-label="'研究计划 ' + project.name"
+        :value="project.completed"
+        :max="project.tasks"
+      />
+      <span>{{ project.completed }} / {{ project.tasks }} 项完成</span>
     </div>
     <div v-if="!project.deleted_at" class="tools-row">
       <RouterLink class="text-button" :to="'/library?project=' + project.id">
         <BookOpen />
-        {{ count }} 篇文献
+        {{ project.paper_count }} 篇文献
       </RouterLink>
-      <details v-if="runs.length">
-        <summary>{{ runs.length }} 次实验</summary>
-        <RouterLink
-          v-for="run in runs"
-          class="text-button"
-          :key="run.id"
-          :to="'/experiments?run=' + run.id"
-        >
-          <FlaskConical />
-          {{ run.name }}
-        </RouterLink>
-      </details>
-      <small v-else>0 次实验</small>
+      <RouterLink class="text-button" :to="'/projects/' + project.id + '?section=runs'">
+        <FlaskConical />
+        {{ project.run_count }} 次实验
+      </RouterLink>
+      <RouterLink class="text-button" :to="'/projects/' + project.id">
+        项目首页
+        <ArrowUpRight />
+      </RouterLink>
     </div>
   </article>
 </template>
+<style scoped>
+.project-name:hover {
+  color: var(--blue);
+}
+.project-name svg {
+  vertical-align: middle;
+  color: var(--blue);
+}
+.project-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.project-progress progress {
+  height: 7px;
+  min-width: 0;
+  flex: 1;
+  accent-color: var(--teal);
+}
+</style>

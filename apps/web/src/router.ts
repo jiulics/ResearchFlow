@@ -26,6 +26,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./pages/Projects.vue'),
   },
   {
+    path: '/projects/:id',
+    name: 'project-home',
+    meta: { title: '项目首页', nav: false },
+    component: () => import('./features/projects/ProjectHome.vue'),
+  },
+  {
     path: '/library',
     name: 'library',
     meta: { title: '文献中心', icon: BookOpen },

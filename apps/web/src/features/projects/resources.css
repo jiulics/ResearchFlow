@@ -1,0 +1,61 @@
+.project-resources .resource-types {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+}
+.resource-types button {
+  color: var(--body);
+  font-size: 14px;
+  padding: 7px 10px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  border-radius: 7px;
+}
+.resource-types button[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--tint);
+  font-weight: 600;
+}
+.resource-types button:hover {
+  background: var(--soft);
+}
+.resource-types button span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.resource-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.resource-search strong {
+  font-size: 14px;
+}
+.resource-search input {
+  width: min(58%, 235px);
+  font-size: 13px;
+  padding: 7px 10px;
+}
+.project-resources .footnote {
+  overflow-wrap: anywhere;
+}
+.project-resources .project-line .text-button {
+  flex: none;
+}
+@media (max-width: 500px) {
+  .project-resources .resource-types {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .resource-types button {
+    padding: 7px 2px;
+    justify-content: center;
+  }
+  .resource-search input {
+    width: 50%;
+  }
+}

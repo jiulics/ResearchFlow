@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { Plus, Upload, Download, RefreshCw, X } from '@lucide/vue'
+import { Plus, Upload, Download, RefreshCw, X, Highlighter } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import { provideLibrary } from '../components/papers/catalog'
 import { selectedTags } from '../utils/paperFilters'
@@ -92,6 +92,10 @@ watch(
   <div class="page-heading">
     <h1>文献中心</h1>
     <div class="page-actions">
+      <RouterLink class="btn" to="/annotations">
+        <Highlighter />
+        批注总览
+      </RouterLink>
       <button class="btn" id="new-paper" @click="editor = null">
         <Plus />
         新建文献

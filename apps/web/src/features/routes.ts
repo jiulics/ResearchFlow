@@ -19,6 +19,12 @@ export const featureRoutes: RouteRecordRaw[] = [
     meta: { title: '实验档案', nav: false },
   },
   {
+    path: '/annotations',
+    name: 'annotations',
+    component: () => import('./annotations/AnnotationPage.vue'),
+    meta: { title: '批注总览', nav: false },
+  },
+  {
     path: '/reader/:id',
     name: 'reader',
     component: () => import('./reader/ReaderPage.vue'),

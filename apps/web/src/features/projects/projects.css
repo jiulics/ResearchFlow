@@ -1,0 +1,70 @@
+.project-panel {
+  padding: 18px 21px;
+  min-width: 0;
+}
+.project-panel > .section-head {
+  margin-bottom: 10px;
+}
+.project-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  font-size: 14px;
+  border-top: 1px solid var(--edge);
+  justify-content: space-between;
+  min-width: 0;
+}
+.project-line:last-child {
+  padding-bottom: 0;
+}
+.project-panel > .footnote {
+  margin-bottom: 12px;
+}
+.project-line .project-label {
+  flex: 1;
+}
+.project-label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.project-label strong,
+.project-label small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-label strong {
+  font-weight: 600;
+}
+a.project-line:hover,
+a.project-label:hover {
+  color: var(--blue);
+}
+.project-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--muted);
+  gap: 9px;
+  min-height: 110px;
+  font-size: 14px;
+  line-height: 1.75;
+  padding: 12px;
+}
+.project-empty .lucide {
+  width: 27px;
+  height: 27px;
+  color: var(--blue);
+}
+@media (max-width: 620px) {
+  .project-panel {
+    padding: 15px;
+  }
+  .project-line {
+    gap: 8px;
+  }
+}

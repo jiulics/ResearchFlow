@@ -1,0 +1,89 @@
+.project-tasks .section-head select {
+  max-width: 100%;
+}
+.task-input {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 12px 0;
+  min-width: 0;
+}
+.task-input input:first-child {
+  min-width: min(170px, 100%);
+  flex: 1;
+}
+.task-input input[type='date'] {
+  width: auto;
+  min-width: 138px;
+}
+.task-count {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 14px 0;
+}
+.task-count progress {
+  flex: 1;
+  height: 7px;
+  min-width: 0;
+  accent-color: var(--teal);
+}
+.task-entry {
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+.task-entry label {
+  flex: 1;
+  min-width: min(140px, 100%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.task-entry .done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.task-entry small {
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.task-entry .overdue {
+  color: #c35620;
+}
+[data-theme='dark'] .task-entry .overdue {
+  color: #ffa980;
+}
+.task-actions {
+  display: flex;
+}
+.task-actions .icon {
+  width: 29px;
+}
+@media (max-width: 640px) {
+  .task-input input:first-child {
+    flex-basis: 100%;
+  }
+  .task-input {
+    gap: 6px;
+  }
+  .task-input input[type='date'] {
+    flex: 1;
+    min-width: 110px;
+  }
+  .task-entry label {
+    flex-basis: 100%;
+  }
+  .task-entry small {
+    max-width: 100px;
+  }
+  .task-actions {
+    margin-left: auto;
+  }
+}

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { nextTick, computed, ref, shallowRef, onMounted, onBeforeUnmount, watch } from 'vue'
+import { nextTick, computed, ref, shallowRef, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { ChevronLeft, ChevronRight, Highlighter, Underline, Scan, Minus, Plus } from '@lucide/vue'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { Paper } from '../../types/library'
 import { json, errorText } from '../../api/http'
 import { send } from '../shared'
+import { useReaderLink } from '../annotations/useReaderLink'
+import { useReadingPosition } from '../projects/reading'
 import PaperViewport from './PaperViewport.vue'
 import ReadingNotes from './ReadingNotes.vue'
 import ReaderSidebar from './ReaderSidebar.vue'
@@ -30,6 +32,10 @@ const version = ref(0),
   crop = ref(false)
 const picked = ref<Picked>({ quote: '', rects: [] }),
   status = ref('')
+const reading = useReadingPosition(id, (message) => {
+  status.value = message
+})
+const reveal = useReaderLink(id, version, marks, jump, status)
 const prefix = '/papers/' + id
 const base = computed(() => '/reading/' + id + '/' + version.value)
 
@@ -47,12 +53,13 @@ async function open() {
     const target = Number(route.query.version) || paper.value.version_id
     if (!target) throw new Error('请在文献中心添加 PDF')
     version.value = target
+    const start = await reading.resume(paper.value, target, Number(route.query.page))
     doc.value = await openPdf(id, target)
-    const start =
-      Number(route.query.page) || (target === paper.value.version_id ? paper.value.page : 1)
     page.value = Math.min(doc.value.numPages, Math.max(1, start))
     status.value = ''
+    void reading.record(target, page.value)
     await refresh()
+    await reveal()
     entries.value = await outline(doc.value)
   } catch (e) {
     status.value = errorText(e)
@@ -69,12 +76,7 @@ function focus(n: number) {
   crop.value = false
   picked.value = { quote: '', rects: [] }
 
-  if (paper.value?.version_id === version.value) {
-    const statusUpdate = paper.value.status === 'unread' ? { status: 'reading' } : {}
-    send(prefix, { page: n, ...statusUpdate }, 'PATCH').catch((e) => {
-      status.value = errorText(e)
-    })
-  }
+  void reading.record(version.value, n)
 }
 async function annotate(kind: string, text = '') {
   try {
@@ -95,10 +97,6 @@ async function annotate(kind: string, text = '') {
   }
 }
 onMounted(open)
-watch(
-  () => route.query.page,
-  (n) => jump(Number(n)),
-)
 onBeforeUnmount(() => {
   doc.value?.loadingTask.destroy()
 })

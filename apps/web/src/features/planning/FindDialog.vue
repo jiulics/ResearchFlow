@@ -47,7 +47,7 @@ async function open() {
       ...projects.map((p) => ({
         title: p.name,
         category: '项目',
-        to: '/projects?name=' + encodeURIComponent(p.name),
+        to: '/projects/' + p.id,
       })),
       ...papers.map((p) => ({
         title: p.title,

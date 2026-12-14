@@ -1,44 +1,55 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Plus, Folders } from '@lucide/vue'
-import { useCatalog } from '../stores/catalog'
+import { usePage, useSearch } from '../features/projects/requests'
+import type { Card } from '../features/projects/models'
+import Pager from '../features/projects/Pager.vue'
 import type { Project } from '../types/library'
 import { libraryApi } from '../api/library'
-import { errorText } from '../api/http'
+import { errorText, json } from '../api/http'
 import ProjectCard from '../components/projects/ProjectCard.vue'
 import ProjectEditor from '../components/projects/ProjectEditor.vue'
 
-const db = useCatalog()
 const view = ref('active')
-const search = ref(String(useRoute().query.name || ''))
-const deleted = ref<Project[]>([])
+const { input: search, query } = useSearch()
+search.value = String(useRoute().query.name || '')
+const {
+  data,
+  page,
+  busy: loading,
+  failure,
+  reload,
+} = usePage<Card>(
+  () => '/projects/catalog?view=' + view.value + '&q=' + encodeURIComponent(query.value),
+)
 const editor = ref<Project | null>()
 const busy = ref(false)
 const error = ref('')
-const shown = computed(() => {
-  const source =
-    view.value === 'trash'
-      ? deleted.value
-      : db.projects.filter((p) => p.archived === (view.value === 'archive'))
-  return source.filter((p) =>
-    (p.name + ' ' + p.description).toLowerCase().includes(search.value.toLowerCase()),
-  )
-})
-async function update(action?: () => Promise<unknown>) {
+async function edit(id: number) {
   busy.value = true
   error.value = ''
   try {
-    await action?.()
-    await db.reload()
-    deleted.value = await libraryApi.projects(true)
+    editor.value = await json<Project>('/projects/' + id)
   } catch (e) {
     error.value = errorText(e)
   } finally {
     busy.value = false
   }
 }
-function remove(p: Project) {
+async function update(action?: () => Promise<unknown>) {
+  busy.value = true
+  error.value = ''
+  try {
+    await action?.()
+    await reload()
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+function remove(p: Card) {
   const permanent = !!p.deleted_at
   if (
     window.confirm(
@@ -50,12 +61,12 @@ function remove(p: Project) {
 }
 function saved() {
   if (!editor.value) {
+    page.value = 1
     view.value = 'active'
     search.value = ''
   }
   update()
 }
-onMounted(() => update())
 </script>
 
 <template>
@@ -78,22 +89,29 @@ onMounted(() => update())
           {{ title }}
         </button>
       </div>
-      <input type="search" v-model="search" placeholder="搜索项目" aria-label="搜索项目" />
+      <input
+        type="search"
+        maxlength="500"
+        v-model="search"
+        placeholder="搜索项目"
+        aria-label="搜索项目"
+      />
     </div>
-    <p v-if="error || db.error" class="notice error" role="alert">{{ error || db.error }}</p>
-    <div class="project-grid">
+    <p v-if="error || failure" class="notice error" role="alert">{{ error || failure }}</p>
+    <div class="project-grid" :inert="loading" :aria-busy="loading">
       <ProjectCard
-        v-for="p in shown"
+        v-for="p in data?.items"
         :key="p.id"
         :project="p"
         :busy="busy"
-        @edit="editor = p"
+        @edit="edit(p.id)"
         @restore="update(() => libraryApi.restoreProject(p.id))"
         @archive="update(() => libraryApi.project({ archived: !p.archived }, p.id))"
         @remove="remove(p)"
       />
     </div>
-    <div v-if="!busy && !shown.length" class="panel empty">
+    <Pager v-if="data" v-model="page" :data="data" :busy="loading" title="项目" />
+    <div v-if="!busy && !loading && !data?.total && !failure" class="panel empty">
       <Folders />
       {{
         search

@@ -20,15 +20,12 @@ async function load(event: Event) {
 }
 async function copy(mark: Mark) {
   try {
-    await send('/papers/' + props.paper.id + '/annotations', {
-      kind: 'note',
-      quote: mark.quote,
-      text: '引自旧版第 ' + mark.page + ' 页 · ' + mark.text,
+    await send('/annotations/' + mark.id + '/copy', {
       version_id: props.version,
       page: props.page,
     })
     emit('refresh')
-    message.value = '已复制至本页，保留旧版原始标注'
+    message.value = '已复制至本页，点「原始出处」返回来源选区'
   } catch (e) {
     message.value = errorText(e)
   }

@@ -1,129 +1,146 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { CheckCheck, Plus, Trash2 } from '@lucide/vue'
-import { useCatalog } from '../../stores/catalog'
-import { json, request, errorText } from '../../api/http'
+import { computed, ref, watch } from 'vue'
+import { CheckCheck, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { errorText, request } from '../../api/http'
 import { send } from '../shared'
-import '../workspace.css'
-type Task = {
-  id: number
-  title: string
-  project_id: number | null
-  stage: string
-  due: string | null
-  done: boolean
-  project?: string
-}
-const db = useCatalog()
-const today = new Date().toLocaleDateString('sv-SE')
-const tasks = ref<Task[]>([]),
-  project = ref<number | null>(null),
-  due = ref(''),
-  stage = ref('实验'),
-  title = ref(''),
-  error = ref('')
-const visible = computed(() =>
-  tasks.value.filter((t) => !project.value || t.project_id === project.value),
+import { usePage } from '../projects/requests'
+import Pager from '../projects/Pager.vue'
+import type { ProjectOption, Task } from '../projects/models'
+import TaskEdit from './TaskEdit.vue'
+import './tasks.css'
+
+const props = defineProps<{ current?: ProjectOption; projects?: ProjectOption[] }>()
+const emit = defineEmits<{ changed: [] }>()
+const project = ref<number | null>(null)
+const selected = computed(() => props.current?.id ?? project.value)
+const { page, data, busy, failure, reload } = usePage<Task, { completed: number }>(
+  () => '/projects/tasks' + (selected.value ? '?project_id=' + selected.value : ''),
 )
-const pending = computed(() => visible.value.filter((t) => !t.done).length)
+const pending = computed(() => (data.value ? data.value.total - data.value.completed : 0))
+const title = ref('')
+const due = ref('')
+const stage = ref('实验')
+const editing = ref<Task>()
+const saving = ref(false)
+const error = ref('')
+const stages = ['选题', '调研', '实验', '分析', '撰写', '投稿', '其他']
 const path = '/planning/tasks'
-async function refresh(action?: () => Promise<unknown>) {
+const today = new Date().toLocaleDateString('sv-SE')
+
+watch(
+  () => props.projects,
+  (items) => {
+    if (items && project.value && !items.some((item) => item.id === project.value))
+      project.value = null
+  },
+)
+async function changed() {
+  emit('changed')
+  await reload()
+}
+async function update(action: () => Promise<unknown>) {
+  if (saving.value) return
+  saving.value = true
+  error.value = ''
   try {
-    error.value = ''
-    await action?.()
-    tasks.value = await json(path)
+    await action()
+    await changed()
   } catch (e) {
     error.value = errorText(e)
+  } finally {
+    saving.value = false
   }
 }
 function add() {
-  refresh(async () => {
+  void update(async () => {
     await send(path, {
       title: title.value,
-      project_id: project.value,
       stage: stage.value,
+      project_id: selected.value,
       due: due.value || null,
     })
-    title.value = ''
+    title.value = due.value = ''
+    if (page.value !== 1) page.value = 1
   })
 }
-function toggle(t: Task) {
-  refresh(() => send(path + '/' + t.id, { ...t, done: !t.done }, 'PUT'))
+function toggle(item: Task) {
+  void update(() => send(path + '/' + item.id, { ...item, done: !item.done }, 'PUT'))
 }
-function remove(id: number) {
-  refresh(() => request(path + '/' + id, { method: 'DELETE' }))
+function remove(item: Task) {
+  if (confirm('删除待办「' + item.title + '」？'))
+    void update(() => request(path + '/' + item.id, { method: 'DELETE' }))
 }
-onMounted(() => refresh())
+defineExpose({ reload })
 </script>
 <template>
-  <section class="panel rf-stack board">
+  <section class="panel project-panel project-tasks" aria-label="研究计划">
     <div class="section-head">
       <h2>
         <CheckCheck />
         研究计划
-        <small>{{ pending }} 项待办</small>
+        <small v-if="data">{{ pending }} 项待办</small>
       </h2>
-      <select v-model="project" aria-label="筛选和指定项目">
+      <select v-if="!current" v-model="project" aria-label="筛选和指定项目" :disabled="saving">
         <option :value="null">全部项目</option>
-        <option v-for="item in db.projects" :key="item.id" :value="item.id">{{ item.name }}</option>
+        <option v-for="item in projects" :key="item.id" :value="item.id">{{ item.name }}</option>
       </select>
     </div>
-    <form class="rf-actions" @submit.prevent="add">
-      <input placeholder="下一项研究任务" required v-model.trim="title" maxlength="300" />
-      <select v-model="stage" aria-label="研究阶段">
-        <option v-for="s in ['选题', '调研', '实验', '分析', '撰写', '投稿', '其他']" :key="s">
-          {{ s }}
-        </option>
-      </select>
-      <input type="date" aria-label="截止日期" v-model="due" />
-      <button class="btn primary" :disabled="!title">
-        <Plus />
-        添加
-      </button>
+    <form @submit.prevent="add">
+      <fieldset class="task-input" :disabled="saving">
+        <input
+          placeholder="下一项研究任务"
+          aria-label="下一项研究任务"
+          required
+          v-model.trim="title"
+          maxlength="300"
+        />
+        <select v-model="stage" aria-label="研究阶段">
+          <option v-for="s in stages" :key="s">{{ s }}</option>
+        </select>
+        <input type="date" aria-label="截止日期" v-model="due" />
+        <button class="btn primary" :disabled="!title">
+          <Plus />
+          添加
+        </button>
+      </fieldset>
     </form>
-    <p v-if="error" class="notice error">{{ error }}</p>
-    <progress v-if="visible.length" :value="visible.length - pending" :max="visible.length" />
-    <div class="task" v-for="t in visible" :key="t.id">
-      <label :class="{ done: t.done }">
-        <input type="checkbox" :checked="t.done" @change="toggle(t)" />
-        {{ t.title }}
-      </label>
-      <small>{{ t.project }} · {{ t.stage }}</small>
-      <small :class="{ overdue: t.due && t.due <= today && !t.done }">{{ t.due }}</small>
-      <button class="icon" aria-label="删除待办" @click="remove(t.id)"><Trash2 /></button>
-    </div>
+    <p v-if="error || failure" class="notice error" role="alert">{{ error || failure }}</p>
+    <template v-if="data">
+      <div v-if="data.total && !current" class="task-count">
+        <progress :max="data.total" :value="data.completed" aria-label="计划完成情况" />
+        <small>{{ data.completed }} / {{ data.total }} 项完成</small>
+      </div>
+      <div :inert="busy || saving" :aria-busy="busy || saving">
+        <div
+          v-for="item in data.items"
+          :key="item.id"
+          class="project-line task-entry"
+          :data-task-id="item.id"
+        >
+          <label :class="{ done: item.done }">
+            <input type="checkbox" :checked="item.done" @change="toggle(item)" />
+            {{ item.title }}
+          </label>
+          <small v-if="!current && item.project">{{ item.project }}</small>
+          <span class="badge">{{ item.stage }}</span>
+          <small v-if="item.due" :class="{ overdue: item.due < today && !item.done }">
+            {{ item.due === today ? '今天到期' : item.due }}
+          </small>
+          <div class="task-actions">
+            <button class="icon" aria-label="编辑待办" @click="editing = item"><Pencil /></button>
+            <button class="icon" aria-label="删除待办" @click="remove(item)"><Trash2 /></button>
+          </div>
+        </div>
+      </div>
+      <Pager :data="data" :busy="busy || saving" title="研究计划" v-model="page" />
+    </template>
+    <TaskEdit
+      v-if="editing"
+      :item="editing"
+      :stages="stages"
+      :projects="current ? undefined : projects"
+      @saved="changed"
+      @close="editing = undefined"
+    />
   </section>
 </template>
-<style scoped>
-.board {
-  padding: 22px;
-  margin-top: 22px;
-}
-.board form input:first-child {
-  flex: 1;
-  min-width: 190px;
-}
-progress {
-  height: 6px;
-  width: 100%;
-  accent-color: var(--teal);
-}
-.task {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.task label {
-  flex: 1;
-  min-width: 150px;
-  cursor: pointer;
-}
-.done {
-  text-decoration: line-through;
-  color: var(--muted);
-}
-.overdue {
-  color: #d85d28;
-}
-</style>

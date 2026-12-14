@@ -3,6 +3,8 @@ import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { request } from '../../api/http'
 GlobalWorkerOptions.workerSrc = worker
 export type Mark = {
+  tag_ids?: number[]
+  origin?: { paper_id: number; version_id: number; page: number } | null
   id: number
   kind: string
   rects: number[][]

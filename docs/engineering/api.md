@@ -114,6 +114,8 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 
 ## 项目、分类与计划
 
+另见[项目首页和工作台](projects-api.md)，了解按版本记录的阅读进度、项目资源和训练任务关联。
+
 | 方法 | 路径 | 参数与结果 |
 | --- | --- | --- |
 | GET, POST | `/api/projects` | `trash=true` 查回收站。创建需要 `name`，可选 `description`、`color`、`archived`、`run_ids`、`tag_ids`、`paper_ids` |
@@ -130,7 +132,7 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 
 ## 文献、版本和引用
 
-[文献检索与批量处理](library-api.md)说明了按页查询、跨页选择、批量导入和导出。
+[文献检索与批量处理](library-api.md)说明了按页查询、跨页选择、批量导入和导出。[批注总览](annotations-api.md)说明了跨论文检索、批量标记与跨版本复制。
 
 项目和文献的 PATCH 可单独提交变更字段。提交关联 ID 数组会替换该组关联，空数组清空，省略则保留。
 

@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { reactive } from 'vue'
 import { libraryApi } from '../../api/library'
-import { useCatalog } from '../../stores/catalog'
-import type { Project } from '../../types/library'
+import ResourcePicker from '../../features/projects/ResourcePicker.vue'
+import { projectQuery } from '../../features/projects/requests'
+import type { Project, Tag } from '../../types/library'
 import EditorDialog from '../dialogs/EditorDialog.vue'
 import RelationPicker from '../RelationPicker.vue'
 
 const { project } = defineProps<{ project?: Project }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
-const db = useCatalog()
+const { data: tags, failure } = projectQuery<Tag[]>(() => '/tags')
 const data = reactive({
   name: project?.name ?? '',
   description: project?.description ?? '',
@@ -17,7 +18,6 @@ const data = reactive({
   paper_ids: [...(project?.paper_ids ?? [])],
   tag_ids: [...(project?.tag_ids ?? [])],
 })
-const papers = db.papers.map((p) => ({ id: p.id, name: p.title }))
 </script>
 
 <template>
@@ -52,8 +52,9 @@ const papers = db.papers.map((p) => ({ id: p.id, name: p.title }))
         placeholder="研究方向、目标或进展"
       ></textarea>
     </label>
-    <RelationPicker title="关联文献" :items="papers" v-model="data.paper_ids" />
-    <RelationPicker title="关联实验" :items="db.runs" v-model="data.run_ids" />
-    <RelationPicker title="项目标签" :items="db.tags" v-model="data.tag_ids" />
+    <ResourcePicker title="关联文献" kind="papers" v-model="data.paper_ids" />
+    <ResourcePicker title="关联实验" kind="runs" v-model="data.run_ids" />
+    <small v-if="failure" role="alert">{{ failure }}</small>
+    <RelationPicker title="项目标签" :items="tags ?? []" v-model="data.tag_ids" />
   </EditorDialog>
 </template>

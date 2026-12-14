@@ -1,17 +1,50 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted, watch, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
+import { libraryApi } from '../../api/library'
+import { errorText } from '../../api/http'
+import type { Tag } from '../../types/library'
+import MarkLabels from '../annotations/MarkLabels.vue'
 import { ListFilter, LocateFixed } from '@lucide/vue'
 import type { Mark } from './pdf'
 import { byPage, colors, kinds } from './annotations'
 import './annotations.css'
 
 const props = defineProps<{ marks: Mark[]; page: number }>()
-const emit = defineEmits<{ locate: [mark: Mark]; edit: [mark: Mark]; remove: [id: number] }>()
+const emit = defineEmits<{
+  locate: [mark: Mark]
+  edit: [mark: Mark]
+  remove: [id: number]
+  refresh: []
+}>()
 const all = ref(false)
 const query = ref('')
 const color = ref('')
 const kind = ref('')
+const route = useRoute()
+const list = ref<HTMLElement>()
 const focused = ref<number>()
+const tags = ref<Tag[]>([])
+const label = ref(0)
+const failure = ref('')
+onMounted(async () => {
+  try {
+    tags.value = await libraryApi.tags()
+  } catch (e) {
+    failure.value = errorText(e)
+  }
+})
+watch(
+  () => [props.marks, route.query.annotation],
+  async () => {
+    const id = Number(route.query.annotation)
+    if (!id || !props.marks.some((m) => m.id === id && m.page === props.page)) return
+    focused.value = id
+    await nextTick()
+    list.value?.querySelector('[data-mark="' + id + '"]')?.scrollIntoView({ block: 'nearest' })
+  },
+  { immediate: true },
+)
 const available = computed(() => [
   ...new Set([...Object.keys(colors), ...props.marks.map((m) => m.color)]),
 ])
@@ -22,12 +55,14 @@ const results = computed(() => {
   const words = query.value.trim().toLowerCase().split(/\s+/)
   return ordered.value.filter((m) => {
     if (color.value && m.color !== color.value) return false
+    if (label.value && !m.tag_ids?.includes(label.value)) return false
     if (kind.value && m.kind !== kind.value) return false
     const content = (m.quote + ' ' + m.text).toLowerCase()
     return words.every((word) => content.includes(word))
   })
 })
 function reset() {
+  label.value = 0
   query.value = color.value = kind.value = ''
 }
 function locate(mark: Mark) {
@@ -37,7 +72,12 @@ function locate(mark: Mark) {
 </script>
 
 <template>
-  <section class="mark-index" aria-label="批注浏览">
+  <section ref="list" class="mark-index" aria-label="批注浏览">
+    <div class="section-head">
+      <strong>阅读批注</strong>
+      <RouterLink to="/annotations">批注总览</RouterLink>
+    </div>
+    <small v-if="failure" role="alert">{{ failure }}</small>
     <div class="mark-switch" role="group" aria-label="批注范围">
       <button :aria-pressed="!all" @click="all = false">
         本页批注
@@ -66,9 +106,15 @@ function locate(mark: Mark) {
           {{ colors[value] || value }}
         </option>
       </select>
+      <select v-if="tags.length" v-model="label" aria-label="批注标签" class="mark-label-filter">
+        <option :value="0">全部标签</option>
+        <option v-for="tag in tags" :key="tag.id" :value="tag.id">{{ tag.name }}</option>
+      </select>
       <div class="section-head">
         <small aria-live="polite">当前版本 · {{ results.length }} 条批注</small>
-        <button v-if="query || kind || color" class="text-button" @click="reset">清除筛选</button>
+        <button v-if="query || kind || color || label" class="text-button" @click="reset">
+          清除筛选
+        </button>
       </div>
     </div>
     <template v-else>
@@ -100,6 +146,12 @@ function locate(mark: Mark) {
         {{ mark.quote }}
       </blockquote>
       <p v-if="mark.text">{{ mark.text }}</p>
+      <MarkLabels
+        :mark="mark"
+        :tags="tags"
+        @created="tags.push($event)"
+        @refresh="emit('refresh')"
+      />
       <div class="rf-actions">
         <button class="text-button" @click.stop="emit('edit', mark)">编辑</button>
         <button class="text-button" @click.stop="emit('remove', mark.id)">删除</button>

@@ -60,6 +60,7 @@ class AnnotationData(BaseModel):
     text: str = ""
     quote: str = ""
     color: str = "#ffe58f"
+    tag_ids: list[Key] = Field(default_factory=list, max_length=1000)
     rects: list[list[float]] = Field(default_factory=list)
     version_id: Key | None = None
 

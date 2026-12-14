@@ -135,6 +135,7 @@ defineExpose({
       :marks="marks"
       :page="page"
       @locate="emit('jump', $event.page, $event)"
+      @refresh="emit('refresh')"
       @edit="edit"
       @remove="remove"
     >
