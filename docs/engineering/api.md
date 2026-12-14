@@ -175,7 +175,7 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | POST | `/api/reading/{paper_id}/{version_id}/translate` | 提交 `page`，可选 `language, project_id, refresh`。有 `selection` 时直接返回 `translated`，否则返回任务，`all_pages=true` 请求全文，`paragraphs=true` 逐段翻译 |
 | GET | `/api/reading/{paper_id}/{version_id}/translations` | 查询 `language`，每页取最近更新的译文。校订时加 `editing=true` 和可选 `project_id`，逐页返回草稿作用域 `context_id`、当前校验值 `revision` 和 OCR 原文变化标记 `source_changed` |
 | PUT | `/api/reading/{paper_id}/{version_id}/translations/{page}` | 提交 `fingerprint, translated, language`。阅读器同时提交与查询一致的 `project_id` 和 `expected_revision`（上次读取的 `revision`），原文、译文或翻译设置变化时返回 409，保留工作库现有内容。省略校验值兼容旧客户端 |
-| GET | `/api/reading/{paper_id}/{version_id}/export` | 查询 `language` 和必填的 `format`，支持 `paired`（对照 PDF）、`pdf`、`md`、`txt` |
+| GET | `/api/reading/{paper_id}/{version_id}/export` | 查询 `language` 和必填的 `format`，支持 `paired`（对照 PDF）、`docx`（可编辑双语表）、`pdf`、`md`、`txt`。检测到原文变化时返回 409。显式传入 `current_only=true` 只导出来源仍匹配的页，保留原页码。无匹配页时返回 409 |
 | GET | `/api/work/{job_id}` | 返回 `id, state, current, total, message, result` |
 | GET | `/api/work/{job_id}/events` | `text/event-stream`，约每半秒发送一条任务状态，终态后结束 |
 | POST | `/api/work/{job_id}/{action}` | `action` 取 `pause`、`resume`、`cancel`，任务在检查点响应操作 |

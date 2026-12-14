@@ -61,13 +61,36 @@ def editable(row, context, source, layouts):
     }
 
 
+def recent_rows(db, doc, language):
+    args = (doc["sha256"], language)
+    unique = {}
+    for row in db.execute(RECENT + NEWEST, args):
+        unique.setdefault(row["page"], row)
+    return [dict(unique[k]) for k in sorted(unique)]
+
+
+def export_rows(doc, language, current_only):
+    """Read text and translation in the same workspace, without consulting the model."""
+    with workspace() as db:
+        pages = [(row, cached_text(db, doc, row["page"])) for row in recent_rows(db, doc, language)]
+    if not pages:
+        raise HTTPException(409, "请先翻译至少一页")
+    layouts = NativePages(doc)
+    rows, stale = [], []
+    for row, source in pages:
+        if source_changed(row, source, layouts):
+            stale.append(row["page"])
+        else:
+            rows.append({**row, "ocr": bool(source and source["ocr"])})
+    if stale and (not current_only or not rows):
+        page = f"第 {stale[0]} 页" if len(stale) == 1 else f"第 {stale[0]} 页等 {len(stale)} 页"
+        raise HTTPException(409, f"{page}原文已更新，请重译对应页或续译全文。")
+    return rows
+
+
 def latest(doc, language, *, editing=False, project_id=None):
     with workspace() as db:
-        args = (doc["sha256"], language)
-        unique = {}
-        for row in db.execute(RECENT + NEWEST, args):
-            unique.setdefault(row["page"], row)
-        rows = [dict(unique[k]) for k in sorted(unique)]
+        rows = recent_rows(db, doc, language)
         if not editing or not rows:
             return rows
         context = context_id(doc, project_id)

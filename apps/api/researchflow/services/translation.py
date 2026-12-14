@@ -4,18 +4,19 @@ from functools import partial
 from io import BytesIO
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
 from . import glossary, model
+from .bilingual_word import DOCX_MIME, bilingual_word
 from .database import workspace
 from .jobs import enqueue
 from .output import attachment, translated_pdf
 from .paragraphs import originals, paragraphs
 from .reading import check_page, document, page_text, source
 from .translation_markers import translate_paragraphs
-from .translation_revisions import latest, save_revision
+from .translation_revisions import export_rows, latest, save_revision
 from .translation_sources import NativePages
 from .translation_writeback import digest, matching_paragraph, reactivate, save, snapshot
 
@@ -137,13 +138,14 @@ def revise(paper_id: int, version_id: int, page: int, data: Revision):
 def export(
     paper_id: int,
     version_id: int,
-    format: Literal["paired", "pdf", "md", "txt"],
+    format: Literal["paired", "pdf", "md", "txt", "docx"],
+    current_only: bool = False,
     language: Language = "中文",
 ):
     doc = document(paper_id, version_id)
-    rows = latest(doc, language)
-    if not rows:
-        raise HTTPException(409, "请先翻译至少一页")
+    rows = export_rows(doc, language, current_only)
+    if format == "docx":
+        return attachment(bilingual_word(doc, rows, language), "docx", DOCX_MIME)
     if format in {"pdf", "paired"}:
         payload = translated_pdf(doc["title"], rows, source(doc) if format == "paired" else None)
         return attachment(payload, "pdf", "application/pdf")

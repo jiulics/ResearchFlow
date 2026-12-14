@@ -15,7 +15,11 @@ source = BytesIO(sys.stdin.buffer.read())
 if sys.argv[1] == 'pdf':
     print(json.dumps([page.extract_text() for page in PdfReader(source).pages]))
 else:
-    print(json.dumps([p.text for p in Document(source).paragraphs]))
+    doc = Document(source)
+    lines = [p.text for p in doc.paragraphs]
+    if sys.argv[1] == 'bilingual':
+        lines.extend(cell.text for table in doc.tables for row in table.rows for cell in row.cells)
+    print(json.dumps(lines))
 `
   const args = [
     'run',

@@ -1,7 +1,7 @@
 import { ref, computed, watch } from 'vue'
 import { useTranslationJob } from './useTranslationJob'
 import { json, errorText } from '../../api/http'
-import { download, send, defaultModel } from '../shared'
+import { send, defaultModel } from '../shared'
 import type { Citation } from './passageNote'
 import type { TranslationRow } from './correctionCache'
 import { useCorrection } from './useCorrection'
@@ -22,8 +22,7 @@ export function useTranslation(props: ReaderContext) {
     language = ref(props.reference?.language || '中文'),
     rows = ref<TranslationRow[]>([])
   const result = ref(''),
-    message = ref(''),
-    format = ref('paired')
+    message = ref('')
   const busy = ref(false)
   const current = computed(() =>
     rows.value.find((row) => row.page === props.page && row.language === language.value),
@@ -118,18 +117,6 @@ export function useTranslation(props: ReaderContext) {
       }
     })
   }
-  function exportFile() {
-    return safe(() =>
-      download(
-        props.base + '/export?language=' + language.value + '&format=' + format.value,
-        props.title +
-          '-' +
-          language.value +
-          '.' +
-          (format.value === 'paired' ? 'pdf' : format.value),
-      ),
-    )
-  }
   return {
     project,
     cfg,
@@ -140,7 +127,6 @@ export function useTranslation(props: ReaderContext) {
     message: computed(() => message.value || status.value),
     offline,
     poll,
-    format,
     active,
     job,
     busy,
@@ -150,6 +136,6 @@ export function useTranslation(props: ReaderContext) {
     controls,
     ready,
     reload,
-    exportFile,
+    refresh: () => safe(load),
   }
 }

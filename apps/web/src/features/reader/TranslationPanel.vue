@@ -7,7 +7,8 @@ import type { Mark } from './pdf'
 import { issues } from './parallel'
 import GlossaryEditor from './GlossaryEditor.vue'
 import CorrectionActions from './CorrectionActions.vue'
-import { Languages, Download } from '@lucide/vue'
+import TranslationExport from './TranslationExport.vue'
+import { Languages } from '@lucide/vue'
 import { useTranslation, type ReaderContext } from './useTranslation'
 const props = defineProps<ReaderContext>()
 const emit = defineEmits<{ locate: [mark: Mark]; clear: [] }>()
@@ -22,7 +23,6 @@ const {
   message,
   offline,
   poll,
-  format,
   active,
   job,
   busy,
@@ -32,7 +32,7 @@ const {
   controls,
   ready,
   reload,
-  exportFile,
+  refresh,
 } = useTranslation(props)
 const canTranslate = computed(() => ready.value && cfg.value.configured && !controls.saving)
 watch(
@@ -149,17 +149,16 @@ watch(
       :source-changed="current.source_changed"
       :disabled="active || busy"
     />
-    <div v-if="rows.length" class="rf-actions">
-      <select v-model="format" aria-label="导出文件类型">
-        <option value="paired">原文与译文 PDF</option>
-        <option value="pdf">译文 PDF</option>
-        <option value="md">双语 Markdown</option>
-        <option value="txt">双语文本</option>
-      </select>
-      <button class="btn" @click="exportFile">
-        <Download />
-        导出已译页
-      </button>
-    </div>
+    <TranslationExport
+      v-if="rows.length"
+      :key="base + language"
+      :base="base"
+      :language="language"
+      :title="title"
+      :rows="rows"
+      :dirty="controls.dirty"
+      :saving="controls.saving"
+      @refresh="refresh"
+    />
   </div>
 </template>
