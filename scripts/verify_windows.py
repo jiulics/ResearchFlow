@@ -11,6 +11,7 @@ from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
 from verify_example_windows import verify_example
+from verify_webview_windows import runner_temp, verify_window
 
 
 def read_ready(process: subprocess.Popen) -> tuple[int, str]:
@@ -122,6 +123,7 @@ def verify_reinstall(command: str, target: Path, database: Path) -> None:
     if not project or not database.is_file():
         raise RuntimeError("Installed service did not persist the synthetic project")
     verify_shell(target)
+    first_window = verify_window(target)
     # Prove the installer actually repaired this disposable installation.
     index = target / "_internal" / "web" / "index.html"
     original = index.read_bytes()
@@ -132,12 +134,13 @@ def verify_reinstall(command: str, target: Path, database: Path) -> None:
     verify_notices(target)
     verify_service(service, database, project)
     verify_shell(target)
+    verify_window(target, first_window)
     print("NSIS same-version reinstallation preserved the synthetic project.")
 
 
 def verify_installation(installer: Path) -> None:
     # NSIS performs a per-user registration. Run on a fresh Windows test machine.
-    with tempfile.TemporaryDirectory(prefix="rf-install-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="rf-install-", dir=runner_temp()) as tmp:
         target = Path(tmp) / "ResearchFlow"
         database = Path(tmp) / "test-profile" / "ResearchFlow" / "researchflow.sqlite3"
         # NSIS requires /D to be the final argument and the directory to be unquoted.
