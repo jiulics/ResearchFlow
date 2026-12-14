@@ -9,6 +9,7 @@ from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from docx import Document
 from fastapi.testclient import TestClient
 from pypdf import PdfReader
 from reportlab.pdfgen.canvas import Canvas
@@ -99,6 +100,22 @@ def check_selected_passage(client):
         raise RuntimeError("The answer does not point back to the selected paragraph")
 
 
+def check_word(client, row):
+    response = client.get(READ + "export", params={"format": "docx", "language": "中文"})
+    response.raise_for_status()
+    document = Document(BytesIO(response.content))
+    pairs = [
+        (item.cells[0].text, item.cells[1].text)
+        for grid in document.tables
+        for item in grid.rows[1:]
+    ]
+    expected = list(
+        zip(row["original"].split("\n\n"), row["translated"].split("\n\n"), strict=True)
+    )
+    if pairs != expected or not any(row["sha"] in p.text for p in document.paragraphs):
+        raise RuntimeError("Word text, paragraph alignment or source SHA-256 changed during export")
+
+
 def check_translation(client):
     request = {"page": 1, "paragraphs": True, "language": "中文"}
     job = checked(client.post(READ + "translate", json=request))
@@ -123,6 +140,7 @@ def check_translation(client):
     original, translated = PdfReader(BytesIO(pdf.content)).pages
     if "Orchard apples" not in original.extract_text() or "93.5%" not in translated.extract_text():
         raise RuntimeError("Paired export is missing text")
+    check_word(client, row)
 
 
 def main():
@@ -137,14 +155,20 @@ def main():
         from researchflow.main import create_app
 
         with TestClient(create_app()) as client:
-            cfg = dict(url=args.url, model=args.model, glossary="validation split = 验证集划分")
+            cfg = dict(
+                url=args.url,
+                model=args.model,
+                glossary="Both runs = 两次实验\nvalidation split = 验证集划分",
+            )
             checked(client.put("/api/model", json=cfg))
             checked(client.post("/api/model/check"))
             synthetic_data(client)
             check_selected_passage(client)
             check_answers(client)
             check_translation(client)
-    print("Numeric, citation and PDF checks passed. Review wording against PAPERS in this script.")
+    print(
+        "Numeric, citation, PDF and bilingual Word checks passed. Review wording against PAPERS in this script."
+    )
 
 
 if __name__ == "__main__":
