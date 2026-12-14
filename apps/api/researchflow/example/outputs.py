@@ -39,4 +39,4 @@ def comparison_plot(project: int, runs: list[int], metric: str):
         "label": label,
         "text": "\n".join([metric, *hashes]),
     }
-    return f"![{label}](rf-image:{image['id']})", citation
+    return f"![图 1　{label}](rf-image:{image['id']})", citation

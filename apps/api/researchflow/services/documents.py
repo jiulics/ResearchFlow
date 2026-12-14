@@ -1,6 +1,5 @@
 """Editable notes and report drafts share links to the underlying research records."""
 
-from io import BytesIO
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response
@@ -8,11 +7,14 @@ from pydantic import BaseModel, Field
 
 from ..store import NotFound
 from . import document_history as history
-from . import figures
+from . import document_links
 from .database import workspace
-from .output import attachment, typeset
+from .output import attachment
+from .reporting import pdf, word
+from .reporting.structure import embed_markdown
 
 router = APIRouter(prefix="/api/documents")
+router.include_router(document_links.router)
 Kind = Literal["note", "report"]
 Format = Literal["pdf", "md", "docx"]
 
@@ -102,30 +104,6 @@ def restore(key: int, version: int, body: Restore):
         return history.restore(db, key, version, body.expected_version)
 
 
-def word_document(title, body):
-    from docx import Document
-    from docx.oxml.ns import qn
-    from docx.shared import Inches
-
-    doc = Document()
-    doc.styles["Normal"].font.name = "Calibri"
-    doc.styles["Normal"].element.rPr.rFonts.set(qn("w:eastAsia"), "Microsoft YaHei")
-    doc.add_heading(title, 0)
-    for line in body.splitlines():
-        if item := figures.picture(line):
-            doc.add_picture(item[0], width=Inches(5.9))
-            doc.add_paragraph(item[1], style="Caption")
-        elif line.startswith("#"):
-            doc.add_heading(line.lstrip("# "), min(6, len(line) - len(line.lstrip("#"))))
-        elif line.startswith("- "):
-            doc.add_paragraph(line[2:], style="List Bullet")
-        else:
-            doc.add_paragraph(line)
-    stream = BytesIO()
-    doc.save(stream)
-    return stream.getvalue()
-
-
 @router.get("/{key}/export")
 def export(key: int, format: Format):
     return render(get(key), format)
@@ -146,13 +124,13 @@ def render(doc: dict, format: Format):
         f"[{i}] {item.get('label', '')}  {item.get('text', '')}"
         for i, item in enumerate(doc["evidence"], 1)
     ]
-    if refs:
-        body += "\n\n## 引用来源\n\n" + "\n\n".join(refs)
+    title = doc["title"]
     if format == "md":
-        return attachment(
-            "# " + doc["title"] + "\n\n" + figures.embed(body), format, "text/markdown"
-        )
+        content = "# " + title + "\n\n" + embed_markdown(body)
+        if refs:
+            content += "\n\n## 引用来源\n\n" + "\n\n".join(refs)
+        return attachment(content, format, "text/markdown")
     if format == "pdf":
-        return attachment(typeset(doc["title"], body, images=True), format, "application/pdf")
+        return attachment(pdf.render(title, body, refs), format, "application/pdf")
     mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    return attachment(word_document(doc["title"], body), format, mime)
+    return attachment(word.render(title, body, refs), format, mime)

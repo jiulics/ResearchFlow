@@ -1,38 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import InlineAsset from './InlineAsset.vue'
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
-import katex from 'katex'
+import { preview } from './markdown'
 import 'katex/dist/katex.min.css'
 const props = defineProps<{ body: string }>()
-const sections = computed(() =>
-  props.body.split(/(^!\[[^\]\n]*\]\(rf-image:\d+\)$)/gm).map((part) => {
-    const img = part.match(/^!\[([^\]\n]*)\]\(rf-image:(\d+)\)$/)
-    return img
-      ? { id: Number(img[2]), caption: img[1], html: '' }
-      : { id: 0, caption: '', html: render(part) }
-  }),
-)
-function render(part: string) {
-  const math: string[] = []
-  const source = part.replace(/(\$\$|\$)([^$]+?)\1/g, (_, delimiter, tex) => {
-    const key = 'RFMATH' + math.length + 'END'
-    math.push(
-      katex.renderToString(tex, {
-        throwOnError: false,
-        trust: false,
-        displayMode: delimiter === '$$',
-      }),
-    )
-    return key
-  })
-  const safe = DOMPurify.sanitize(marked.parse(source, { async: false }), {
-    FORBID_TAGS: ['img', 'video', 'audio', 'source', 'style', 'svg', 'form', 'input'],
-    FORBID_ATTR: ['style', 'srcset'],
-  })
-  return safe.replace(/RFMATH(\d+)END/g, (key, index) => math[index] || key)
-}
+const sections = computed(() => preview(props.body))
 </script>
 <template>
   <article class="rf-preview">
@@ -47,6 +19,13 @@ function render(part: string) {
   line-height: 1.85;
   overflow: auto;
   font-size: 15px;
+  color: var(--body);
+}
+.rf-preview :deep(:is(h1, h2, h3)) {
+  color: var(--ink);
+  font-size: 1.1em;
+  font-weight: 650;
+  line-height: 1.5;
 }
 .rf-preview :deep(:is(h1, h2, h3, ul, p, blockquote, pre)) {
   display: block;
@@ -56,10 +35,37 @@ function render(part: string) {
   padding: 12px;
   background: var(--soft);
   white-space: pre-wrap;
+  border-radius: 6px;
+}
+.rf-preview :deep(blockquote) {
+  border-left: 3px solid var(--blue);
+}
+.rf-preview :deep(blockquote p:last-child) {
+  margin: 0;
+}
+.rf-preview :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0 22px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.rf-preview :deep(th) {
+  color: var(--ink);
+  background: var(--soft);
+  font-weight: 600;
+}
+.rf-preview :deep(tr:hover td) {
+  background: var(--tint);
 }
 .rf-preview :deep(td),
 .rf-preview :deep(th) {
-  border: 1px solid var(--edge);
-  padding: 6px 10px;
+  border-bottom: 1px solid var(--edge);
+  padding: 7px 12px;
+  overflow-wrap: normal;
+}
+.rf-preview :deep(figcaption) {
+  font-size: 13px;
+  color: var(--body);
 }
 </style>

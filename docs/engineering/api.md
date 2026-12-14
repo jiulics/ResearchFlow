@@ -141,7 +141,7 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | GET, POST | `/api/papers` | 查询支持 `project_id, folder_id, tag_id, run_id, q, trash, favorite`。创建需 `title`，可选 `authors, year, doi, arxiv_id, journal, abstract, url, notes, status, page, favorite, project_ids, folder_ids, tag_ids, run_ids` |
 | GET, PATCH, DELETE | `/api/papers/{key}` | 查询、编辑、移入回收站。`status` 取 `unread`、`reading`、`read`，`version_id` 选择当前 PDF。回收站内可用 `permanent=true` 永久删除 |
 | POST | `/api/papers/{key}/restore` | 恢复文献。恢复已合并的来源条目会撤销对应合并 |
-| POST | `/api/papers/import` | 表单提交 PDF `file`，可选 `project_id, folder_id, title`。相同文件返回已有记录和 `duplicate=true` |
+| POST | `/api/papers/import` | 表单提交 PDF `file`，可选 `project_id, folder_id, title`。`paper_id` 指定目标题录，`expected_sha256` 校验预览后文件未变。重复文件返回 `duplicate=true`，不能将另一篇论文的相同附件转入此题录 |
 | POST | `/api/papers/{key}/versions` | 表单 `file` 新增 PDF 版本，返回更新后的文献 |
 | GET | `/api/papers/{key}/pdf` | 查询 `version_id` 获取指定 PDF，默认当前版本 |
 | GET, POST | `/api/papers/{paper_id}/annotations` | 按 `version_id` 查询或创建批注。正文字段为 `page, version_id, kind, text, quote, color, rects`，类型为 `highlight`、`note` 或 `underline`，每个矩形含四个坐标 |
@@ -154,7 +154,8 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | GET | `/api/papers/duplicates` | 获取疑似重复的候选文献对 |
 | POST | `/api/papers/merge` | `keep_id, source_id, confirmed=true`，返回合并后保留的条目 |
 | GET | `/api/bibliography/lookup` | 查询 `identifier`，按 DOI 或 arXiv 标识联网取回元数据 |
-| POST | `/api/bibliography/import` | 表单 `file` 最大 10 MiB，可选 `project_id, folder_id`。返回 `imported, duplicates, papers` |
+| POST | `/api/bibliography/preview` | 只读解析用户选择的 `file`。返回 `kind, sha256`，书目附 `entries` 和附件名，PDF 附标题、DOI、arXiv 编号、现有归属及候选题录。书目中的附件路径仅用于提取文件名 |
+| POST | `/api/bibliography/import` | 表单 `file` 最大 10 MiB，可选 `project_id, folder_id, expected_sha256` 和 `targets`（原始书目下标到已有题录 ID 的 JSON 映射，下标从 0 开始）。查询参数 `with_ids=true` 时附原顺序的 `paper_ids`，文件摘要变化返回 409 |
 | GET | `/api/bibliography/export` | `format` 可选 `bibtex`、`ris`、`json`、`csl-json`。可按 `project_id, folder_id` 或重复的 `paper_id` 筛选 |
 | POST | `/api/capture/import` | 导入浏览器本地收件箱，返回新增数 `count` 和失败数 `failed` |
 
@@ -184,6 +185,9 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | GET, POST | `/api/assistant` | 查询最近 100 条记录，或提交 `question`，可选 `project_id, papers, runs, metric, training_log`。默认本地检索，`generate=true` 将问题和编号证据交给配置的模型。返回回答、`evidence`、原项目 `project_id` 和 `details`。`comparisons` 保存最多 8 次实验的最终轮差值和条件差异，`checks` 记录模型回答的引用编号及数字核对提示 |
 | DELETE | `/api/assistant/{key}` | 删除一条分析及其引用快照，保留已保存的报告 |
 | GET, POST | `/api/documents` | 按 `kind, project_id` 查询。创建需 `kind`（`note` 或 `report`）和 `title`，可选 `body, project_id, papers, runs, tags, evidence` |
+| GET | `/api/documents/sources` | 以 `kind=note` 或 `job` 查找可引用的本地笔记与任务，支持 `q, page, project_id, exclude_id`，每页 8 项摘要 |
+| GET, POST | `/api/documents/sources/notes/{key}/{version}` | GET 读取指定版本的正文、标题和快照摘要。POST 提交 `start, end, sha256`，按 Unicode 码点取左闭右开范围内的原文，最多 4,000 字，返回含版本定位的证据 |
+| GET | `/api/documents/sources/jobs/{job_id}` | 读取本地任务名称、编号、记录状态和已有代码版本标识并生成引用。无远程请求 |
 | GET, PUT, DELETE | `/api/documents/{key}` | 读取、替换或删除文档。更新传正文中的 `version`，删除可传查询参数 `expected_version`。版本冲突返回 409 |
 | GET | `/api/documents/{key}/export` | 查询 `format`，支持 `md`、`pdf`、`docx`，导出时附上文档证据 |
 | GET | `/api/documents/{key}/versions` | 查询历史记录，返回版本号、保存时间、恢复来源版本和快照摘要 |

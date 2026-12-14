@@ -91,12 +91,15 @@ def documents(project, ref, translated, runs, answer):
     a, b = [item["reading"] for item in answer["evidence"]]
     body = (
         f"## 第 {a['epoch']} 轮的验证结果\n\n"
-        f"Augment 的 mAP50-95 为 {a['value']} [1]，Baseline 为 {b['value']} [2]。"
-        f"两者相差 {pair['delta']}。\n\n"
-        f"{image}\n\n图 1　两组训练的验证曲线 [4]。\n\n"
-        "## 评估条件\n\n两次训练使用相同的验证集划分和训练种子 [3]。"
-        "这里用合成数据演示核对方法。\n\n"
-        "## 下一步\n\n更换训练种子并重复实验，观察差值的波动。"
+        f"Augment 与 Baseline 的 mAP50-95 相差 **{pair['delta']}**。\n\n"
+        "| 实验 | 轮次 | mAP50-95 | CSV 行 | CSV 列 |\n"
+        "| :--- | ---: | ---: | ---: | ---: |\n"
+        f"| Augment [1] | {a['epoch']} | {a['value']} | {a['line']} | {a['column']} |\n"
+        f"| Baseline [2] | {b['epoch']} | {b['value']} | {b['line']} | {b['column']} |\n\n"
+        "## 评估条件与训练曲线\n\n两次训练使用相同的验证集划分和训练种子 [3]。"
+        "图 1 展示每轮的验证结果 [4]。\n\n"
+        f"{image}\n\n"
+        "## 下一步\n\n这组数据是合成示例。每组只有一个种子，还需要更换训练种子并重复实验，观察差值的波动。"
     )
     report = save(
         Draft(

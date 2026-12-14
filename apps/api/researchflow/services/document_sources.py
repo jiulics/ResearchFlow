@@ -5,7 +5,7 @@ import sqlite3
 from collections.abc import Iterable
 from urllib.parse import parse_qs, urlsplit
 
-from .figures import MARK
+from .reporting.structure import images as local_images
 
 PAPERS = """SELECT p.id,p.title,p.authors,p.doi,p.arxiv_id,p.year,p.journal,p.url,
                    v.id AS version_id,v.sha256,v.filename
@@ -68,7 +68,7 @@ def capture(db: sqlite3.Connection, data: dict) -> dict:
     plots = collect(db, PLOTS, evidence_ids(data, "plot"), "config", "sources")
     runs = data["runs"] + evidence_ids(data, "run")
     runs += [src["id"] for plot in plots for src in plot.get("sources", [])]
-    images = [int(m[2]) for m in MARK.finditer(data["body"]) if len(m[2]) <= 18]
+    images = [key for _, key in local_images(data["body"])]
     project = db.execute(
         "SELECT id,name FROM projects WHERE id=?", (data["project_id"],)
     ).fetchone()

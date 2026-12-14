@@ -56,13 +56,6 @@ def download(key: int):
     return Response(content, media_type=mime)
 
 
-def picture(line):
-    matched = MARK.fullmatch(line.strip())
-    if not matched:
-        return None
-    return BytesIO(asset(int(matched[2]))[0]), matched[1]
-
-
 def embed(text):
     def replace(match):
         data, mime = asset(int(match[2]))

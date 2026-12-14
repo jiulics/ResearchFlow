@@ -2,6 +2,22 @@ import type { Paper, Project, Tag } from '../../types/library'
 import type { Run } from '../../types/experiment'
 import { json } from '../../api/http'
 export type Evidence = { label: string; text: string; path: string; kind: string; id: number }
+export type NoteSelection = {
+  id: number
+  version: number
+  start: number
+  end: number
+  sha256: string
+}
+export type NoteCitation = Evidence & NoteSelection & { kind: 'note' }
+export type JobCitation = Omit<Evidence, 'id' | 'kind'> & {
+  kind: 'job'
+  id: string
+  state: string
+  updated_at: string
+}
+export type Citation = NoteCitation | JobCitation
+export type DocumentEvidence = Evidence | Citation
 export type Kind = 'note' | 'report'
 export type Draft = {
   id?: number
@@ -13,7 +29,7 @@ export type Draft = {
   papers: number[]
   runs: number[]
   tags: number[]
-  evidence: Evidence[]
+  evidence: DocumentEvidence[]
 }
 export const blank = (kind: Kind): Draft => ({
   kind,

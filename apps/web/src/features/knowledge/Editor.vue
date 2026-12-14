@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { Save, Plus, Download, Trash2, History } from '@lucide/vue'
 import DocumentHistory from './DocumentHistory.vue'
+import CitationTools from './citations/CitationTools.vue'
 import { templates, type Kind } from './types'
 import { useEditor } from './useEditor'
 import MediaLibrary from './MediaLibrary.vue'
@@ -9,6 +10,7 @@ import Sources from './Sources.vue'
 import MarkdownView from './MarkdownView.vue'
 import '../workspace.css'
 const historyOpen = ref(false)
+const editor = ref<HTMLTextAreaElement>()
 const props = defineProps<{ kind: Kind }>()
 const {
   report,
@@ -117,11 +119,13 @@ const {
           </div>
           <textarea
             v-model="draft.body"
+            ref="editor"
             aria-label="Markdown 正文"
             placeholder="支持 Markdown 和 $LaTeX$ 公式"
             rows="13"
           />
           <MediaLibrary v-model="draft" />
+          <CitationTools v-model="draft" :editor="editor" />
           <details v-for="link in links" :key="link.field">
             <summary>关联{{ link.label }} · {{ draft[link.field].length }}</summary>
             <div class="rf-actions">

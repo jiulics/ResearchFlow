@@ -106,10 +106,17 @@ erDiagram
   projects ||--o{ paper_projects : groups
   papers ||--o{ paper_projects : joins
   papers ||--o{ paper_versions : versions
+  papers ||--o{ paper_pdf_links : links
   papers ||--o{ attachments : attaches
   papers ||--o{ annotations : owns
   paper_versions |o--o{ annotations : anchors
+  annotations ||--o{ annotation_tags : labels
+  documents ||--o{ document_versions : revisions
+  projects ||--o{ project_plots : groups
+  projects ||--o{ project_jobs : groups
   servers ||--o{ server_samples : samples
+  servers ||--o{ external_watches : observes
+  external_watches ||--o{ external_samples : samples
   servers |o--o{ training_jobs : executes
   training_jobs ||--o{ training_events : records
   training_jobs ||--o{ remote_results : produces
@@ -125,16 +132,29 @@ erDiagram
 | `smart_collections`、`paper_merges` | 智能收藏夹保存查询条件。合并记录保存两端 ID 和快照，支持从回收站撤销合并 |
 | `paper_text`、`translations` | 页文本按 `(sha, page)` 索引，译文按 `(sha, page, fingerprint, language)` 索引。`sha` 来自具体 PDF 版本 |
 | `plans`、`preferences`、`glossaries`、`model_config` | 分别保存任务、界面偏好、项目术语和模型配置。删除项目后计划任务仍保留，项目 ID 置空 |
-| `documents`、`figures`、`analyses`、`research_index` | 文档用 JSON 字段记录文献、实验、标签与证据列表。插图按内容哈希去重。问答历史保存当次证据，FTS5 虚拟表用于候选检索 |
+| `paper_pdf_links`、`reading_positions` | 原文链接与已导入 PDF 分开保存。阅读进度按文件版本恢复 |
+| `annotation_tags`、`annotation_origins` | 批注通过标签跨论文检索，跨版本复制保留原文件版本、页码和选区坐标 |
+| `documents`、`document_versions`、`figures` | 文档保存文献、实验、标签与证据。每次有内容变化的保存都写入一份带 SHA-256 的快照。插图按内容哈希去重 |
+| `analyses`、`analysis_details` | 保存当次问答的证据、所属项目和计算过程。检索时临时创建内存 FTS5 索引，请求结束后释放 |
+| `project_jobs`、`project_plots`、`plot_styles` | 项目关联训练任务与图表版本，绘图样式独立保存供复用 |
 | `saved_plots` | `id` 标识独立版本，`(name, version)` 唯一。`config`、`sources` 是 JSON，`image` 为 PNG 字节，与当前实验列表分开保存 |
 | `servers`、`server_samples` | 保存连接描述和每台服务器最近 240 条显式采样。删除服务器配置时同步移除其样本 |
-| `training_jobs`、`training_events`、`remote_results` | 保存任务参数、文件哈希、状态变化与结果相对路径。首次回传结果时创建 `remote_results`，以 `run_id` 连接任务和实验 |
+| `training_jobs`、`training_events`、`training_context`、`remote_results` | 保存任务参数、代码快照、状态变化与结果相对路径。用 `run_id` 连接训练任务和实验 |
+| `external_watches`、`external_samples` | 保存用户指定的外部进程身份与只读采样。与研流提交的训练任务分别管理 |
 
 ## 迁移与恢复
 
 SQLite 默认位于 Windows 用户本地应用数据目录下的 `ResearchFlow` 文件夹。`RESEARCHFLOW_DB` 可指定另一个数据库文件的绝对路径。工作台按浏览器来源缓存最近查看的实验、指标、轮次和绘图模板，主题及侧栏偏好还会写入数据库。
 
-[迁移入口](../../apps/api/researchflow/migrations/__init__.py)在打开数据库时读取 `PRAGMA user_version`。第 1 版建立实验表，第 2 版加入项目和文献，第 3 版加入文献收藏标记，第 4 版加入绘图、研究服务、服务器和智能收藏夹等表。升级已有库前先生成快照，在显式事务中执行增量迁移，通过检查后更新版本号。
+[迁移入口](../../apps/api/researchflow/migrations/__init__.py)打开数据库时读取 `PRAGMA user_version`。升级已有库前先生成快照，在显式事务中执行增量迁移，通过检查后更新版本号。
+
+| 数据库版本 | 变化 |
+| --- | --- |
+| 1–3 | 建立实验库、项目与文献管理，增加文献收藏标记 |
+| 4 | 加入绘图、研究服务、服务器和智能收藏夹 |
+| 5 | 保存文档版本、分析详情、绘图样式和远程实验来源，清理旧的检索临时表 |
+| 6 | 建立跨资源项目关联、阅读位置、批注标签与原始出处、外部进程采样 |
+| 7 | 单独保存浏览器采集时选择保留的原文链接 |
 
 [备份校验](../../apps/api/researchflow/migrations/snapshots.py)检查 SQLite 完整性、外键、实验行数，以及实验文件、PDF 和附件的 SHA-256。手动备份、升级备份和恢复前快照按数据库文件名分目录保存。恢复时先校验待恢复副本，按需升级，再备份当前库并写回。数据库快照覆盖库内表与文件，系统凭据、收件箱和浏览器缓存各自管理。
 
