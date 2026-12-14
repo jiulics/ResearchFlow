@@ -105,11 +105,14 @@
   gap: 16px;
 }
 .sample-files a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
   min-width: 44px;
   text-align: center;
   color: var(--blue);
   font-weight: 600;
-  padding-block: 12px;
+  padding-block: 8px;
 }
 .sample-files a:hover {
   text-decoration: underline;
