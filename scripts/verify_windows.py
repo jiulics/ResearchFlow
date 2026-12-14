@@ -97,7 +97,22 @@ def verify_shell(folder: Path) -> None:
     subprocess.run([str(folder / "researchflow.exe"), "--smoke-test"], check=True, timeout=180)
 
 
+def verify_notices(target: Path) -> None:
+    from notices.bundle import FOLDER, PROJECT_FILES, digest_file
+
+    folder = target / "_internal" / FOLDER
+    for name in (*PROJECT_FILES, "SOURCES.md", "COMPONENTS.tsv", "MISSING.tsv"):
+        if not (folder / name).is_file():
+            raise RuntimeError(f"NSIS did not install {name}")
+    items = json.loads((folder / "manifest.json").read_text("utf-8"))["components"]
+    digests = {text["sha256"] for entry in items for text in entry["texts"]}
+    if not digests or any(digest_file(folder / "texts" / f"{sha}.txt") != sha for sha in digests):
+        raise RuntimeError("Installed notices failed integrity verification")
+    print(f"NSIS installed {len(items)} notices with {len(digests)} distinct texts.")
+
+
 def verify_reinstall(command: str, target: Path, database: Path) -> None:
+    verify_notices(target)
     service = target / "researchflow-service.exe"
     project = verify_service(service, database)
     if not project or not database.is_file():
@@ -110,6 +125,7 @@ def verify_reinstall(command: str, target: Path, database: Path) -> None:
     subprocess.run(command, check=True, timeout=300)
     if index.read_bytes() != original or not database.is_file():
         raise RuntimeError("Reinstallation failed to restore assets or retain the database")
+    verify_notices(target)
     verify_service(service, database, project)
     verify_shell(target)
     print("NSIS same-version reinstallation preserved the synthetic project.")

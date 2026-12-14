@@ -25,6 +25,16 @@ uv run --managed-python --python 3.13 --project apps/api --locked --no-dev --gro
 
 默认流程构建并检查 Python 服务，执行 Rust 单元测试，生成 NSIS 安装包并对构建目录中的真实桌面程序执行隐藏窗口测试。通过后将安装包和校验文件写到根目录 `dist/`。需要更新界面时先重新构建 `apps/web`。仅验证冻结服务时，在最后一条命令后追加 `--sidecar-only`，可跳过 Rust 和 NSIS。
 
+## 随包许可与声明
+
+完整构建把声明放到安装目录 `_internal/ResearchFlow-notices/`，同时输出同内容的 `dist/ResearchFlow_<版本>_notices.zip`。版本来自 `apps/desktop/src-tauri/tauri.conf.json`。启用签名更新时压缩包写入 `dist/signed/`。仅构建服务的 `--sidecar-only` 跳过此步骤。
+
+- `LICENSE`、`NOTICE` 和 `THIRD_PARTY_NOTICES.md` 来自项目根目录。`SOURCES.md` 列出补充原文和对应上游版本。
+- 用电子表格打开 `COMPONENTS.tsv` 查看各组件的版本、声明及原文路径。相同内容在 `texts/` 中按 SHA-256 只保存一份。`manifest.json` 保留原文件名与摘要，方便自动核验。
+- 发布前检查 `MISSING.tsv` 中缺少许可标签或文本的条目。OCR 语言包的 npm 元数据声明 MIT，但包中未附独立的 MIT 文件。工作台只复制这两包中的中英文语言数据。构建逐个检查数据文件的 SHA-256，以 `asset` 项单列其上游许可。更新数据后须先核对来源，再同步更新 `scripts/notices/supplements.py` 和 `upstream/SOURCES.md`。
+
+Python 组件由本次 PyInstaller 分析记录映射至打包环境的 wheel，并附 CPython 声明。前端按工作台锁文件收录已安装的生产依赖及 PDF.js 字体、字符映射和 WASM 声明，可能含构建优化时移除的模块。Rust 依据 Windows x64 目标与所选功能遍历 Cargo 普通依赖，附标准库声明。构建使用随依赖分发的文本和已核对版本的本地补充文件，无需在线抓取许可。
+
 ## 安装验收
 
 **仅在干净的 Windows 测试机或一次性 CI 运行器中执行以下命令。** 它会改动当前用户的安装登记和快捷方式。若已有安装，请使用独立测试环境。完成上述前端构建和依赖安装后，用以下命令替换最后一步。
@@ -79,6 +89,6 @@ cargo test --release --locked --features signed-updates --manifest-path apps/des
 uv run --managed-python --python 3.13 --project apps/api --locked --no-dev --group package scripts/build_windows.py --test-install --signed-updates
 ```
 
-将 `dist/signed/` 中同一次构建的 `*-setup.exe`、`*.exe.sha256`、`*.exe.sig` 和 `latest.json` 一起附到对应的 GitHub Release。使用 `v主版本.次版本.补丁` 标签，版本和文件名须与生成的清单完全一致。只在签名和安装验收成功后发布这些文件。签名渠道依赖最新正式版的 `latest.json`，发布不带清单的正式版会使该渠道不可用。
+将 `dist/signed/` 中同一次构建的 `*-setup.exe`、`*.exe.sha256`、`*.exe.sig`、`*_notices.zip` 和 `latest.json` 一起附到对应的 GitHub Release。使用 `v主版本.次版本.补丁` 标签，版本和文件名须与生成的清单完全一致。只在签名和安装验收成功后发布这些文件。签名渠道依赖最新正式版的 `latest.json`，发布不带清单的正式版会使该渠道不可用。
 
 **签名版用户**。先保存工作并关闭工作台，在安装目录运行 `.\researchflow.exe --check-update`。该入口独立运行，不启动本地数据库服务。发现新版本会要求确认，默认选择取消。确认后仅接受本仓库对应版本的 Windows x64 安装包，Tauri 验证签名和签名绑定的版本号，通过后启动安装。安装完成后手动重开工作台。普通版本使用「设置」内的手动检查入口。

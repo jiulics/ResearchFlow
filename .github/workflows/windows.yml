@@ -2,7 +2,7 @@ name: Windows installer
 on:
   push:
     branches: [main]
-    paths: ['apps/desktop/**', 'apps/web/**', 'apps/api/**', 'apps/extension/**', 'scripts/**', 'tests/browser/extension/**', '.github/workflows/windows.yml']
+    paths: ['apps/desktop/**', 'apps/web/**', 'apps/api/**', 'apps/extension/**', 'scripts/**', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'tests/browser/extension/**', '.github/workflows/windows.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -67,3 +67,4 @@ jobs:
           path: |
             dist/*-setup.exe
             dist/*-setup.exe.sha256
+            dist/*_notices.zip

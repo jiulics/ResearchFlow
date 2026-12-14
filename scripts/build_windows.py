@@ -10,6 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import notices
 import signed_windows
 from package_windows import freeze
 from verify_windows import verify_installation, verify_service, verify_shell
@@ -38,7 +39,7 @@ def build_sidecar() -> Path:
     return tagged
 
 
-def build_installer(public: str, credentials: dict[str, str]) -> Path:
+def build_installer(public: str, credentials: dict[str, str], disclosure: Path) -> Path:
     host = subprocess.check_output(["rustc", "--print", "host-tuple"], text=True).strip()
     if host != TRIPLE:
         raise RuntimeError(f"Expected Rust {TRIPLE}, got {host}")
@@ -64,6 +65,7 @@ def build_installer(public: str, credentials: dict[str, str]) -> Path:
             check=True,
         )
     release = target / "release"
+    notices.verify_copy(disclosure, release)
     verify_shell(release)
     installers = list((release / "bundle" / "nsis").glob("*-setup.exe"))
     if not installers:
@@ -89,21 +91,23 @@ def main() -> None:
     if args.sidecar_only and args.signed_updates:
         parser.error("Signing requires a full desktop build")
     public, credentials = signed_windows.signing_inputs(args.signed_updates)
-    build_sidecar()
+    service = build_sidecar()
     if args.sidecar_only:
         return
-    installer = build_installer(public, credentials)
+    version = json.loads((TAURI / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
+    directory_notices = notices.prepare(ROOT, service, version, bool(public))
+    installer = build_installer(public, credentials, directory_notices)
     if args.test_install:
         verify_installation(installer)
     directory = ROOT / "dist"
     output = (directory / "signed" if public else directory) / installer.name
     output.parent.mkdir(exist_ok=True, parents=True)
+    notices.archive(directory_notices, output.parent / f"ResearchFlow_{version}_notices.zip")
     shutil.copyfile(installer, output)
     with output.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     output.with_suffix(".exe.sha256").write_text(f"{digest}  {output.name}\n", encoding="ascii")
     if public:
-        version = json.loads((TAURI / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
         signed_windows.manifest(installer, output, version)
     print(f"Verified {output.name}  SHA-256 {digest}")
 
