@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { isolated, path } from './resources/seriesPath'
 import { ChartLine } from '@lucide/vue'
 import type { Sample } from './types'
 import { fraction, peak, utilization } from './resources/capacity'
@@ -24,22 +25,6 @@ const lines = computed(() => [
 ])
 function at(s: Sample) {
   return new Date(s.sampled_at).toLocaleString('zh-CN', { hour12: false })
-}
-function isolated(values: (number | null)[]) {
-  return values.flatMap((v, i) =>
-    v != null && values[i - 1] == null && values[i + 1] == null
-      ? [{ x: (i / (values.length - 1)) * 760, y: 100 - v }]
-      : [],
-  )
-}
-function path(values: (number | null)[]) {
-  return values
-    .map((v, i) =>
-      v === null
-        ? ''
-        : (values[i - 1] == null ? 'M' : 'L') + (i / (values.length - 1)) * 760 + ' ' + (100 - v),
-    )
-    .join(' ')
 }
 </script>
 <template>

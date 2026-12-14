@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Microchip } from '@lucide/vue'
-import type { Card } from '../types'
+import GpuReadings from './GpuReadings.vue'
+import type { Card, Sample } from '../types'
 import { amount, below, displayPercent, free, utilization } from './capacity'
 
-const props = defineProps<{ cards: Card[]; minimum: number | null }>()
+const props = defineProps<{ cards: Card[]; history: Sample[]; minimum: number | null }>()
 const rows = computed(() =>
   props.cards.map((card) => ({
     ...card,
@@ -39,13 +40,14 @@ const rows = computed(() =>
           max="100"
         ></progress>
       </div>
-      <div>
+      <div class="available">
         <strong>
           可用显存 {{ card.available === null ? '未采集' : card.available + ' MiB' }}
           <small class="shortage" v-if="card.low">余量不足</small>
         </strong>
         <small>已用 {{ amount(card.used) ?? '—' }} / {{ amount(card.total) ?? '—' }} MiB</small>
       </div>
+      <GpuReadings :card="card" :history="history" />
     </section>
   </div>
   <p v-else class="footnote">未读取到 GPU 信息，请确认已安装 NVIDIA 驱动且能使用 nvidia-smi。</p>
@@ -101,7 +103,7 @@ const rows = computed(() =>
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 12px;
   }
-  .gpu-capacity > div:last-child {
+  .gpu-capacity > .available {
     grid-column: 1/-1;
   }
 }

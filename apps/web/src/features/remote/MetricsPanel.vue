@@ -95,7 +95,7 @@ const cards = computed(() => [
         </small>
       </article>
     </div>
-    <GpuCapacity v-if="data" :cards="data.gpus" :minimum="limits.gpuMiB" />
+    <GpuCapacity v-if="data" :cards="data.gpus" :history="history" :minimum="limits.gpuMiB" />
     <NetworkRates :history="history" />
     <ResourceChart :history="history" />
     <ThresholdEditor v-if="editing" :limits="limits" @close="editing = false" @apply="apply" />

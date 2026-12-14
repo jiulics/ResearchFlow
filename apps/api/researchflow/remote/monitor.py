@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from ..workspace.links import now
 
 SAMPLE = r"""
-import csv, json, os, shutil, subprocess, time
+import csv, json, math, os, shutil, subprocess, time
 
 def counters():
     with open('/proc/stat') as f:
@@ -41,19 +41,41 @@ def amount(text):
     text = text.strip()
     return int(text) if text.isdigit() else None
 
-def gpus():
-    fields = 'index,name,utilization.gpu,memory.used,memory.total,memory.free'
+def reading(raw, minimum=0):
     try:
-        output = subprocess.check_output(['nvidia-smi', '--query-gpu='+fields,
-            '--format=csv,noheader,nounits'], text=True, stderr=subprocess.DEVNULL, timeout=5)
+        value = float(raw)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) and value >= minimum else None
+
+def query_cards(fields, timeout):
+    args = ['nvidia-smi', '--query-gpu='+fields, '--format=csv,noheader,nounits']
+    return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL, timeout=timeout)
+
+def gpu_rows():
+    base = 'index,name,utilization.gpu,memory.used,memory.total,memory.free'
+    try:
+        return query_cards(base+',temperature.gpu,power.draw,power.limit', 5)
+    except subprocess.SubprocessError as exc:
+        # Older drivers may reject the additional columns. A timed out probe need not repeat.
+        if getattr(exc, 'returncode', None) is None:
+            raise
+        return query_cards(base, 3)
+
+def gpus():
+    try:
+        output = gpu_rows()
     except (OSError, subprocess.SubprocessError):
         return []
     cards = []
     for row in csv.reader(output.splitlines(), skipinitialspace=True):
-        if len(row) == 6:
-            index, name, util, used, total, free = row
-            cards.append({'index':index, 'name':name, 'util':amount(util),
-                          'used':amount(used), 'total':amount(total), 'free':amount(free)})
+        if len(row) not in (6, 9):
+            continue
+        index, name, util, used, total, free = row[:6]
+        temp, watts, limit = row[6:] or ('', '', '')
+        cards.append({'index':index, 'name':name, 'util':amount(util), 'used':amount(used),
+                      'total':amount(total), 'free':amount(free), 'temperature_c':reading(temp, -273.15),
+                      'power_w':reading(watts), 'power_limit_w':reading(limit)})
     return cards
 
 def home_disk():

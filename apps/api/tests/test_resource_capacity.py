@@ -23,7 +23,8 @@ class CapacityPeer(SyntheticLinux):
     def check_output(self, args, **kwargs):
         assert args == [
             "nvidia-smi",
-            "--query-gpu=index,name,utilization.gpu,memory.used,memory.total,memory.free",
+            "--query-gpu=index,name,utilization.gpu,memory.used,memory.total,memory.free,"
+            "temperature.gpu,power.draw,power.limit",
             "--format=csv,noheader,nounits",
         ]
         if self.rows is None:
