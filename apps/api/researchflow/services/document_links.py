@@ -29,6 +29,8 @@ STATES = {
     "submitted": "已提交",
     "running": "运行中",
     "unknown": "待核对",
+    "missing": "服务记录缺失",
+    "detached": "已结束本地跟踪，远端结果未知",
     "stopped": "已停止",
     "succeeded": "已完成",
     "failed": "失败",

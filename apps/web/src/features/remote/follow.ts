@@ -11,7 +11,15 @@ export type LogView = Position & {
 }
 
 export function ended(state: Stage) {
-  return ['succeeded', 'failed', 'stopped'].includes(state)
+  return ['succeeded', 'failed', 'stopped', 'detached'].includes(state)
+}
+
+export function manualOnly(state: Stage) {
+  return state === 'missing' || state === 'detached'
+}
+
+export function canFollow(state: Stage, view: LogView) {
+  return !manualOnly(state) && (!ended(state) || view.more || view.waiting)
 }
 
 export function current(id: string, prior?: LogView): LogView {

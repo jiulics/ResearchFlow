@@ -7,7 +7,7 @@ import type { Job } from './types'
 const props = defineProps<{ serverId: number; jobs: Job[]; required: boolean }>()
 const emit = defineEmits<{
   select: [files: File[], preview?: Preview]
-  working: [enabled: boolean]
+  blocked: [enabled: boolean]
 }>()
 const directory = ref(false)
 const source = shallowRef<File[]>([])
@@ -18,6 +18,7 @@ const base = ref('')
 function switchMode(isDirectory: boolean) {
   if (directory.value === isDirectory) return
   directory.value = isDirectory
+  emit('blocked', isDirectory)
   source.value = []
   error.value = ''
   plan.value = undefined
@@ -29,21 +30,24 @@ function select(event: Event) {
   else emit('select', source.value)
 }
 async function refresh() {
+  emit('blocked', true)
+  plan.value = undefined
+  error.value = ''
   if (!source.value.length) return
   loading.value = true
-  emit('working', true)
-  plan.value = undefined
-  emit('select', [])
-  error.value = ''
   try {
     const ready = await prepare(props.serverId, source.value, base.value)
     plan.value = ready
+    if (!ready.upload.length && !ready.reuse.length) {
+      error.value = '目录中没有可用的代码或配置文件，请核对文件类型和忽略规则。'
+      return
+    }
     emit('select', ready.files, ready)
+    emit('blocked', false)
   } catch (e) {
     error.value = errorText(e)
   } finally {
     loading.value = false
-    emit('working', false)
   }
 }
 watch(base, () => {
@@ -113,7 +117,10 @@ watch(base, () => {
         都相同的文件可以从参照版本复制。
       </p>
       <p role="status" v-if="loading">正在计算文件哈希…</p>
-      <p v-if="error" role="alert" class="notice error">{{ error }}</p>
+      <p v-if="error" role="alert" class="notice error">
+        {{ error }}
+        <button type="button" class="text-button" @click="refresh">重新预览</button>
+      </p>
       <details class="code-plan" v-if="plan" open>
         <summary>
           预览 · 上传 {{ plan.upload.length }} 个（{{ Math.ceil(plan.size / 1024) }} KiB） · 复用

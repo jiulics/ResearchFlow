@@ -1,7 +1,7 @@
 import { computed, shallowReactive } from 'vue'
 import { json } from '../../../api/http'
 import { isExample } from '../../../api/workspaceMode'
-import { ended } from '../follow'
+import { ended, manualOnly } from '../follow'
 import type { Job, Profile, Stage } from '../types'
 
 export type Reminder = {
@@ -22,7 +22,8 @@ const interval = 30_000
 type JobStatus = Pick<Job, 'id' | 'state'> & Partial<Pick<Job, 'message' | 'events'>>
 type Listener = (serverId: number, job: JobStatus) => void
 const listeners = new Set<Listener>()
-const rank = (item: Reminder) => (ended(item.state) ? 2 : item.state === 'unknown' ? 1 : 0)
+const rank = (item: Reminder) =>
+  ended(item.state) ? 2 : ['unknown', 'missing'].includes(item.state) ? 1 : 0
 export const reminders = computed(() =>
   Array.from(items.values()).sort((a, b) => rank(b) - rank(a) || b.changed - a.changed),
 )
@@ -53,12 +54,13 @@ export function clearReminders(serverId?: number) {
 }
 
 function schedule(item: Reminder, delay: number) {
-  if (!ended(item.state)) item.timer = window.setTimeout(() => void check(item), delay)
+  if (ended(item.state) || item.state === 'missing') return
+  item.timer = window.setTimeout(() => void check(item), delay)
 }
 
 export function enable(serverId: number, serverName: string, job: Job) {
   const path = jobPath(serverId, job.id)
-  if (isExample || ended(job.state) || enabled(path)) return
+  if (isExample || ended(job.state) || job.state === 'missing' || enabled(path)) return
   const item: Reminder = {
     path,
     id: job.id,
@@ -75,6 +77,7 @@ export function enable(serverId: number, serverName: string, job: Job) {
 
 function update(item: Reminder, state: Stage) {
   if (!current(item)) return
+  if (state === 'detached') return cancel(item.path)
   window.clearTimeout(item.timer)
   const misses = state === 'unknown' ? item.misses + 1 : 0
   const next = {
@@ -89,9 +92,10 @@ function update(item: Reminder, state: Stage) {
   schedule(next, interval * 2 ** Math.min(2, misses))
 }
 
-export function finish(serverId: number, job: Job) {
+export function reconcile(serverId: number, job: Job) {
   const item = items.get(jobPath(serverId, job.id))
-  if (item && !ended(item.state) && ended(job.state)) {
+  if (!item || item.state === job.state || ended(item.state)) return
+  if (manualOnly(item.state) || manualOnly(job.state) || ended(job.state)) {
     item.request?.abort()
     update(item, job.state)
   }
@@ -153,7 +157,8 @@ export async function observe<T extends Job | { job: Job }>(
     else update(token, 'unknown')
     return result
   } catch (error) {
-    update(token, 'unknown')
+    // A rejected detach is followed by a local jobs read. Keep a missing record paused until then.
+    update(token, token.state === 'missing' ? 'missing' : 'unknown')
     throw error
   }
 }

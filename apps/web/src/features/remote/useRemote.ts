@@ -1,17 +1,22 @@
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, onScopeDispose } from 'vue'
 import { useRoute } from 'vue-router'
 import { json, request, errorText } from '../../api/http'
 import { send } from '../shared'
 import { current, follow, type LogView } from './follow'
-import { clearReminders, observe } from './reminders/session'
+import { clearReminders, jobPath, observe } from './reminders/session'
 import { useReminders } from './reminders/useReminders'
 import { useSampling } from './resources/useSampling'
 import { saveLimits } from './resources/limits'
-import { confirmCuda } from './launch/cuda'
+import { confirmAction } from './jobActions'
+import { forgetProgress, progress, remember } from './progress'
 import { endpoint, type Profile, type Job, type Sample, type Action } from './types'
 
 export function useRemote() {
   const route = useRoute()
+  let disposed = false
+  onScopeDispose(() => {
+    disposed = true
+  })
   const focusedJob = ref('')
   const servers = ref<Profile[]>([])
   const selected = ref(0)
@@ -65,6 +70,7 @@ export function useRemote() {
     return execute(async () => {
       await request(base.value, { method: 'DELETE' })
       clearReminders(selected.value)
+      forgetProgress(selected.value)
       saveLimits(selected.value)
       servers.value = servers.value.filter((s) => s.id !== selected.value)
       await select(servers.value[0]?.id || 0)
@@ -80,38 +86,27 @@ export function useRemote() {
     })
   }
   function act(job: Job, action: Action) {
-    if (!active.value) return
-    const target = endpoint(active.value)
-    const label = job.name + ' · ' + job.id.slice(0, 8)
-    if (action === 'stop' && !window.confirm('确认停止 ' + target + ' 上的训练「' + label + '」？'))
-      return
-    if (
-      action === 'retry' &&
-      !window.confirm(
-        [
-          '确认在 ' + target + ' 新目录中重试「' + label + '」？将复用上次的文件和参数。',
-          '程序和参数 ' + JSON.stringify(job.argv),
-          confirmCuda(job.context?.launch?.cuda_visible_devices ?? null, job.argv.slice(3)),
-        ].join('\n\n'),
-      )
-    )
-      return
+    if (busy.value || !active.value || !confirmAction(endpoint(active.value), job, action)) return
     return execute(async () => {
-      const path = base.value + '/jobs/' + job.id
+      const path = jobPath(selected.value, job.id)
       if (action === 'log') {
-        const previous = current(job.id, log.value)
+        const previous = current(job.id, progress(path)?.log)
         try {
           const result = await observe(path, () => follow(path, previous))
+          if (disposed) return
+          remember(path, { log: result.view })
           log.value = result.view
           jobs.value = jobs.value.map((item) => (item.id === job.id ? result.job : item))
         } catch (e) {
+          if (disposed) return
           log.value = { ...previous, waiting: true }
           jobs.value = await json<Job[]>(base.value + '/jobs')
           throw e
         }
       } else {
         try {
-          const runAction = () => send<Job>(path + '/' + action, { confirmed: true })
+          const confirmed = action === 'detach' ? 'detach' : true
+          const runAction = () => send<Job>(path + '/' + action, { confirmed })
           if (action === 'retry') await runAction()
           else await observe(path, runAction)
         } finally {

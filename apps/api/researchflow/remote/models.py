@@ -90,6 +90,11 @@ class Confirmation(BaseModel):
     confirmed: Literal[True]
 
 
+class Detach(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmed: Literal["detach"]
+
+
 def uploads(files: list[UploadFile]) -> dict[str, bytes]:
     output = {}
     remaining = 10 * 1024 * 1024

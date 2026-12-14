@@ -1,5 +1,6 @@
 """One isolated user-level systemd unit per confirmed training submission."""
 
+import asyncio
 import re
 import shlex
 from hashlib import sha256
@@ -11,13 +12,9 @@ from fastapi import HTTPException
 
 from . import provenance, store, transport
 from .models import Training
+from .service_status import LAUNCHING, checked, unit
+from .store import TERMINAL
 from .sync import Bundle, allowed, stage
-
-TERMINAL = {"succeeded", "failed", "stopped"}
-
-
-def unit(job: dict) -> str:
-    return "researchflow-" + job["id"] + ".service"
 
 
 async def _working_directory(sftp, key: str) -> str:
@@ -85,11 +82,16 @@ async def launch(
     }
     item["context"] = await provenance.snapshot(conn, item, request, files)
     store.insert(item)
+    LAUNCHING.add(key)
     try:
         result = await conn.run(launch_command(item), timeout=15)
-    except (OSError, asyncssh.Error):
+    except (OSError, asyncssh.Error, asyncio.CancelledError):
         store.transition(key, "unknown", "连接中断，请刷新状态核对是否已启动")
         raise
+    finally:
+        LAUNCHING.discard(key)
+    if result.exit_status is None or result.exit_status < 0:
+        return store.transition(key, "unknown", "未收到启动结果，请刷新状态核对是否已启动")
     if result.exit_status:
         return store.transition(key, "failed", "启动未成功，请检查可执行文件路径及用户服务")
     return store.transition(key, "submitted")
@@ -103,42 +105,6 @@ async def submit(server_id: int, body: Training, files: Bundle) -> dict:
     profile = store.server(server_id)
     async with transport.session(profile) as conn:
         return await launch(conn, server_id, body, argv, files)
-
-
-async def inspect(conn, job: dict) -> dict:
-    requested = provenance.pending_executable(job)
-    fields_needed = "LoadState,ActiveState,SubState,WorkingDirectory,ExecMainStatus,Result"
-    if requested:
-        fields_needed += ",ExecStart"
-    command = shlex.join(
-        [
-            "systemctl",
-            "--user",
-            "show",
-            unit(job),
-            "--property=" + fields_needed,
-        ]
-    )
-    info = await conn.run(command, timeout=8)
-    fields = dict(line.split("=", 1) for line in info.stdout.splitlines() if "=" in line)
-    if info.exit_status or fields.get("LoadState") != "loaded":
-        return store.transition(job["id"], "unknown", "远端没有可核对的服务记录")
-    if fields.get("WorkingDirectory") != job["directory"]:
-        raise HTTPException(409, "远程工作目录与任务记录不一致，已取消操作")
-    if requested and (path := provenance.unit_path(requested, fields.get("ExecStart", ""))):
-        store.bind_executable(job["id"], requested, path)
-    state = fields.get("ActiveState")
-    if state == "failed" or fields.get("Result", "success") != "success":
-        return store.transition(
-            job["id"], "failed", "退出码 " + fields.get("ExecMainStatus", "未知")
-        )
-    if fields.get("SubState") == "exited" and fields.get("ExecMainStatus") == "0":
-        return store.transition(job["id"], "succeeded")
-    if state == "inactive":
-        return store.transition(job["id"], "stopped")
-    if state not in {"active", "activating", "reloading"}:
-        return store.transition(job["id"], "unknown", "远端状态尚待确认")
-    return store.transition(job["id"], "running")
 
 
 async def retry(conn, job: dict) -> dict:
@@ -166,12 +132,13 @@ async def retry(conn, job: dict) -> dict:
     )
 
 
-async def stop(conn, job: dict) -> dict:
+async def stop(job: dict) -> dict:
     if job["state"] in TERMINAL:
-        raise HTTPException(409, "此任务已经结束")
-    if (await inspect(conn, job))["state"] != "running":
-        raise HTTPException(409, "尚未确认此任务在运行，未发送停止操作")
-    result = await conn.run(shlex.join(["systemctl", "--user", "stop", unit(job)]), timeout=20)
-    if result.exit_status:
-        raise HTTPException(502, "服务器未能停止训练，请刷新任务状态")
+        raise HTTPException(409, "此任务已结束跟踪，未发送停止操作")
+    async with checked(job, strict=True) as (conn, latest):
+        if latest["state"] != "running":
+            raise HTTPException(409, "尚未确认此任务在运行，未发送停止操作")
+        result = await conn.run(shlex.join(["systemctl", "--user", "stop", unit(job)]), timeout=20)
+        if result.exit_status:
+            raise HTTPException(502, "服务器未能停止训练，请刷新任务状态")
     return store.transition(job["id"], "stopped", "用户确认停止")

@@ -6,6 +6,9 @@ export type Card = Usage & {
   index: string
   name: string
   util: number | null
+  temperature_c?: number | null
+  power_w?: number | null
+  power_limit_w?: number | null
 }
 export type Sample = {
   sampled_at: string
@@ -20,12 +23,14 @@ export type Sample = {
   disk: Usage
   gpus: Card[]
 }
-export type Action = 'refresh' | 'stop' | 'retry' | 'log'
+export type Action = 'refresh' | 'stop' | 'retry' | 'log' | 'detach'
 export const stages = {
   preparing: '准备中',
   submitted: '已提交',
   running: '运行中',
   unknown: '待核对',
+  missing: '服务记录缺失',
+  detached: '已结束本地跟踪',
   stopped: '已停止',
   succeeded: '已完成',
   failed: '失败',

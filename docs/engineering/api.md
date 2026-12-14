@@ -220,6 +220,7 @@ CSV 列顺序为 `run_id,name,dataset,seed,evaluation,epoch,metric,value,filenam
 | POST | `/api/servers/{key}/preview` | `files` 是相对路径到 SHA-256 的映射，可加 `rules, base_id`。返回 `upload, reuse, excluded, added, modified, removed` |
 | GET, POST | `/api/servers/{key}/jobs` | 查询任务或表单提交。`config` 为 JSON 字符串，包含 `name, template`（`python` 或 `yolo`）及适用的 `entry, executable, arguments, git_commit`。确认字段为 `confirmed=submit`，可传 `files` 和 JSON 字符串 `manifest` |
 | POST | `/api/servers/{key}/jobs/{job_id}/refresh` | 刷新指定训练任务的状态 |
+| POST | `/api/servers/{key}/jobs/{job_id}/detach` | 提交 `{"confirmed":"detach"}`，重新核实服务记录缺失后结束本地跟踪并返回任务。确认字段无效返回 422，当前状态不为 `missing` 或复核发现状态变化返回 409。保留远程进程与已有实验，不自动重试 |
 | POST | `/api/servers/{key}/jobs/{job_id}/log` | 获取训练日志末尾最多 16 KiB |
 | POST | `/api/servers/{key}/jobs/{job_id}/follow` | 首次传 `{}`，随后带回 `cursor, stamp`。返回任务、日志增量、新位置、重置标记 `reset` 和剩余标记 `more` |
 | POST | `/api/servers/{key}/jobs/{job_id}/verify` | 按原清单核对远端代码，返回 `matches, changed, missing, redirected` |

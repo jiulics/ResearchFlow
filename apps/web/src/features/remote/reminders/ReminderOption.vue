@@ -13,7 +13,7 @@ function toggle() {
 }
 </script>
 <template>
-  <div v-if="!isExample" class="tools-row">
+  <div v-if="!isExample && (job.state !== 'missing' || active)" class="tools-row">
     <label class="auto">
       <input
         type="checkbox"
@@ -23,6 +23,9 @@ function toggle() {
       />
       训练结束提醒
     </label>
-    <small :id="'reminder-' + job.id">仅本窗口 · 每 30 秒通过 SSH 只读核对，切换页面后继续</small>
+    <small :id="'reminder-' + job.id">
+      <template v-if="job.state === 'missing'">提醒已暂停 · 手动刷新状态核实任务后可继续</template>
+      <template v-else>仅本窗口 · 每 30 秒通过 SSH 只读核对，切换页面后继续</template>
+    </small>
   </div>
 </template>

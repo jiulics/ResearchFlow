@@ -6,8 +6,20 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from pydantic import ValidationError
 
-from . import follow, history, metrics, monitor, results, store, sync, training, transport, verify
-from .models import Confirmation, Server, Training, uploads
+from . import (
+    follow,
+    history,
+    metrics,
+    monitor,
+    results,
+    service_status,
+    store,
+    sync,
+    training,
+    transport,
+    verify,
+)
+from .models import Confirmation, Detach, Server, Training, uploads
 from .training_draft import router as draft_router
 from .watch_routes import router as watch_router
 
@@ -88,11 +100,12 @@ def _own_job(server_id: int, job_id: str) -> dict:
 
 @router.post("/{key}/jobs/{job_id}/refresh")
 async def refresh(key: int, job_id: str) -> dict:
-    job = _own_job(key, job_id)
-    if job["state"] in training.TERMINAL:
-        return job
-    async with transport.session(store.server(key)) as conn:
-        return await training.inspect(conn, job)
+    return await service_status.refresh(_own_job(key, job_id))
+
+
+@router.post("/{key}/jobs/{job_id}/detach")
+async def detach(key: int, job_id: str, body: Detach) -> dict:
+    return await service_status.detach(_own_job(key, job_id))
 
 
 @router.post("/{key}/jobs/{job_id}/log")
@@ -138,7 +151,9 @@ async def manage(
     key: int, job_id: str, action: Literal["stop", "retry"], body: Confirmation
 ) -> dict:
     job = _own_job(key, job_id)
+    if action == "stop":
+        return await training.stop(job)
+    if job["state"] not in training.TERMINAL:
+        raise HTTPException(409, "请先确认训练已结束或已结束本地跟踪")
     async with transport.session(store.server(key)) as conn:
-        if action == "stop":
-            return await training.stop(conn, job)
         return await training.retry(conn, job)

@@ -11,6 +11,9 @@ from ..store import NotFound, database
 from ..workspace.links import now, require, update
 from .models import Server
 
+REMOTE_FINISHED = ("succeeded", "failed", "stopped")
+TERMINAL = (*REMOTE_FINISHED, "detached")
+
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS servers(
        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, host TEXT NOT NULL,
@@ -64,8 +67,8 @@ def remove_server(key: int) -> None:
         require(db, "servers", key)
         if db.execute(
             """SELECT 1 FROM training_jobs WHERE server_id=?
-            AND state NOT IN ('stopped','succeeded','failed') LIMIT 1""",
-            (key,),
+            AND state NOT IN (?,?,?,?) LIMIT 1""",
+            (key, *TERMINAL),
         ).fetchone():
             raise HTTPException(409, "此服务器仍有未确认结束的任务")
         db.execute("DELETE FROM servers WHERE id=?", (key,))
@@ -133,25 +136,47 @@ def insert(item: dict) -> None:
         )
 
 
-def bind_executable(key: str, requested: str, path: str) -> None:
-    """Only the first matching unit observation can fill an unbound launch receipt."""
-    with records() as db:
-        db.execute(
-            """UPDATE training_context SET data=json_set(data,'$.launch.unit_executable',?)
-               WHERE job_id=? AND json_extract(data,'$.launch.requested')=?
-               AND json_type(data,'$.launch.unit_executable')='null'""",
-            (path, key, requested),
-        )
+def _older(current: dict, previous: dict, started: str, strict: bool) -> bool:
+    if any(current[k] != previous[k] for k in ("server_id", "created_at", "directory")):
+        return True
+    if current["updated_at"] < previous["updated_at"]:
+        return True
+    changed = any(current[k] != previous[k] for k in ("updated_at", "state"))
+    return changed and (strict or current["updated_at"] >= started)
 
 
-def transition(key: str, state: str, message: str = "") -> dict:
+def transition(
+    key: str,
+    state: str,
+    message: str = "",
+    *,
+    previous: dict | None = None,
+    started: str = "",
+    strict: bool = False,
+    executable: str | None = None,
+) -> dict:
+    """Order observations by request start. A confirmation also requires an unchanged receipt."""
     with records() as db:
         current = _job(db, key)
-        if current["state"] in {"succeeded", "failed", "stopped"}:
+        if current["state"] in TERMINAL or previous and _older(current, previous, started, strict):
+            if strict:
+                raise HTTPException(409, "任务状态已变化，请重新核对")
             return current
-        if current["state"] != state or current["message"] != message:
+        if executable:
+            db.execute(
+                """UPDATE training_context SET data=json_set(data,'$.launch.unit_executable',?)
+                   WHERE job_id=? AND json_extract(data,'$.launch.requested')=?
+                   AND json_type(data,'$.launch.unit_executable')='null'""",
+                (executable, key, current["argv"][0]),
+            )
+        changed = current["state"] != state or current["message"] != message
+        if changed:
             db.execute("INSERT INTO training_events VALUES(?,?,?,?)", (key, state, message, now()))
+        if changed or started:
             update(
-                db, "training_jobs", key, {"state": state, "message": message, "updated_at": now()}
+                db,
+                "training_jobs",
+                key,
+                {"state": state, "message": message, "updated_at": started or now()},
             )
         return _job(db, key)

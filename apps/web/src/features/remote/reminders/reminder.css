@@ -41,12 +41,12 @@
   background: color-mix(in srgb, var(--teal) 10%, transparent);
 }
 .training-alert[data-state='failed'],
-.training-alert[data-state='unknown'] {
+.training-alert:is([data-state='unknown'], [data-state='missing']) {
   color: #9b4715;
   background: #fff0d7;
 }
 [data-theme='dark'] .training-alert[data-state='failed'],
-[data-theme='dark'] .training-alert[data-state='unknown'] {
+[data-theme='dark'] .training-alert:is([data-state='unknown'], [data-state='missing']) {
   color: #ffd393;
   background: #543714;
 }

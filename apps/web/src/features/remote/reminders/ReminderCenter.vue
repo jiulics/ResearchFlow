@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Bell, X } from '@lucide/vue'
+import { forgetProgress } from '../progress'
 import { ended } from '../follow'
 import { stages } from '../types'
 import { cancel, clearReminders, reminders, type Reminder } from './session'
@@ -14,7 +15,11 @@ const link = (item: Reminder) => ({
 })
 const label = (item: Reminder) => item.name + ' · ' + stages[item.state]
 const retry = (item: Reminder) =>
-  item.misses ? ' · 重试间隔 ' + Math.min(2, item.misses) + ' 分钟' : ''
+  item.state === 'missing'
+    ? ' · 提醒已暂停，请手动刷新状态'
+    : item.misses
+      ? ' · 重试间隔 ' + Math.min(2, item.misses) + ' 分钟'
+      : ''
 function open(item: Reminder) {
   modal.value?.close()
   const job = document.getElementById('job-' + item.id)
@@ -27,7 +32,10 @@ function dismiss(item: Reminder) {
   if (reminders.value.length === 1) modal.value?.close()
   cancel(item.path)
 }
-const reset = () => clearReminders()
+function reset() {
+  forgetProgress()
+  clearReminders()
+}
 onMounted(() => window.addEventListener('pagehide', reset))
 onBeforeUnmount(() => {
   window.removeEventListener('pagehide', reset)

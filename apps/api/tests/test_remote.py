@@ -79,7 +79,16 @@ def test_submission_confirmations_and_ownership(client, host):
     assert not any(cmd.startswith("systemctl --user stop") for cmd in host.calls)
     host.directory = job["directory"]
     stopped = client.post(path + "/stop", json={"confirmed": True}).json()
-    assert stopped["state"] == "stopped" and len(stopped["events"]) == 4
+    assert stopped["state"] == "stopped"
+    assert [event["state"] for event in stopped["events"]] == [
+        "preparing",
+        "submitted",
+        "running",
+        "unknown",
+        "running",
+        "stopped",
+    ]
+    assert "目录" in stopped["events"][3]["message"]
     assert host.calls[-1] == "systemctl --user stop researchflow-" + job["id"] + ".service"
     retried = client.post(path + "/retry", json={"confirmed": True}).json()
     assert retried["retry_of"] == job["id"] and retried["directory"] != job["directory"]

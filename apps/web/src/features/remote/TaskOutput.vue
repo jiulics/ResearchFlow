@@ -2,7 +2,7 @@
 import { nextTick, onMounted, ref, watch } from 'vue'
 import type { LogView } from './follow'
 
-const props = defineProps<{ output: LogView; following: boolean; done: boolean }>()
+const props = defineProps<{ output: LogView; following: boolean; canFollow: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
 const panel = ref<HTMLPreElement>()
 
@@ -26,7 +26,7 @@ onMounted(scrollToEnd)
       训练日志 · 已读到第 {{ output.cursor.toLocaleString() }} 字节
       <template v-if="output.more">· 还有新内容</template>
     </small>
-    <label v-if="!done || output.more || output.waiting" class="auto">
+    <label v-if="canFollow" class="auto">
       <input type="checkbox" :checked="following" @change="emit('toggle')" />
       每 10 秒跟踪状态与日志
     </label>

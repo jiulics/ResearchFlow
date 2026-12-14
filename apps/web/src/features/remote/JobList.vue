@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ListChecks, RefreshCw, FileText, Square, RotateCcw, ChartLine } from '@lucide/vue'
+import { ListChecks } from '@lucide/vue'
 import { computed, defineAsyncComponent, ref, watch, onBeforeUnmount } from 'vue'
 import ArtifactForm from './ArtifactForm.vue'
 import JobReceipt from './JobReceipt.vue'
+import JobControls from './JobControls.vue'
 import TaskOutput from './TaskOutput.vue'
 import ReminderOption from './reminders/ReminderOption.vue'
-import { ended, type LogView } from './follow'
+import { canFollow, ended, type LogView } from './follow'
 import { stages, type Action, type Job, type JobResult } from './types'
 const RemoteCurve = defineAsyncComponent(() => import('./metrics/RemoteCurve.vue'))
 const props = defineProps<{
@@ -43,7 +44,7 @@ watch([following, () => props.log, () => props.jobs, curveId], ([id, output, job
   window.clearInterval(timer)
   if (!id || curveId.value) return
   const job = jobs.find((item) => item.id === id)
-  if (!job || output?.id !== id || (ended(job.state) && !output.more && !output.waiting)) {
+  if (!job || output?.id !== id || !canFollow(job.state, output)) {
     following.value = ''
     return
   }
@@ -86,38 +87,14 @@ onBeforeUnmount(() => window.clearInterval(timer))
       </div>
       <p v-if="job.message" class="notice warning">{{ job.message }}</p>
       <JobReceipt :server-id="serverId" :job="job" />
-      <div class="tools-row">
-        <button class="btn" :disabled="busy" @click="curveId = job.id">
-          <ChartLine />
-          查看指标曲线
-        </button>
-        <button
-          class="btn"
-          v-if="!ended(job.state)"
-          :disabled="busy"
-          @click="$emit('act', job, 'refresh')"
-        >
-          <RefreshCw />
-          刷新状态
-        </button>
-        <button class="btn" :disabled="busy" @click="$emit('act', job, 'log')">
-          <FileText />
-          读取日志
-        </button>
-        <button
-          class="btn"
-          v-if="ended(job.state)"
-          :disabled="busy"
-          @click="$emit('act', job, 'retry')"
-        >
-          <RotateCcw />
-          重试
-        </button>
-        <button class="btn" v-else :disabled="busy" @click="$emit('act', job, 'stop')">
-          <Square />
-          停止训练
-        </button>
-      </div>
+      <JobControls
+        :job="job"
+        :busy="busy"
+        :server-id="serverId"
+        :showing-log="log?.id === job.id"
+        @curve="curveId = job.id"
+        @act="emit('act', job, $event)"
+      />
       <ReminderOption
         v-if="!ended(job.state)"
         :server-id="serverId"
@@ -127,7 +104,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
       <TaskOutput
         v-if="log?.id === job.id"
         :output="log"
-        :done="ended(job.state)"
+        :can-follow="canFollow(job.state, log)"
         :following="following === job.id"
         @toggle="following = following === job.id ? '' : job.id"
       />

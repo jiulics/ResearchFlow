@@ -3,16 +3,20 @@ import { computed, onMounted, ref } from 'vue'
 import { Activity, Import, Pause, Play, RefreshCw, X } from '@lucide/vue'
 import LiveCurve from '../../experiments/live/LiveCurve.vue'
 import '../../experiments/live/live.css'
+import { manualOnly } from '../follow'
+import { jobPath } from '../reminders/session'
 import { stages, type Job, type JobResult } from '../types'
 import ArchiveDialog from './ArchiveDialog.vue'
 import { useCurve } from './useCurve'
 
 const props = defineProps<{ serverId: number; job: Job }>()
 const emit = defineEmits<{ close: []; updated: [job: Job]; archived: [result: JobResult] }>()
-const base = '/servers/' + props.serverId + '/jobs/' + props.job.id
+const base = jobPath(props.serverId, props.job.id)
+const singleRead = computed(() => manualOnly(props.job.state))
 const { path, busy, tracking, view, warning, failure, hasValues, start, pause, refresh } = useCurve(
   base,
   (job) => emit('updated', job),
+  () => singleRead.value,
 )
 const modal = ref<HTMLDialogElement>()
 const locked = ref(false)
@@ -72,7 +76,7 @@ onMounted(() => modal.value?.showModal())
         </template>
         <button v-else type="submit" class="btn" :class="{ primary: !view }" :disabled="busy">
           <Play />
-          {{ view ? '继续跟踪' : '读取并跟踪' }}
+          {{ singleRead ? '单次读取' : view ? '继续跟踪' : '读取并跟踪' }}
         </button>
       </form>
       <p
@@ -127,7 +131,10 @@ onMounted(() => modal.value?.showModal())
           填写相对路径，例如 runs/detect/train/results.csv。文件需包含 epoch 和数值指标，使用 UTF-8
           编码，最大 10 MiB。
         </p>
-        <small>开始后每 10 秒通过 SSH 核对一次，关闭窗口即停止。可随时把完整记录导入实验。</small>
+        <small v-if="singleRead">仅读取一次，不会自动刷新。可手动继续读取或锁定完整记录。</small>
+        <small v-else>
+          开始后每 10 秒通过 SSH 核对一次，关闭窗口即停止。可随时把完整记录导入实验。
+        </small>
       </div>
     </div>
     <ArchiveDialog

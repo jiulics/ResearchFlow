@@ -30,7 +30,7 @@ def _card(item: dict) -> dict:
 def _jobs(db: Connection, key: int | None = None) -> list[dict]:
     rows = db.execute(
         f"""SELECT {JOB_FIELDS} FROM training_jobs x
-        WHERE x.state NOT IN ('succeeded','failed','stopped')
+        WHERE x.state NOT IN ('succeeded','failed','stopped','detached')
         AND (:project IS NULL OR EXISTS(
           SELECT 1 FROM project_jobs j WHERE j.project_id=:project AND j.job_id=x.id))
         ORDER BY x.updated_at DESC,x.id DESC LIMIT 4""",

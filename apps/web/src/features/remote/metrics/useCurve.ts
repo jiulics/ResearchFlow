@@ -1,13 +1,14 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { errorText } from '../../../api/http'
 import { send } from '../../shared'
-import { ended } from '../follow'
+import { ended, manualOnly } from '../follow'
+import { progress, remember } from '../progress'
 import { observe } from '../reminders/session'
 import type { Job } from '../types'
 import { merge, type Curve, type Sample } from './curve'
 
-export function useCurve(base: string, changed: (job: Job) => void) {
-  const path = ref('results.csv')
+export function useCurve(base: string, changed: (job: Job) => void, singleRead: () => boolean) {
+  const path = ref(progress(base)?.csvPath ?? 'results.csv')
   const tracking = ref(false)
   const busy = ref(false)
   const warning = ref('')
@@ -55,6 +56,7 @@ export function useCurve(base: string, changed: (job: Job) => void) {
       )
       if (disposed) return
       changed(result.job)
+      if (manualOnly(result.job.state)) pause()
       failures = 0
       if (result.status !== 'ok') {
         warning.value =
@@ -67,6 +69,7 @@ export function useCurve(base: string, changed: (job: Job) => void) {
       try {
         const next = await merge(view.value, result)
         if (disposed) return
+        remember(base, { csvPath: path.value })
         view.value = next
         if (next.data.size < next.size) delay = 1000
         else if (ended(result.job.state)) pause()
@@ -92,10 +95,13 @@ export function useCurve(base: string, changed: (job: Job) => void) {
       failure.value = '请填写任务目录内的 CSV 相对路径，例如 runs/detect/train/results.csv'
       return
     }
-    tracking.value = true
+    tracking.value = !singleRead()
     void refresh()
   }
 
+  watch(singleRead, (manual) => {
+    if (manual) pause()
+  })
   watch(path, reset, { flush: 'sync' })
   onBeforeUnmount(() => {
     disposed = true

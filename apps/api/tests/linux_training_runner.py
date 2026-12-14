@@ -1,117 +1,25 @@
 """Run via tests/integration/linux_training.sh on disposable GitHub Linux runners only."""
 
-import asyncio
 import json
 import os
-import re
-import shlex
-import shutil
 import subprocess
 import time
 from hashlib import sha256
 from pathlib import Path
 
-from researchflow.remote import metric_probe, monitor, provenance, training
-from researchflow.remote.watch_reader import COMMAND
+import pytest
 
-from .linux_external_runner import FILENAME, verify_external_process
-from .linux_metrics_runner import finish_curve, verify_running_curve
+from .linux_external_runner import verify_external_process
+from .linux_metrics_runner import (
+    archive,
+    finish_curve,
+    read,
+    result_file,
+    verify_running_curve,
+    wait_for_flush,
+)
+from .linux_test_host import JOBS, UserServices, submit
 from .remote_loopback import Peer
-
-FIT = b"""import csv, json, os, sys, time
-from pathlib import Path
-
-Path('runtime.json').write_text(json.dumps([sys.executable, os.getenv('CUDA_VISIBLE_DEVICES')]))
-points = [(1., 2.), (2., 4.), (3., 6.)]
-weight = 0.
-with open('results.csv', 'w', newline='') as output:
-    rows = csv.writer(output)
-    rows.writerow(['epoch', 'loss'])
-    for epoch in range(6):
-        errors = [weight * x - y for x, y in points]
-        loss = sum(d*d for d in errors) / len(points)
-        rows.writerow([epoch, loss])
-        print('epoch', epoch, 'loss', loss, flush=True)
-        weight -= 0.05 * sum(2*x*d for (x, _), d in zip(points, errors)) / len(points)
-        if epoch in (1, 3):
-            output.flush()
-            Path(f'ready-{epoch}').touch()
-            deadline = time.monotonic() + 60
-            while not Path(f'continue-{epoch}').exists():
-                if time.monotonic() > deadline:
-                    raise TimeoutError('Synthetic curve checkpoint timed out')
-                time.sleep(0.1)
-"""
-JOBS = "/api/servers/1/jobs"
-CHECK = "systemctl --user show --property=Version >/dev/null && command -v systemd-run"
-
-
-class UserServices:
-    def __init__(self, root: Path):
-        self.root = root
-        self.executable = str(Path(os.environ["RF_TEST_SSH_HOME"]) / "fit-env/bin/python3")
-        self.unit = ""
-        self.result_file = None
-
-    def validate_launch(self, args):
-        unit = args[2].removeprefix("--unit=")
-        key = re.fullmatch(r"researchflow-([a-f0-9]{32})\.service", unit)
-        assert not self.unit and key
-        directory = self.root / "ResearchFlow" / "jobs" / key[1]
-        assert (directory / "fit.py").read_bytes() == FIT
-        job = {
-            "id": key[1],
-            "directory": str(directory),
-            "argv": [self.executable, "-u", "fit.py"],
-            "context": {"launch": {"cuda_visible_devices": [2, 0]}},
-        }
-        assert args == shlex.split(training.launch_command(job))
-        assert "--setenv=CUDA_VISIBLE_DEVICES=2,0" in args[: args.index("--")]
-        self.unit = unit
-        self.result_file = directory / "results.csv"
-
-    def allowed(self, command):
-        args = shlex.split(command)
-        if command == CHECK:
-            assert shutil.which("systemd-run")
-            return ["systemctl", "--user", "show", "--property=Version"]
-        if command in (COMMAND, monitor.COMMAND, metric_probe.COMMAND, provenance.PROBE):
-            return args
-        if args[:2] == ["systemd-run", "--user"]:
-            self.validate_launch(args)
-        else:
-            assert args[:4] == ["systemctl", "--user", "show", self.unit]
-            assert len(args) == 5 and args[4].startswith("--property=")
-        return args
-
-    async def __call__(self, process):
-        command = self.allowed(process.command)
-        data = None
-        if process.command in (COMMAND, metric_probe.COMMAND):
-            data = (await process.stdin.read()).encode()
-            request = json.loads(data)
-            if process.command == COMMAND:
-                assert request["pid"] == os.getpid() and request["path"] == str(
-                    self.root / FILENAME
-                )
-            else:
-                assert self.result_file and request["path"] == str(self.result_file)
-        child = await asyncio.create_subprocess_exec(
-            *command,
-            cwd=self.root,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        stdout, stderr = await child.communicate(data)
-        process.stdout.write(stdout.decode())
-        if child.returncode:
-            print(stderr.decode())
-        process.exit(child.returncode)
-
-    def clean_up(self):
-        if self.unit:
-            subprocess.run(["systemctl", "--user", "stop", self.unit], check=True)
 
 
 def wait_for_results(client, url):
@@ -153,7 +61,8 @@ def verify_artifact(client, job, url):
     print("Synthetic fit with SSH, SFTP and systemd --user:", start["value"], "->", end["value"])
 
 
-def test_user_training(client, tmp_path, monkeypatch):
+@pytest.fixture
+def peer(client, tmp_path, monkeypatch):
     assert os.environ["RF_RUNNER_ENVIRONMENT"] == "github-hosted"
     assert os.environ["GITHUB_ACTIONS"] == "true" and os.environ["RUNNER_OS"] == "Linux"
     scratch = Path(os.environ["RF_TEST_SSH_HOME"])
@@ -167,30 +76,57 @@ def test_user_training(client, tmp_path, monkeypatch):
     client.portal.call(host.listen)
     try:
         host.register(client, monkeypatch, real_agent=True)
-        sample = client.post("/api/servers/1/sample")
-        assert sample.status_code == 200 and sample.json()["memory"]["total"] > 0
-        assert sample.json()["network_seconds"] > 0 and isinstance(sample.json()["network"], list)
-        verify_external_process(client, root)
-        config = {
-            "name": "Synthetic CPU",
-            "template": "python",
-            "entry": "fit.py",
-            "executable": commands.executable,
-            "cuda_visible_devices": [2, 0],
-        }
-        submit = client.post(
-            JOBS,
-            data={"config": json.dumps(config), "confirmed": "submit"},
-            files={"files": ("fit.py", FIT)},
-        )
-        assert submit.status_code == 201, submit.text
-        job = submit.json()
-        assert job["state"] == "submitted" and job["context"]["environment"]["system"] == "Linux"
-        url = JOBS + "/" + job["id"]
-        checkpoint = verify_running_curve(client, host, job, url)
-        wait_for_results(client, url)
-        finish_curve(client, job, url, checkpoint)
-        verify_artifact(client, job, url)
+        yield host, commands, root
     finally:
         client.portal.call(host.close)
         commands.clean_up()
+
+
+def test_user_training(client, peer):
+    host, commands, root = peer
+    sample = client.post("/api/servers/1/sample")
+    assert sample.status_code == 200 and sample.json()["memory"]["total"] > 0
+    assert sample.json()["network_seconds"] > 0 and isinstance(sample.json()["network"], list)
+    verify_external_process(client, root)
+    job, url = submit(client, commands)
+    checkpoint = verify_running_curve(client, host, job, url)
+    wait_for_results(client, url)
+    finish_curve(client, job, url, checkpoint)
+    verify_artifact(client, job, url)
+
+
+def test_unknown_result_after_transient_unit_retired(client, peer):
+    host, commands, _ = peer
+    job, url = submit(client, commands)
+    file = result_file(job)
+    wait_for_flush(file, 1)
+    initial = read(client, url, file, 2)
+    confirmation = {"confirmed": "detach"}
+    client.portal.call(host.close)
+    try:
+        response = client.post(url + "/refresh")
+        assert response.status_code == 502
+        assert client.get(JOBS).json()[0]["state"] == "unknown"
+        assert client.post(url + "/detach", json=confirmation).status_code == 409
+        (file.parent / "continue-1").touch()
+        (file.parent / "continue-3").touch()
+        commands.retire_completed_fit()
+        assert len(file.read_bytes().splitlines()) == 7
+        archive(client, url, job, file, initial, 2)
+    finally:
+        client.portal.call(host.listen)
+
+    reply = client.post(url + "/refresh")
+    assert reply.status_code == 200 and reply.json()["state"] == "missing", reply.text
+    assert client.post(url + "/detach", json={}).status_code == 422
+    checks = commands.inspections
+    result = client.post(url + "/detach", json=confirmation)
+    assert result.status_code == 200 and result.json()["state"] == "detached", result.text
+    assert commands.inspections == checks + 1
+    assert client.post(url + "/detach", json=confirmation).status_code == 409
+    assert client.post(url + "/refresh").json()["state"] == "detached"
+    assert commands.inspections == checks + 1
+    (saved,) = client.get(JOBS).json()
+    assert saved["id"] == job["id"] and saved["state"] == "detached"
+    assert saved["results"][0]["sha256"] == initial.receipt["sha256"]
+    print("Recovery: lost SSH, retained snapshot, rechecked missing unit and detached locally.")

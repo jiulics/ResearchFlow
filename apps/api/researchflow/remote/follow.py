@@ -7,7 +7,7 @@ import asyncssh
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from . import store, training, transport
+from . import service_status, store
 
 CHUNK = 16384
 VISIBLE = 65536  # Mirrors the renderer's UTF-16 code unit limit.
@@ -104,18 +104,12 @@ async def read(conn, job: dict, position: Position) -> dict:
             if await sftp.realpath(path) != path:
                 raise HTTPException(409, "日志路径与任务目录不一致")
             async with sftp.open(path, "rb") as stream:
-                return await chunk(stream, position, job["state"] in training.TERMINAL)
+                return await chunk(stream, position, job["state"] in store.REMOTE_FINISHED)
     except (asyncssh.SFTPNoSuchFile, asyncssh.SFTPNoSuchPath):
         return {**position.model_dump(), "log": "", "reset": False, "more": False}
 
 
 async def follow(job: dict, position: Position) -> dict:
-    try:
-        async with transport.session(store.server(job["server_id"])) as conn:
-            if job["state"] not in training.TERMINAL:
-                job = await training.inspect(conn, job)
-            return {"job": job, **await read(conn, job, position)}
-    except HTTPException as exc:
-        if exc.status_code == 502 and job["state"] not in training.TERMINAL:
-            store.transition(job["id"], "unknown", "连接中断，等待重新核对服务状态")
-        raise
+    async with service_status.checked(job) as (conn, latest):
+        data = await read(conn, latest, position)
+    return {"job": service_status.stream_receipt(latest), **data}

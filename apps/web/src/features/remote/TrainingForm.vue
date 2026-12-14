@@ -15,7 +15,7 @@ const template = ref<Template>('python')
 const executable = ref('')
 const commit = ref('')
 const files = ref<File[]>([])
-const entry = ref('')
+const preferred = ref('')
 const args = ref('')
 const cuda = ref(planCuda('inherit', ''))
 const parameters = computed(() =>
@@ -26,7 +26,7 @@ const parameters = computed(() =>
 )
 const warning = ref('')
 
-const working = ref(false)
+const blocked = ref(false)
 const preview = ref<Preview>()
 const paths = computed(() =>
   preview.value
@@ -34,7 +34,16 @@ const paths = computed(() =>
     : files.value.map((f) => f.name),
 )
 const scripts = computed(() => paths.value.filter((path) => path.endsWith('.py')))
+const entry = computed({
+  get: () => (scripts.value.includes(preferred.value) ? preferred.value : ''),
+  set: (path: string) => {
+    preferred.value = path
+  },
+})
 const yolo = computed(() => template.value === 'yolo')
+const canSubmit = computed(
+  () => !props.busy && !blocked.value && !cuda.value.error && (yolo.value || !!entry.value),
+)
 watch(template, () => {
   executable.value = ''
   args.value = ''
@@ -42,15 +51,17 @@ watch(template, () => {
 function select(chosen: File[], plan?: Preview) {
   preview.value = plan
   files.value = chosen
-  entry.value = scripts.value[0] ?? ''
+  // Remember the exact path across previews, including one that no longer contains it.
+  if (!plan && !chosen.length) preferred.value = ''
+  if (!preferred.value && scripts.value.length === 1) preferred.value = scripts.value[0]
 }
 function submit() {
-  if (cuda.value.error) return
+  if (!canSubmit.value) return
   const form = new FormData()
   const config = {
     name: name.value,
     template: template.value,
-    entry: entry.value,
+    entry: yolo.value ? '' : entry.value,
     executable: executable.value,
     git_commit: commit.value,
     arguments: parameters.value,
@@ -123,12 +134,12 @@ function submit() {
         :jobs="jobs"
         :required="!yolo"
         @select="select"
-        @working="working = $event"
+        @blocked="blocked = $event"
       />
-      <label v-if="!yolo">
+      <label v-if="!yolo && !blocked">
         Python 入口
         <select v-model="entry" required>
-          <option value="" disabled>选择已上传的脚本</option>
+          <option value="" disabled>请选择代码清单中的入口脚本</option>
           <option v-for="file in scripts" :key="file">{{ file }}</option>
         </select>
       </label>
@@ -150,7 +161,7 @@ function submit() {
       </p>
       <p class="notice error" v-if="warning">{{ warning }}</p>
       <div>
-        <button class="btn primary" :disabled="busy || working || !!cuda.error">
+        <button class="btn primary" :disabled="!canSubmit">
           <Play />
           核对并提交
         </button>

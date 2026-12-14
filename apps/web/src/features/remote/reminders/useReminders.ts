@@ -1,7 +1,7 @@
 import { onScopeDispose, watch, type Ref } from 'vue'
 import { ended } from '../follow'
 import type { Job } from '../types'
-import { finish, onRefresh } from './session'
+import { onRefresh, reconcile } from './session'
 
 // Only state, messages and the event history belong to the background reply.
 // Local links to newly archived experiments can be newer than that reply.
@@ -17,6 +17,6 @@ export function useReminders(server: Ref<number>, jobs: Ref<Job[]>) {
   })
   onScopeDispose(release)
   watch(jobs, (list) => {
-    for (const job of list) if (ended(job.state)) finish(server.value, job)
+    for (const job of list) reconcile(server.value, job)
   })
 }

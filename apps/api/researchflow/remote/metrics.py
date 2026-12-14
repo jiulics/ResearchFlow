@@ -11,7 +11,7 @@ from fastapi import HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ..middleware import MAX_CSV_BYTES
-from . import metric_probe, results, store, training, transport
+from . import metric_probe, results, service_status
 
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Size = Annotated[int, Field(ge=0, le=MAX_CSV_BYTES)]
@@ -84,25 +84,20 @@ def response(job: dict, body: Position, output: str) -> dict:
 
 async def read(job: dict, body: Position) -> dict:
     verify_path(body.path)
-    try:
-        async with transport.session(store.server(job["server_id"])) as conn:
-            if job["state"] not in training.TERMINAL:
-                job = await training.inspect(conn, job)
-            request = {
-                **body.model_dump(),
-                "path": job["directory"] + "/" + body.path,
-                "limit": MAX_CSV_BYTES,
-                "chunk": metric_probe.CHUNK,
-                "success": job["state"] == "succeeded",
-            }
-            result = await conn.run(metric_probe.COMMAND, input=json.dumps(request), timeout=12)
-            if result.exit_status:
-                raise HTTPException(409, "读取指标失败，请检查远端的 Python 3 与 Linux 文件权限")
-            return response(job, body, result.stdout)
-    except HTTPException as exc:
-        if exc.status_code == 502 and job["state"] not in training.TERMINAL:
-            store.transition(job["id"], "unknown", "连接中断，等待重新核对服务状态")
-        raise
+    async with service_status.checked(job) as (conn, latest):
+        request = {
+            **body.model_dump(),
+            "path": latest["directory"] + "/" + body.path,
+            "limit": MAX_CSV_BYTES,
+            "chunk": metric_probe.CHUNK,
+            "success": latest["state"] == "succeeded",
+        }
+        result = await conn.run(metric_probe.COMMAND, input=json.dumps(request), timeout=12)
+        if result.exit_status:
+            raise HTTPException(409, "读取指标失败，请检查远端的 Python 3 与 Linux 文件权限")
+        frame = response(latest, body, result.stdout)
+    frame["job"] = service_status.stream_receipt(latest)
+    return frame
 
 
 def archive(job: dict, config: str, file: UploadFile) -> dict:
