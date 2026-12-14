@@ -6,6 +6,7 @@ from threading import Lock
 from fastapi import HTTPException
 
 from .distributions import box, categories, heatmap
+from .intervals import CAPTIONS
 from .models import Plot
 from .statistics import Data, Trace
 from .transforms import axis_title
@@ -21,14 +22,14 @@ def line(ax, trace: Trace, plot: Plot, index: int, color: str):
     x = []
     y = []
     deviation = []
-    for step, value, std in zip(trace.steps, trace.means, trace.deviations, strict=True):
+    for step, value, band in zip(trace.steps, trace.means, trace.intervals, strict=True):
         if x and step > x[-1] + 1:
             x.append(x[-1] + 1)
             y.append(None)
             deviation.append(None)
         x.append(step)
         y.append(value)
-        deviation.append(std)
+        deviation.append(band.half_width)
     center = np.asarray(y, dtype=float)
     spread = np.asarray(deviation, dtype=float)
     marker = MARKERS[index]
@@ -47,11 +48,23 @@ def line(ax, trace: Trace, plot: Plot, index: int, color: str):
         isolated = present[1:-1] & ~present[:-2] & ~present[2:]
         ax.scatter(np.asarray(x)[isolated], center[isolated], color=color, marker=marker, s=15)
     if np.isfinite(spread).any():
-        if plot.kind == "scatter":
-            ax.errorbar(x, center, yerr=spread, color=color, alpha=0.6, fmt="none", capsize=2)
-        else:
+        mask = np.isfinite(spread)
+        if plot.kind == "line":
             ax.fill_between(
                 x, center - spread, center + spread, color=color, alpha=0.16, linewidth=0
+            )
+            # fill_between cannot display the width of an isolated valid epoch.
+            padded = np.r_[False, mask, False]
+            mask = mask & ~padded[:-2] & ~padded[2:]
+        if mask.any():
+            ax.errorbar(
+                np.asarray(x)[mask],
+                center[mask],
+                yerr=spread[mask],
+                color=color,
+                alpha=0.8,
+                fmt="none",
+                capsize=2,
             )
 
 
@@ -71,7 +84,14 @@ def draw(ax, plot: Plot, data: Data):
         elif plot.kind == "box":
             box(ax, plot, trace, i, color)
         elif trace.means[0] is not None:
-            ax.bar(i, trace.means[0], width=0.64, yerr=trace.deviations[0], capsize=4, color=color)
+            ax.bar(
+                i,
+                trace.means[0],
+                width=0.64,
+                yerr=trace.intervals[0].half_width,
+                capsize=4,
+                color=color,
+            )
     if not plot.reduced:
         ax.xaxis.set_major_locator(MaxNLocator(nbins=7, integer=True))
         if plot.legend == "inside":
@@ -116,6 +136,16 @@ def render(plot: Plot, data: Data, fmt: str, *, scale: dict | None = None) -> by
         fig = Figure(figsize=(plot.width, plot.height), layout="constrained")
         if plot.title:
             fig.suptitle(plot.title)
+        if plot.displayed_interval in CAPTIONS and any(
+            band.half_width is not None for trace in data.traces for band in trace.intervals
+        ):
+            fig.supxlabel(
+                CAPTIONS[plot.displayed_interval],
+                x=0.98,
+                ha="right",
+                fontsize=max(7, plot.font_size - 2),
+                color="#485566",
+            )
         ax = fig.subplots()
         draw(ax, plot, data)
         # Vector dimensions are defined in points. Raster DPI applies only to pixel exports.

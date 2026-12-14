@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { Download, FolderOpen } from '@lucide/vue'
 import { request, errorText } from '../../api/http'
 import type { Run } from '../../types/experiment'
-import { kinds, type Version } from './models'
+import { kinds, intervals, supportsIntervals, type Version } from './models'
 const props = defineProps<{ version: Version; runs: Run[] }>()
 defineEmits<{ restore: [] }>()
 const error = ref('')
@@ -62,6 +62,9 @@ watch(
     <p class="footnote">
       {{ kinds[config.kind] }} · {{ config.metric }} · {{ config.width }} × {{ config.height }} in ·
       {{ config.dpi }} DPI
+      <span v-if="config.grouped && supportsIntervals(config.kind)">
+        · {{ intervals[config.interval ?? 'sd'] }}
+      </span>
       <span v-if="config.normalize">· Min–Max 归一化</span>
       <span v-if="config.smoothing > 1">· 滑动平均 {{ config.smoothing }} 轮</span>
     </p>

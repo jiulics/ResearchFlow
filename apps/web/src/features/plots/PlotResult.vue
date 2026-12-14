@@ -2,11 +2,24 @@
 import { computed, ref } from 'vue'
 import { Info, LocateFixed } from '@lucide/vue'
 import type { Run } from '../../types/experiment'
-import { number, kinds, reduced, type Preview, type Plot } from './models'
+import {
+  intervals,
+  number,
+  kinds,
+  reduced,
+  supportsIntervals,
+  type Preview,
+  type Plot,
+} from './models'
 import PlotTrace from './PlotTrace.vue'
 const props = defineProps<{ result: Preview; plot: Plot; runs: Run[] }>()
 const illustration = computed(() => 'data:image/svg+xml;base64,' + props.result.image)
 const series = computed(() => !reduced(props.plot.kind))
+const mode = computed(() => (supportsIntervals(props.plot.kind) ? props.plot.interval : 'sd'))
+function value(row: Preview['statistics'][number]) {
+  if (mode.value === 'ci95') return row.ci95 ? '[' + row.ci95.map(number).join(', ') + ']' : '—'
+  return number(mode.value === 'sem' ? row.sem : row.sd)
+}
 const source = ref<InstanceType<typeof PlotTrace>>()
 function inspect(event: MouseEvent) {
   const { scale, statistics } = props.result
@@ -42,6 +55,14 @@ function inspect(event: MouseEvent) {
       >
         <img id="plot-preview" :src="illustration" :alt="kinds[plot.kind]" />
       </button>
+      <div class="figure-metadata">
+        <span>{{ plot.width }} × {{ plot.height }} in</span>
+        <span>
+          {{ plot.dpi }} DPI · {{ Math.floor(plot.width * plot.dpi) }} ×
+          {{ Math.floor(plot.height * plot.dpi) }} px
+        </span>
+        <span v-if="plot.grouped && supportsIntervals(plot.kind)">{{ intervals[mode] }}</span>
+      </div>
     </div>
     <div v-if="result.warnings.length" class="notice warning">
       <Info />
@@ -63,7 +84,7 @@ function inspect(event: MouseEvent) {
               <th>Epoch / Step</th>
               <th>有效数</th>
               <th>{{ plot.grouped ? '均值' : '指标值' }}</th>
-              <th v-if="plot.grouped">样本标准差</th>
+              <th v-if="plot.grouped && mode !== 'none'">{{ intervals[mode] }}</th>
               <th v-if="plot.kind === 'box'">Q1 · 中位数 · Q3</th>
               <th>溯源</th>
             </tr>
@@ -74,7 +95,7 @@ function inspect(event: MouseEvent) {
               <td>{{ row.step ?? '—' }}</td>
               <td>{{ row.n }}</td>
               <td>{{ number(row.mean) }}</td>
-              <td v-if="plot.grouped">{{ number(row.sd) }}</td>
+              <td v-if="plot.grouped && mode !== 'none'" class="plot-interval">{{ value(row) }}</td>
               <td v-if="row.quartiles">{{ row.quartiles.map(number).join(' · ') }}</td>
               <td>
                 <button class="text-button" :data-trace="i" @click="source?.open(row.members)">
@@ -94,10 +115,18 @@ function inspect(event: MouseEvent) {
       </p>
       <p v-else-if="plot.grouped" class="footnote">
         {{
-          series
-            ? '逐轮统计，' + (plot.kind === 'line' ? '阴影' : '误差线') + '表示均值 ± 样本标准差。'
-            : '先对每次实验取值，再按组计算均值与样本标准差。'
-        }}有效数不足 2 时不显示标准差。
+          series ? '按轮次对齐，每次实验贡献一个有效值。' : '每次实验先取一个代表值，再计算组均值。'
+        }}
+        <template v-if="mode !== 'none'">
+          {{ plot.kind === 'line' ? '阴影或孤立点的误差线' : '误差线' }}表示{{
+            mode === 'ci95' ? '逐点 95% 均值置信区间' : '均值 ± ' + intervals[mode]
+          }}。 有效数不足 2 时仅显示均值。
+        </template>
+        <template v-if="mode === 'sem' || mode === 'ci95'">
+          请确认各次训练相互独立{{
+            mode === 'ci95' ? '，且组内观测近似正态分布' : ''
+          }}。重复种子或相同文件对应的统计点不估计该范围。
+        </template>
       </p>
       <p class="footnote" v-if="plot.smoothing > 1 || plot.normalize">
         各实验{{ plot.normalize ? '先归一化至 [0, 1]，' : ''

@@ -26,6 +26,7 @@ class Plot(BaseModel):
     normalize: bool = False
     smoothing: int = Field(1, ge=1, le=101)
     grouped: bool = False
+    interval: Literal["sd", "sem", "ci95", "none"] = "sd"
     summary: Literal["last", "mean", "min", "max", "epoch"] = "last"
     epoch: int | None = Field(None, ge=0, le=MAX_SAFE_INT)
     title: str = Field("", max_length=120)
@@ -64,6 +65,10 @@ class Plot(BaseModel):
     @property
     def reduced(self) -> bool:
         return self.kind in ("bar", "box")
+
+    @property
+    def displayed_interval(self) -> str:
+        return self.interval if self.grouped and self.kind in ("line", "bar", "scatter") else "none"
 
     @model_validator(mode="after")
     def require_epoch(self):

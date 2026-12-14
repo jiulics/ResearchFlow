@@ -4,6 +4,7 @@ export type Style = {
   normalize: boolean
   smoothing: number
   grouped: boolean
+  interval: keyof typeof intervals
   summary: 'last' | 'mean' | 'min' | 'max' | 'epoch'
   epoch: number | null
   title: string
@@ -49,6 +50,13 @@ export const kinds = {
   box: '箱线图',
   heatmap: '热力图',
 }
+export const intervals = {
+  sd: '样本标准差',
+  sem: '均值标准误',
+  ci95: '95% 均值置信区间',
+  none: '仅均值',
+}
+export const supportsIntervals = (kind: Style['kind']) => ['line', 'bar', 'scatter'].includes(kind)
 export const reduced = (kind: Style['kind']) => kind === 'bar' || kind === 'box'
 export const number = (value: number | null) =>
   value === null ? '—' : String(Number(value.toPrecision(7)))
@@ -70,6 +78,10 @@ export type Preview = {
     mean: number | null
     quartiles: (number | null)[] | null
     sd: number | null
+    sem: number | null
+    ci95: [number, number] | null
+    half_width: number | null
+    inference: string
     step: number | null
   }[]
   warnings: string[]
@@ -95,6 +107,7 @@ export function defaults(): Style {
     normalize: false,
     smoothing: 1,
     grouped: false,
+    interval: 'sd',
     summary: 'last',
     epoch: 0,
     title: '',

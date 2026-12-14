@@ -45,7 +45,11 @@ def preview(plot: Plot) -> dict:
                 "step": step,
                 "n": trace.counts[i],
                 "mean": trace.means[i],
-                "sd": trace.deviations[i],
+                "sd": trace.intervals[i].sd,
+                "sem": trace.intervals[i].sem,
+                "ci95": trace.intervals[i].ci95,
+                "half_width": trace.intervals[i].half_width,
+                "inference": trace.intervals[i].status,
             }
         )
     return {"image": image, "statistics": stats, "warnings": data.warnings, "scale": scale}

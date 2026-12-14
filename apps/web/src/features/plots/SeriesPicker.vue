@@ -16,6 +16,9 @@ const choices = computed(() =>
 function checked(id: number) {
   return list.value.some((s) => s.id === id)
 }
+function combine() {
+  for (const item of list.value) item.group = 'Group A'
+}
 </script>
 <template>
   <section class="panel plot-panel">
@@ -53,6 +56,14 @@ function checked(id: number) {
       <p class="footnote">
         {{ grouped ? '相同组名合并统计，留空则单独显示。' : '图例名称可按需修改。' }}
       </p>
+      <button
+        v-if="grouped && list.length > 1 && list.every((item) => !item.group)"
+        class="btn"
+        id="plot-combine"
+        @click="combine"
+      >
+        将所选实验设为同组
+      </button>
       <label v-for="s in list" :key="s.id">
         #{{ s.id }}
         <input

@@ -2,12 +2,13 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
-from statistics import mean, stdev
+from statistics import mean
 
 from fastapi import HTTPException
 
 from .. import store
 from ..schemas import Run
+from .intervals import Interval, uncertainty
 from .models import Plot, Series
 from .transforms import Values, transform
 
@@ -25,7 +26,7 @@ class Trace:
     label: str
     steps: list[int]
     means: list[float | None]
-    deviations: list[float | None]
+    intervals: list[Interval]
     counts: list[int]
     members: list[Sample]
 
@@ -74,8 +75,10 @@ def compute_trace(plot: Plot, label: str, group: list[Sample], steps: list[int])
         ]
         observed = [v for v in values if v is not None]
         trace.counts.append(len(observed))
-        trace.means.append(mean(observed) if observed else None)
-        trace.deviations.append(stdev(observed) if len(observed) >= 2 else None)
+        center = mean(observed) if observed else None
+        trace.means.append(center)
+        runs = [member.run for member, v in zip(group, values, strict=True) if v is not None]
+        trace.intervals.append(uncertainty(plot.displayed_interval, observed, center, runs))
     return trace
 
 
@@ -111,7 +114,12 @@ def aggregate(plot: Plot, samples: list[Sample]) -> Data:
         seeds = {s.run["seed"] for s in group}
         if len(group) > 1 and (None in seeds or len(seeds) < len(group)):
             warnings.append(f"{title} 的训练种子重复或未填全")
-        traces.append(compute_trace(plot, title, group, steps))
+        trace = compute_trace(plot, title, group, steps)
+        if plot.displayed_interval in ("sem", "ci95") and any(
+            band.status.startswith("duplicate_") for band in trace.intervals
+        ):
+            warnings.append(f"{title} 存在相同训练种子或文件，受影响的统计点不估算标准误与置信区间")
+        traces.append(trace)
     if not any(any(trace.counts) for trace in traces):
         raise HTTPException(422, "所选指标或轮次没有有效数值")
     if any(not any(t.counts) for t in traces):

@@ -42,6 +42,7 @@ def source_record(sample: Sample) -> dict:
 def unpack(row: sqlite3.Row) -> dict:
     item = dict(row)
     item["config"] = json.loads(item["config"])
+    item["config"].setdefault("interval", "sd")
     item["sources"] = json.loads(item["sources"])
     return item
 

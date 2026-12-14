@@ -13,9 +13,24 @@ def workbook(plot: Plot, data: Data) -> bytes:
 
     book = Workbook(write_only=True)
     stats = book.create_sheet("Statistics")
-    stats.append(["series", "metric", "epoch", "n", "mean", "sample_sd"])
+    stats.append(
+        [
+            "series",
+            "metric",
+            "epoch",
+            "n",
+            "mean",
+            "sample_sd",
+            "standard_error",
+            "ci95_lower",
+            "ci95_upper",
+            "display_half_width",
+            "inference",
+        ]
+    )
     for trace in data.traces:
         for i, step in enumerate(trace.steps):
+            band = trace.intervals[i]
             if plot.reduced and plot.summary != "epoch":
                 step = None
             stats.append(
@@ -25,7 +40,11 @@ def workbook(plot: Plot, data: Data) -> bytes:
                     step,
                     trace.counts[i],
                     trace.means[i],
-                    trace.deviations[i],
+                    band.sd,
+                    band.sem,
+                    *(band.ci95 or (None, None)),
+                    band.half_width,
+                    band.status,
                 ]
             )
     if plot.kind == "box":
@@ -69,6 +88,7 @@ def workbook(plot: Plot, data: Data) -> bytes:
     settings = book.create_sheet("Settings")
     for key, value in plot.model_dump().items():
         settings.append([key, _safe_cell(str(value))])
+    settings.append(["displayed_interval", plot.displayed_interval])
     output = BytesIO()
     book.save(output)
     return output.getvalue()

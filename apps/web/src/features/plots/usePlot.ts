@@ -94,7 +94,7 @@ export function usePlot() {
     const { series: members, metric: field, ...options } = config
     series.value = members.map((s) => ({ ...s }))
     metric.value = field
-    Object.assign(style, options, { palette: [...options.palette] })
+    Object.assign(style, defaults(), options, { palette: [...options.palette] })
   }
   async function exportFile() {
     saving.value = true

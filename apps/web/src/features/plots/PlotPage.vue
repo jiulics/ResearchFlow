@@ -3,7 +3,8 @@ import { ref } from 'vue'
 import ImportDialog from '../../components/dialogs/ImportDialog.vue'
 import { Download, ChartSpline, Plus } from '@lucide/vue'
 import { usePlot } from './usePlot'
-import { formats, kinds, reduced } from './models'
+import { formats, kinds, reduced, supportsIntervals } from './models'
+import IntervalOptions from './IntervalOptions.vue'
 import PlotHistory from './PlotHistory.vue'
 import Appearance from './Appearance.vue'
 import SeriesPicker from './SeriesPicker.vue'
@@ -98,8 +99,12 @@ const {
         </label>
         <label class="plot-item">
           <input type="checkbox" id="plot-grouped" v-model="style.grouped" />
-          分组统计均值与标准差
+          按组统计重复实验
         </label>
+        <IntervalOptions
+          v-if="style.grouped && supportsIntervals(style.kind)"
+          v-model="style.interval"
+        />
         <label class="plot-item">
           <input type="checkbox" id="plot-normalize" v-model="style.normalize" />
           按实验进行 Min–Max 归一化

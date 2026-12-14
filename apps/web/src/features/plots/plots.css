@@ -101,6 +101,26 @@
   padding: 14px;
   background: white !important;
 }
+.figure-metadata {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #e6eaf1;
+  color: #52637d;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.figure-metadata span:nth-child(3) {
+  color: #2054c8;
+  margin-left: auto;
+  font-weight: 600;
+}
+.plot-interval {
+  white-space: nowrap;
+  color: var(--blue);
+}
 .figure-paper img {
   display: block;
   width: 100%;

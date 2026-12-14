@@ -2,6 +2,7 @@
 import { SlidersHorizontal, Save, RotateCcw } from '@lucide/vue'
 import { ref } from 'vue'
 import { defaults, palettes, type Style } from './models'
+import SizePresets from './SizePresets.vue'
 const style = defineModel<Style>({ required: true })
 const key = 'researchflow.plot-style.v1'
 const saved = ref(localStorage.getItem(key) !== null)
@@ -12,17 +13,8 @@ function save() {
   status.value = '模板已保存在本机'
 }
 function load() {
-  if (saved.value) Object.assign(style.value, JSON.parse(localStorage.getItem(key)!))
+  if (saved.value) Object.assign(style.value, defaults(), JSON.parse(localStorage.getItem(key)!))
   status.value = '已套用模板'
-}
-function column(single: boolean) {
-  Object.assign(
-    style.value,
-    single
-      ? { width: 3.5, height: 2.6, font_size: 8, line_width: 1.2 }
-      : { width: 7, height: 4.3, font_size: 10, line_width: 1.8 },
-  )
-  status.value = single ? '已套用单栏尺寸' : '已套用双栏尺寸'
 }
 function reset() {
   Object.assign(style.value, defaults())
@@ -36,10 +28,7 @@ function reset() {
       <SlidersHorizontal />
       图表样式
     </h2>
-    <div class="plot-fields">
-      <button class="btn" @click="column(true)">单栏 · 3.5 in</button>
-      <button class="btn" @click="column(false)">双栏 · 7 in</button>
-    </div>
+    <SizePresets v-model="style" @apply="status = ''" />
     <label>
       图题
       <input v-model="style.title" name="plot-title" placeholder="可选" maxlength="120" />
