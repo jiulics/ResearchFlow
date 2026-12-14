@@ -38,7 +38,8 @@ const english = {
     'Search papers and runs locally. Translation and AI drafting require your own model. Include citations and figures in Word or PDF reports.',
   '#start-title': 'Get started on Windows',
   '.release-links .primary': 'Download Windows x64 preview',
-  '.video-link': 'Watch the 79-second demo',
+  '.release-links .video-link': 'Watch demo · English subtitles',
+  '.film-play': 'Play with Mandarin audio',
   '.setup p:not(.eyebrow)':
     'Download the standalone desktop preview or run from source with Git, Node.js, uv and WebView2 using PowerShell.',
   '.setup .text-link': 'Read the setup guide',
