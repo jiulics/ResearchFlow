@@ -51,6 +51,8 @@ jobs:
           npm run test:app
           npx playwright test --config=library-scale/playwright.config.js
           npx playwright test --config=large-backup/playwright.config.js
+      - name: Reopen projects in four independent service and browser sessions
+        run: uv run --project apps/api --locked python tests/integration/workspace_journey.py
       - name: Browser diagnostics for synthetic fixtures
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

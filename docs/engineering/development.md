@@ -56,6 +56,20 @@ npm --prefix tests/browser run test:app
 uv run --project apps/api --locked apps/desktop/launch.py --serve --temporary --port 8765
 ```
 
+### 跨工作库验收
+
+完成前端构建并为 `tests/browser` 安装 Chromium 后，在仓库根目录执行以下命令。
+
+```sh
+uv run --project apps/api --locked python tests/integration/workspace_journey.py
+```
+
+[验收脚本](../../tests/integration/workspace_journey.py)用两个独立的临时工作库，先后启动四次本机服务与全新的 Chromium 会话。检查历史报告、笔记选区、旧版 PDF 批注、图表、原始 CSV 及下载摘要。目标库先恢复输入的备份，再回退到原项目，最后重新恢复迁入的内容。工作库和样本均由测试创建。
+
+### 浏览器扩展打包
+
+`python scripts/package_extension.py` 将运行文件、LICENSE 和 NOTICE 写入 `dist/` 下与桌面版同版本的 ZIP。Windows 工作流会解压同一份 ZIP，在隔离的浏览器配置中验证本机消息投递与去重。
+
 ## Windows 独立安装版
 
 参阅 [Tauri 2 和 Windows 安装验收](desktop.md)。工作流构建 Python 本地服务、验证窗口和进程生命周期，随后检查 NSIS 安装、同版本重装和卸载。仓库使用 Rustfmt 和 Clippy，签名更新单独编译测试。
