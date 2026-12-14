@@ -1,0 +1,94 @@
+[
+  {
+    "text": "Accuracy rose to 93.5 ± 0.4% at 4.8 GHz.",
+    "literals": [
+      "93.5 ± 0.4%",
+      "4.8 GHz"
+    ]
+  },
+  {
+    "text": "The rate was 1.2 × 10⁻³ and the error was −2.4e−5.",
+    "literals": [
+      "1.2 × 10⁻³",
+      "−2.4e−5"
+    ]
+  },
+  {
+    "text": "We report mAP50-95, F1, CO₂ and R² in Fig. 2(a) [1, 3–5].",
+    "literals": [
+      "mAP50-95",
+      "F1",
+      "CO₂",
+      "R²",
+      "2(a)",
+      "[1, 3–5]"
+    ]
+  },
+  {
+    "text": "Table 3(b) compares 12.5 ms with 12.5 ms under 25 °C.",
+    "literals": [
+      "3(b)",
+      "12.5 ms",
+      "12.5 ms",
+      "25 °C"
+    ]
+  },
+  {
+    "text": "We ran 3 models for 2 epochs and found 4 errors.",
+    "literals": [
+      "3",
+      "2",
+      "4"
+    ]
+  },
+  {
+    "text": "A 10 meter cable and 8 standard trials used 5 input files.",
+    "literals": [
+      "10",
+      "8",
+      "5"
+    ]
+  },
+  {
+    "text": "The signal spans 2.4–5.0 GHz at 10 m/s and 9.81 m/s².",
+    "literals": [
+      "2.4–5.0 GHz",
+      "10 m/s",
+      "9.81 m/s²"
+    ]
+  },
+  {
+    "text": "The 50% score equals $F_1=2pr/(p+r)$ in (12a).",
+    "literals": [
+      "50%",
+      "$F_1=2pr/(p+r)$",
+      "(12a)"
+    ]
+  },
+  {
+    "text": "Δx = 0.25 µm; voltage = +3.3 V, current = 5 mA.",
+    "literals": [
+      "0.25 µm",
+      "+3.3 V",
+      "5 mA"
+    ]
+  },
+  {
+    "text": "Evaluate [2; 6–8] and measure 1.0 × 10^-4 s.",
+    "literals": [
+      "[2; 6–8]",
+      "1.0 × 10^-4 s"
+    ]
+  },
+  {
+    "text": "Precision improved from 0.91 to 0.93 after training.",
+    "literals": [
+      "0.91",
+      "0.93"
+    ]
+  },
+  {
+    "text": "Use the best model for this dataset.",
+    "literals": []
+  }
+]

@@ -1,4 +1,5 @@
 import type { Mark } from './pdf'
+import { differences, type TermDifference } from './scientificTerms'
 
 export type Paragraph = { original: string; rects: number[][]; column: 'left' | 'right' | 'body' }
 export type Layout = {
@@ -15,28 +16,28 @@ export const layoutNames = {
 }
 export const columnNames = { left: '左栏', right: '右栏', body: '' }
 
-const formula = String.raw`\\begin\{(?:equation|align)\*?\}.*?\\end\{(?:equation|align)\*?\}|\$\$.*?\$\$|\$[^$\n]+\$|\\\[.*?\\\]|\\\(.*?\\\)|\(\d+[a-z]?\)`
-const citation = String.raw`\[\s*\d+(?:\s*[,;–-]\s*\d+)*\s*\]`
-const number = String.raw`[+−-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?%?`
+const labels = { 公式: '公式或编号', 引文: '引用', 数值: '数字', 缩写: '缩写', 标记: '标记' }
 
-function tokens(value: string) {
-  const matches = new RegExp('(' + formula + ')|(' + citation + ')|(' + number + ')', 'gs')
-  const groups: string[][] = [[], [], []]
-  for (const m of value.matchAll(matches)) {
-    const index = m[1] ? 0 : m[2] ? 1 : 2
-    groups[index].push(m[0].replace(/\s+/g, ''))
-  }
-  return groups.map((values) => values.sort().join('、'))
+function summary(changes: TermDifference[], side: TermDifference['side']) {
+  const values = changes
+    .filter((item) => item.side === side)
+    .map((item) => (item.count > 1 ? item.value + ' × ' + item.count : item.value))
+  if (!values.length) return ''
+  return (side === 'missing' ? '译文缺少 ' : '译文新增 ') + values.join('、')
 }
+
 export function issues(original: string, translated: string) {
-  const before = tokens(original)
-  const after = tokens(translated)
+  const changes = differences(original, translated)
   const notes: string[] = []
-  for (const [i, label] of ['公式或编号', '引用', '数字'].entries()) {
-    if (before[i] !== after[i])
-      notes.push(label + '不一致。原文 ' + (before[i] || '无') + '，译文 ' + (after[i] || '无'))
+  const placeholder = /⟦\d+⟧/.test(translated)
+  for (const [kind, label] of Object.entries(labels)) {
+    if (kind === '标记' && placeholder) continue
+    const group = changes.filter((item) => item.kind === kind)
+    if (!group.length) continue
+    const details = [summary(group, 'missing'), summary(group, 'added')]
+    notes.push(label + '不一致。' + details.filter(Boolean).join('，'))
   }
-  if (/⟦\d+⟧/.test(translated)) notes.push('存在未替换的标记')
+  if (placeholder) notes.push('存在未替换的标记')
   return notes
 }
 
