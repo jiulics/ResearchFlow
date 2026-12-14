@@ -31,6 +31,14 @@ def shade(target, fill):
     target.append(node)
 
 
+def cjk_fonts(doc):
+    """Override the template theme so Chinese headings and body use the same font."""
+    for name in ("Normal", "Title", "Caption", *(f"Heading {level}" for level in range(1, 7))):
+        fonts = doc.styles[name].element.get_or_add_rPr().get_or_add_rFonts()
+        fonts.attrib.pop(qn("w:eastAsiaTheme"), None)
+        fonts.set(qn("w:eastAsia"), "Microsoft YaHei")
+
+
 def prepare(title: str):
     doc = Document()
     doc.core_properties.title = title[:255]
@@ -43,7 +51,7 @@ def prepare(title: str):
     normal.font.name = "Calibri"
     normal.font.size = Pt(11)
     normal.font.color.rgb = RGBColor.from_string(INK)
-    normal.element.rPr.rFonts.set(qn("w:eastAsia"), "Microsoft YaHei")
+    cjk_fonts(doc)
     normal.paragraph_format.line_spacing = 1.25
     normal.paragraph_format.space_after = Pt(6)
     footer = section.footer.paragraphs[0]

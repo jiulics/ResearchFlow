@@ -33,6 +33,10 @@ def test_word_includes_source_pages_and_verifiable_pdf_hash(client, monkeypatch)
     sha = client.get(base + "/translations").json()[0]["sha"]
     assert sha in body and "ResearchFlow Test" in body
     assert "原文第 1 页" in body and "原文第 2 页" in body
+    for style in ("Title", "Heading 1", "Normal"):
+        fonts = doc.styles[style].element.rPr.rFonts
+        assert fonts.get(qn("w:eastAsia")) == "Microsoft YaHei"
+        assert fonts.get(qn("w:eastAsiaTheme")) is None
     assert len(doc.tables) == 2
     for grid, original in zip(
         doc.tables, ("Experiments in the orchard", "Precision rises after training"), strict=True
