@@ -1,4 +1,5 @@
 import { $, $$ } from './dom.js'
+import { buildSamples, labelSamples } from './sample-downloads.js'
 import { local } from './language.js'
 
 const views = [
@@ -47,16 +48,7 @@ function buildShowcase() {
        <figcaption aria-live="polite"></figcaption>
      </figure>`,
   )
-  const assets =
-    'https://github.com/jiulics/ResearchFlow/releases/download/v0.3.0/ResearchFlow-example'
-  wrapper.insertAdjacentHTML(
-    'afterend',
-    `<div class="sample-files">
-        <span></span>
-        <a href="${assets}.pdf">PDF ↓</a>
-        <a href="${assets}.docx">Word ↓</a>
-     </div>`,
-  )
+  buildSamples(wrapper)
   cards.forEach((card, index) => {
     const heading = card.querySelector('h3')
     const control = document.createElement('button')
@@ -76,7 +68,7 @@ export function renderWorkflow() {
     card.classList.toggle('current', index === selected)
     card.querySelector('button').setAttribute('aria-pressed', String(index === selected))
   })
-  $('.sample-files span').textContent = local('下载示例简报', 'Download sample report')
+  labelSamples()
   const view = views[selected]
   const link = $('#product-view a')
   link.href = './assets/workbench/' + view.file + '.png'

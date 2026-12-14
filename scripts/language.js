@@ -29,7 +29,7 @@ const english = {
   '#workflow-title': 'Trace your sources from paper to report',
   '.steps article:nth-child(1) h3': 'Organize your research',
   '.steps article:nth-child(1) p':
-    'Group PDFs and runs by project. Filter papers by tag, run local English and Chinese OCR on scans and keep annotations linked to page numbers.',
+    'Search across PDFs and open the matching page. Run English and Chinese OCR locally, edit translations and export a bilingual Word document.',
   '.steps article:nth-child(2) h3': 'Check training results',
   '.steps article:nth-child(2) p':
     'Configure read-only server monitoring over SSH. Import training logs, align runs by epoch and export results with source rows, columns and SHA-256 hashes.',
