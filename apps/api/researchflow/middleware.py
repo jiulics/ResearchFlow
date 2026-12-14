@@ -6,7 +6,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 MAX_CSV_BYTES = 10 * 1024 * 1024
-MAX_FORM_BYTES = MAX_CSV_BYTES + 1024 * 1024
+MAX_FILE_BYTES = 100 * 1024 * 1024
 
 
 async def local_requests(request: Request, call_next: RequestResponseEndpoint) -> Response:
@@ -25,11 +25,16 @@ async def local_requests(request: Request, call_next: RequestResponseEndpoint) -
             length = headers.get("content-length", "")
             if not length.isdecimal():
                 return JSONResponse({"detail": "需要请求长度"}, status_code=411)
-            if len(length) > 10 or int(length) > MAX_FORM_BYTES:
-                return JSONResponse({"detail": "CSV 文件不能超过 10 MiB"}, status_code=413)
+            limit = MAX_CSV_BYTES if request.url.path == "/api/runs" else MAX_FILE_BYTES
+            if len(length) > 10 or int(length) > limit + 1024 * 1024:
+                return JSONResponse(
+                    {"detail": f"文件不能超过 {limit // 1024**2} MiB"}, status_code=413
+                )
 
     response = await call_next(request)
-    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Frame-Options"] = (
+        "SAMEORIGIN" if request.url.path.endswith("/pdf") else "DENY"
+    )
     response.headers["X-Content-Type-Options"] = "nosniff"
     if api_request:
         response.headers["Cache-Control"] = "no-store"

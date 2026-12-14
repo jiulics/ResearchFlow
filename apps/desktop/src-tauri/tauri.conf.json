@@ -1,0 +1,26 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "ResearchFlow",
+  "version": "0.2.0",
+  "identifier": "org.researchflow.desktop",
+  "app": {
+    "windows": [],
+    "security": { "capabilities": [] }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "ResearchFlow",
+    "icon": ["../assets/mark.ico"],
+    "externalBin": ["binaries/researchflow-service/researchflow-service"],
+    "resources": { "binaries/researchflow-service/_internal/": "_internal/" },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese", "English"],
+        "displayLanguageSelector": true
+      }
+    }
+  }
+}

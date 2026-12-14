@@ -1,0 +1,94 @@
+:root {
+  --surface: white;
+  --soft: #f3f6fc;
+  --canvas: #f5f7fc;
+  --tint: #eaf0ff;
+  --accent: #2855eb;
+  color: var(--ink);
+  background: var(--canvas);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #e8eefb;
+  --body: #c6d4e7;
+  --muted: #a0b3cf;
+  --blue: #92b0ff;
+  --teal: #54d3bb;
+  --edge: #2b3b55;
+  --surface: #17243a;
+  --soft: #1e304d;
+  --canvas: #0e192b;
+  --tint: #253f72;
+}
+[data-theme='dark']
+  :is(
+    .panel,
+    .btn:not(.primary, .danger),
+    input:not([type='range'], [type='checkbox'], [type='radio']),
+    select,
+    textarea,
+    dialog,
+    .miniature
+  ) {
+  background: var(--surface);
+  border-color: var(--edge);
+}
+[data-theme='dark'] .primary {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+[data-theme='dark'] .icon:hover:enabled,
+[data-theme='dark'] .btn:not(.primary, .danger):hover:enabled,
+[data-theme='dark'] .record,
+[data-theme='dark'] .preview-file,
+[data-theme='dark'] .library-title span {
+  background: var(--soft);
+  color: var(--body);
+}
+[data-theme='dark'] :is(.source-number, .text-button, .trace) {
+  color: var(--blue);
+}
+[data-theme='dark'] .sample,
+[data-theme='dark'] .preview-title span,
+[data-theme='dark'] .library li.chosen,
+[data-theme='dark'] .value-card {
+  background: var(--tint);
+  border-color: #3b5783;
+  color: var(--ink);
+}
+[data-theme='dark'] .legend {
+  color: var(--body);
+}
+[data-theme='dark'] .value-card:nth-of-type(2) {
+  background: #123d42;
+  border-color: #305d5a;
+}
+[data-theme='dark'] .value-card:nth-of-type(2) .trace {
+  color: var(--teal);
+}
+[data-theme='dark'] .value-card:disabled {
+  background: var(--soft);
+}
+[data-theme='dark'] .value-card:hover:enabled {
+  border-color: var(--blue);
+}
+[data-theme='dark'] .notice.error {
+  color: #ffc2be;
+  background: #521f2c;
+}
+[data-theme='dark'] .notice.warning {
+  color: #ffd393;
+  background: #543714;
+}
+[data-theme='dark'] .miniature polyline:first-of-type {
+  stroke: var(--blue);
+}
+[data-theme='dark'] .miniature polyline:last-of-type {
+  stroke: var(--teal);
+}
+[data-theme='dark'] .miniature path {
+  stroke: var(--edge);
+}
+[data-theme='dark'] .miniature {
+  box-shadow: 0 10px 30px #0002;
+}

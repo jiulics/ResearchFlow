@@ -1,3 +1,4 @@
+import { prepareRuntimeAssets } from './scripts/runtimeAssets.ts'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
@@ -6,6 +7,7 @@ const resolveFile = (relative: string) => fileURLToPath(new URL(relative, import
 
 export default defineConfig({
   plugins: [vue()],
+  publicDir: prepareRuntimeAssets(resolveFile('.')),
   build: {
     rolldownOptions: {
       output: {

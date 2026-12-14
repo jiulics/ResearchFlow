@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_TYPES = {".py", ".js", ".ts", ".vue", ".css", ".html", ".cmd", ".yml"}
+SOURCE_TYPES = {".rs", ".py", ".js", ".ts", ".vue", ".css", ".html", ".cmd", ".yml"}
 REVIEW_LINES = 200
 
 

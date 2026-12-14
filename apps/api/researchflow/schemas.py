@@ -33,8 +33,8 @@ class Source(TypedDict):
     filename: str
     sha256: str
     epoch: int
-    line: int
-    column: int
+    line: int | None
+    column: int | None
     metric: str
     value: float | None
     raw_header: str

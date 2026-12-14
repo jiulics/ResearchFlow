@@ -10,6 +10,7 @@ import {
 } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 import type { Detail } from '../../types/experiment'
+import { usePreferences } from '../../stores/preferences'
 
 use([
   LineChart,
@@ -22,6 +23,8 @@ use([
 const props = defineProps<{ runs: Detail[]; metric: string; epochs: number[]; epoch: number }>()
 const emit = defineEmits<{ pick: [epoch: number] }>()
 const container = ref<HTMLDivElement>()
+const prefs = usePreferences()
+const colors = computed(() => (prefs.dark ? ['#92b0ff', '#54d3bb'] : ['#2855eb', '#078779']))
 let chart: ECharts | undefined
 let observer: ResizeObserver | undefined
 
@@ -73,7 +76,11 @@ function selectedPoint(index: number) {
     silent: true,
     label: { show: false },
     symbol: line.symbol,
-    itemStyle: { color: index ? '#078779' : '#2855eb', borderWidth: 2, borderColor: '#fff' },
+    itemStyle: {
+      color: colors.value[index],
+      borderWidth: 2,
+      borderColor: prefs.dark ? '#17243a' : '#fff',
+    },
     data,
   }
 }
@@ -81,11 +88,15 @@ function selectedPoint(index: number) {
 function draw() {
   const low = props.epochs[0]
   const high = props.epochs.at(-1)!
-  const labels = { color: '#526583', fontFamily: 'Segoe UI, sans-serif', hideOverlap: true }
+  const labels = {
+    color: prefs.dark ? '#bed0ee' : '#526583',
+    fontFamily: 'Segoe UI, sans-serif',
+    hideOverlap: true,
+  }
   chart?.setOption(
     {
       animation: false,
-      color: ['#2855eb', '#078779'],
+      color: colors.value,
       grid: { top: 20, bottom: 12, left: 8, right: 20, containLabel: true },
       tooltip: {
         trigger: 'axis',
@@ -111,7 +122,7 @@ function draw() {
         scale: true,
         splitNumber: 5,
         axisLabel: labels,
-        splitLine: { lineStyle: { type: 'dashed', color: '#dbe3ef' } },
+        splitLine: { lineStyle: { type: 'dashed', color: prefs.dark ? '#344763' : '#dbe3ef' } },
       },
       series: lines.value.map(({ isolated, ...line }, i) => ({
         ...line,
@@ -139,7 +150,7 @@ onMounted(() => {
     emit('pick', closest)
   })
 })
-watch(lines, draw)
+watch([lines, colors], draw)
 watch(
   () => props.epoch,
   () =>

@@ -4,39 +4,18 @@ import json
 import os
 import sqlite3
 from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import cast
 
+from .importers import format_name
+from .importers.locations import locate
+from .migrations import connect
 from .parser import ParsedCSV, original_fields
 from .schemas import Row, Run, RunInput, Source
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS runs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    filename TEXT NOT NULL,
-    sha256 TEXT NOT NULL,
-    dataset TEXT,
-    seed INTEGER,
-    evaluation TEXT,
-    created_at TEXT NOT NULL,
-    row_count INTEGER NOT NULL,
-    metrics TEXT NOT NULL,
-    raw_header TEXT NOT NULL,
-    content BLOB NOT NULL
-);
-CREATE TABLE IF NOT EXISTS observations (
-    run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
-    epoch INTEGER NOT NULL,
-    line INTEGER NOT NULL,
-    raw_row TEXT NOT NULL,
-    readings TEXT NOT NULL,
-    PRIMARY KEY (run_id, epoch)
-) WITHOUT ROWID;
-"""
 SUMMARY = "id,name,filename,sha256,dataset,seed,evaluation,created_at,row_count,metrics"
 
 
@@ -59,16 +38,8 @@ def database_path() -> Path:
 
 @contextmanager
 def database() -> Iterator[sqlite3.Connection]:
-    path = database_path()
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with closing(sqlite3.connect(path)) as db:
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys=ON")
-        db.executescript(SCHEMA)
-        with db:
-            # Keep metadata and readings consistent if another window deletes this run.
-            db.execute("BEGIN")
-            yield db
+    with connect(database_path()) as db:
+        yield db
 
 
 def _summary(record: sqlite3.Row) -> Run:
@@ -129,6 +100,8 @@ def observations(db: sqlite3.Connection, run: Run) -> Iterator[Row]:
 def metric_position(db: sqlite3.Connection, run: Run, metric: str) -> tuple[int, str]:
     if metric not in run["metrics"]:
         raise NotFound(f"实验 {run['name']} 没有该指标")
+    if format_name(run["filename"]) != "csv":
+        return run["metrics"].index(metric) + 1, metric
     header = db.execute("SELECT raw_header FROM runs WHERE id=?", (run["id"],)).fetchone()[0]
     column = [name.strip() for name in original_fields(header)].index(metric) + 1
     return column, header
@@ -143,17 +116,20 @@ def source(db: sqlite3.Connection, run_id: int, epoch: int, metric: str) -> Sour
     ).fetchone()
     if record is None:
         raise NotFound("该实验没有记录此 epoch")
+    location = locate(
+        format_name(run["filename"]), metric, header, column, record["line"], record["raw_row"]
+    )
     return {
         "filename": run["filename"],
         "sha256": run["sha256"],
         "epoch": epoch,
-        "line": record["line"],
-        "column": column,
+        "line": location.line,
+        "column": location.column,
         "metric": metric,
         "value": json.loads(record["readings"])[run["metrics"].index(metric)],
-        "raw_header": header,
-        "raw_row": record["raw_row"],
-        "raw_value": original_fields(record["raw_row"])[column - 1],
+        "raw_header": location.header,
+        "raw_row": location.row,
+        "raw_value": location.token,
     }
 
 

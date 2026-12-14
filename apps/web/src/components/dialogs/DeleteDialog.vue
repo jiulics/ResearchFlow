@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Trash2, X } from '@lucide/vue'
-import { errorText } from '../../api/runs'
+import { errorText } from '../../api/http'
 import type { Run } from '../../types/experiment'
 
 const props = defineProps<{ remove: (run: Run) => Promise<void> }>()

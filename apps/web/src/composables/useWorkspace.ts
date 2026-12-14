@@ -1,5 +1,7 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
-import { api, errorText } from '../api/runs'
+import { useRoute } from 'vue-router'
+import { api } from '../api/runs'
+import { errorText } from '../api/http'
 import type { Detail, Run } from '../types/experiment'
 import { exampleSelection, sampleData, samples } from '../data/samples'
 
@@ -16,6 +18,7 @@ function remembered(): View | undefined {
 }
 
 export function useWorkspace() {
+  const route = useRoute()
   const runs = shallowRef<Run[]>([])
   const active = shallowRef<Detail[]>([])
   const ids = computed(() => active.value.map((run) => run.id))
@@ -77,6 +80,12 @@ export function useWorkspace() {
 
   async function load() {
     runs.value = await api.list()
+    const linked = runs.value.find((run) => run.id === Number(route.query.run))
+    if (linked) {
+      await select([linked.id])
+      ready.value = true
+      return
+    }
     const saved = remembered()
     const valid =
       saved?.ids.filter((id) => runs.value.some((run) => run.id === id)).slice(0, 2) ?? []

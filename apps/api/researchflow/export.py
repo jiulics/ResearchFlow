@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from io import StringIO
 
 from . import store
+from .importers import format_name
+from .importers.locations import locate
 
 EXPORT_COLUMNS = (
     "run_id",
@@ -38,8 +40,18 @@ def comparison_csv(db: sqlite3.Connection, run_ids: Sequence[int], metric: str) 
     writer.writerow(EXPORT_COLUMNS)
     for run_id in run_ids:
         run = store.summary(db, run_id)
-        column, _ = store.metric_position(db, run, metric)
+        column, header = store.metric_position(db, run, metric)
+        kind = format_name(run["filename"])
+        raw = (
+            db.execute("SELECT raw_row FROM observations WHERE run_id=? ORDER BY epoch", (run_id,))
+            if kind != "csv"
+            else None
+        )
         for row in store.observations(db, run):
+            line, field = row["line"], column
+            if raw is not None:
+                location = locate(kind, metric, header, column, line, next(raw)[0])
+                line, field = location.line, location.column
             values = (
                 run_id,
                 run["name"],
@@ -50,8 +62,8 @@ def comparison_csv(db: sqlite3.Connection, run_ids: Sequence[int], metric: str) 
                 metric,
                 row["values"][metric],
                 run["filename"],
-                row["line"],
-                column,
+                line,
+                field,
                 run["sha256"],
             )
             writer.writerow(map(_safe_cell, values))

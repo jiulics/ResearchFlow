@@ -1,0 +1,41 @@
+export type Profile = { id: number; name: string; host: string; username: string; port: number }
+export type Usage = { used: number; total: number }
+export type Card = {
+  index: string
+  name: string
+  used: number | null
+  total: number | null
+  util: number | null
+}
+export type Sample = {
+  sampled_at: string
+  cpu: number | null
+  memory: Usage
+  disk: Usage
+  gpus: Card[]
+}
+export type Action = 'refresh' | 'stop' | 'retry' | 'log'
+export const stages = {
+  preparing: '准备中',
+  submitted: '已提交',
+  running: '运行中',
+  unknown: '待核对',
+  stopped: '已停止',
+  succeeded: '已完成',
+  failed: '失败',
+}
+export type Stage = keyof typeof stages
+export type Job = {
+  id: string
+  name: string
+  template: string
+  state: Stage
+  directory: string
+  argv: string[]
+  files: Record<string, string>
+  message: string
+  created_at: string
+  retry_of: string | null
+  events: { state: Stage; created_at: string; message: string }[]
+}
+export const endpoint = (server: Profile) => server.username + '@' + server.host + ':' + server.port

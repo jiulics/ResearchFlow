@@ -35,12 +35,23 @@ def build():
     print(f"Windows smoke test passed. SHA-256 {digest}")
 
 
-def freeze(desktop, web, work, stage):
-    PyInstaller.__main__.run(
-        [
+def freeze(desktop, web, work, stage, *, sidecar=False):
+    name = "researchflow-service" if sidecar else "ResearchFlow"
+    entry = "sidecar.py" if sidecar else "launch.py"
+    selected = (
+        ["--onedir", "--console", "--noconfirm"]
+        if sidecar
+        else [
             "--onefile",
             "--windowed",
-            "--name=ResearchFlow",
+            "--hidden-import=webview.platforms.edgechromium",
+            "--hidden-import=webview.platforms.winforms",
+        ]
+    )
+    PyInstaller.__main__.run(
+        [
+            *selected,
+            f"--name={name}",
             f"--icon={desktop / 'assets' / 'mark.ico'}",
             f"--paths={desktop.parent / 'api'}",
             f"--workpath={work}",
@@ -50,14 +61,21 @@ def freeze(desktop, web, work, stage):
             "--hidden-import=uvicorn.loops.asyncio",
             "--hidden-import=uvicorn.protocols.http.h11_impl",
             "--hidden-import=uvicorn.lifespan.on",
-            "--hidden-import=webview.platforms.edgechromium",
-            "--hidden-import=webview.platforms.winforms",
+            "--hidden-import=sqlalchemy.dialects.sqlite.pysqlite",
+            "--hidden-import=keyring.backends.Windows",
+            "--hidden-import=matplotlib.backends.backend_agg",
+            "--hidden-import=matplotlib.backends.backend_svg",
+            "--hidden-import=matplotlib.backends.backend_pdf",
+            "--hidden-import=tensorboard.compat.tensorflow_stub",
+            "--collect-data=docx",
+            "--collect-data=reportlab",
+            "--copy-metadata=keyring",
             "--exclude-module=pytest",
             "--exclude-module=tkinter",
-            str(desktop / "launch.py"),
+            str(desktop / entry),
         ]
     )
-    return stage / "ResearchFlow.exe"
+    return (stage / name if sidecar else stage) / f"{name}.exe"
 
 
 if __name__ == "__main__":

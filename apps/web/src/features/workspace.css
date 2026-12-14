@@ -1,0 +1,83 @@
+.rf-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.65;
+  min-width: 0;
+}
+.rf-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rf-stack .rf-card {
+  color: var(--body);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 14px;
+  text-align: left;
+  font: inherit;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.rf-stack button.rf-card:is(:hover, .selected) {
+  border-color: var(--blue);
+  background: var(--tint);
+}
+.rf-stack :is(select, textarea, input) {
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+.rf-stack textarea {
+  resize: vertical;
+  width: 100%;
+  line-height: 1.75;
+}
+.rf-stack a,
+.reader-head a {
+  color: var(--blue);
+  text-decoration: none;
+}
+.rf-stack a:hover,
+.reader-head a:hover {
+  text-decoration: underline;
+}
+.rf-text-body {
+  white-space: pre-wrap;
+  line-height: 1.9;
+}
+.rf-grid {
+  display: grid;
+  grid-template-columns: clamp(235px, 24%, 350px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.rf-grid .panel {
+  padding: 22px;
+}
+.rf-scroll {
+  max-height: 70vh;
+  overflow: auto;
+  padding: 2px;
+}
+@media (max-width: 900px) {
+  .rf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rf-scroll {
+    max-height: 30vh;
+  }
+  .rf-grid .panel {
+    padding: 14px;
+  }
+}

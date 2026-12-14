@@ -2,13 +2,15 @@
 
 from pathlib import PureWindowsPath
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, HTTPException, Path, Query, Response, UploadFile
 
 from . import store
 from .export import comparison_csv
+from .importers import parse_log
 from .middleware import MAX_CSV_BYTES
-from .parser import MAX_SAFE_INT, integer, parse_csv
+from .parser import MAX_SAFE_INT, integer
 from .schemas import Detail, Run, RunInput, Source
 
 router = APIRouter(prefix="/api")
@@ -36,14 +38,14 @@ def import_run(
     evaluation: Annotated[str | None, Form(max_length=4096)] = None,
 ) -> Run:
     filename = PureWindowsPath(file.filename or "").name
-    if not name.strip() or not filename.lower().endswith(".csv"):
-        raise HTTPException(422, "请输入实验名并选择 .csv 文件")
+    if not name.strip() or not filename:
+        raise HTTPException(422, "请输入实验名并选择训练日志")
     content = file.file.read(MAX_CSV_BYTES + 1)
     if len(content) > MAX_CSV_BYTES:
-        raise HTTPException(413, "CSV 文件不能超过 10 MiB")
+        raise HTTPException(413, "训练日志不能超过 10 MiB")
     try:
         training_seed = integer(seed, "训练种子") if seed and seed.strip() else None
-        parsed = parse_csv(content)
+        parsed = parse_log(filename, content)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     metadata: RunInput = {
@@ -77,6 +79,19 @@ def delete_run(run_id: RunID) -> Response:
     with store.database() as db:
         store.delete(db, run_id)
     return Response(status_code=204)
+
+
+@router.get("/runs/{run_id}/original", response_class=Response)
+def original(run_id: RunID) -> Response:
+    with store.database() as db:
+        run = store.summary(db, run_id)
+        content = db.execute("SELECT content FROM runs WHERE id=?", (run_id,)).fetchone()[0]
+    name = quote(run["filename"], safe="")
+    return Response(
+        content,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}"},
+    )
 
 
 @router.get("/export.csv", response_class=Response, responses={200: {"content": {"text/csv": {}}}})

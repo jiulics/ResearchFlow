@@ -1,0 +1,136 @@
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { json, request, errorText } from '../../api/http'
+import { send } from '../shared'
+import { endpoint, type Profile, type Job, type Sample, type Action } from './types'
+
+export function useRemote() {
+  const servers = ref<Profile[]>([])
+  const selected = ref(0)
+  const active = computed(() => servers.value.find((item) => item.id === selected.value))
+  const data = ref<Sample>()
+  const jobs = ref<Job[]>([])
+  const log = ref<{ id: string; log: string }>()
+  const busy = ref(false)
+  const automatic = ref(false)
+  const error = ref('')
+  const creating = ref(false)
+  const base = computed(() => '/servers/' + selected.value)
+  let timer: number | undefined
+
+  async function execute(fn: () => Promise<void>) {
+    if (busy.value) return
+    busy.value = true
+    error.value = ''
+    try {
+      await fn()
+    } catch (e) {
+      error.value = errorText(e)
+      automatic.value = false
+    } finally {
+      busy.value = false
+    }
+  }
+  async function select(id: number) {
+    data.value = undefined
+    log.value = undefined
+    jobs.value = []
+    automatic.value = false
+    selected.value = id
+    if (id) jobs.value = await json<Job[]>(base.value + '/jobs')
+  }
+  function save(profile: Omit<Profile, 'id'>) {
+    return execute(async () => {
+      const saved = await send<Profile>('/servers', profile)
+      servers.value.push(saved)
+      creating.value = false
+      await select(saved.id)
+    })
+  }
+  function forget() {
+    if (
+      !active.value ||
+      !window.confirm('从本地移除 ' + endpoint(active.value) + ' 的连接配置？远端目录会保留。')
+    )
+      return
+    return execute(async () => {
+      await request(base.value, { method: 'DELETE' })
+      servers.value = servers.value.filter((s) => s.id !== selected.value)
+      await select(servers.value[0]?.id || 0)
+    })
+  }
+  function sample() {
+    return execute(async () => {
+      data.value = await send<Sample>(base.value + '/sample', {})
+    })
+  }
+  function submit(form: FormData) {
+    return execute(async () => {
+      try {
+        await json<Job>(base.value + '/jobs', { method: 'POST', body: form })
+      } finally {
+        jobs.value = await json<Job[]>(base.value + '/jobs')
+      }
+    })
+  }
+  function act(job: Job, action: Action) {
+    if (!active.value) return
+    const target = endpoint(active.value)
+    const label = job.name + ' · ' + job.id.slice(0, 8)
+    if (action === 'stop' && !window.confirm('确认停止 ' + target + ' 上的训练「' + label + '」？'))
+      return
+    if (
+      action === 'retry' &&
+      !window.confirm(
+        '确认在 ' + target + ' 新目录中重试「' + label + '」？将复用上次的文件和参数。',
+      )
+    )
+      return
+    return execute(async () => {
+      const path = base.value + '/jobs/' + job.id + '/' + action
+      if (action === 'log') {
+        const result = await send<{ log: string }>(path, {})
+        log.value = { id: job.id, log: result.log }
+      } else {
+        try {
+          await send<Job>(path, { confirmed: true })
+        } finally {
+          jobs.value = await json<Job[]>(base.value + '/jobs')
+        }
+      }
+    })
+  }
+  watch(automatic, (on) => {
+    window.clearInterval(timer)
+    if (on) {
+      void sample()
+      timer = window.setInterval(() => {
+        if (!document.hidden) void sample()
+      }, 30000)
+    }
+  })
+  onBeforeUnmount(() => window.clearInterval(timer))
+  onMounted(() =>
+    execute(async () => {
+      servers.value = await json<Profile[]>('/servers')
+      await select(servers.value[0]?.id || 0)
+    }),
+  )
+  return {
+    servers,
+    selected,
+    active,
+    creating,
+    data,
+    jobs,
+    log,
+    busy,
+    automatic,
+    error,
+    choose: (id: number) => execute(() => select(id)),
+    save,
+    forget,
+    submit,
+    act,
+    sample,
+  }
+}

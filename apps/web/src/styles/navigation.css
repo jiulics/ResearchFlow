@@ -1,0 +1,170 @@
+.nav-rail {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-right: 1px solid var(--edge);
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+  padding: 20px 18px 24px;
+}
+.nav-rail nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  overflow: auto;
+  padding: 0 12px;
+}
+.nav-rail nav a {
+  display: flex;
+  align-items: center;
+  padding: 0 13px;
+  gap: 12px;
+  min-height: 43px;
+  border-radius: 9px;
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 550;
+}
+.nav-rail nav a:hover {
+  background: var(--soft);
+}
+.nav-rail nav a.router-link-active {
+  background: var(--tint);
+  color: var(--blue);
+  font-weight: 650;
+}
+.nav-rail nav a:last-child {
+  margin-top: auto;
+}
+.rail-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 12px 14px 12px 23px;
+  border-top: 1px solid var(--edge);
+  margin-top: 12px;
+}
+.rail-footer button {
+  margin-left: auto;
+}
+.rail-footer > .lucide {
+  color: var(--teal);
+}
+.menu-toggle,
+.nav-overlay {
+  display: none;
+}
+.tab-strip {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 18px;
+  height: 52px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--edge);
+}
+.tab-strip nav {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.tab-strip nav div {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--muted);
+  border-radius: 7px;
+  font-size: 14px;
+}
+.tab-strip nav div:hover {
+  background: var(--soft);
+}
+.tab-strip nav div.current {
+  background: var(--tint);
+  color: var(--blue);
+  font-weight: 600;
+}
+.tab-strip nav a {
+  display: block;
+  padding: 8px 13px;
+}
+.tab-strip nav a:focus-visible {
+  outline-offset: -2px;
+}
+.close-tab {
+  width: 26px;
+  height: 26px;
+  margin-right: 4px;
+}
+.close-tab .lucide {
+  width: 14px;
+  height: 14px;
+}
+@media (min-width: 1101px) {
+  .mini .nav-rail span,
+  .mini .rail-footer > .lucide {
+    display: none;
+  }
+  .mini .rail-footer {
+    padding: 12px;
+    justify-content: center;
+  }
+  .mini .rail-footer button {
+    margin: 0;
+  }
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  .nav-rail span,
+  .rail-footer {
+    display: none;
+  }
+  .nav-rail nav {
+    padding-bottom: 12px;
+  }
+}
+@media (max-width: 720px) {
+  .tab-strip {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .menu-toggle {
+    display: flex;
+  }
+  .nav-rail {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(245px, 85%);
+    z-index: 10;
+    display: none;
+  }
+  .expanded .nav-rail {
+    display: flex;
+  }
+  .rail-footer button {
+    display: none;
+  }
+  .nav-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+    background: #13284866;
+  }
+}

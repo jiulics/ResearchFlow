@@ -1,0 +1,116 @@
+"""Reference metadata, soft deletion, PDF uploads and original downloads."""
+
+from urllib.parse import quote
+
+from fastapi import APIRouter, Form, HTTPException, Response, UploadFile
+
+from ..store import database
+from ..workspace.links import associate, now, require, update
+from .files import add_version, get_pdf, parse_pdf, version_info
+from .models import PaperData, PaperEdit
+from .papers import create_paper, edit_paper, get_paper, list_papers
+
+router = APIRouter(prefix="/api/papers", tags=["Literature"])
+
+
+@router.get("")
+def papers(
+    project_id: int | None = None,
+    folder_id: int | None = None,
+    tag_id: int | None = None,
+    run_id: int | None = None,
+    q: str = "",
+    trash: bool = False,
+) -> list[dict]:
+    filters = {"project": project_id, "folder": folder_id, "tag": tag_id, "run": run_id}
+    with database() as db:
+        return list_papers(db, filters, q, trash)
+
+
+@router.post("", status_code=201)
+def create(body: PaperData) -> dict:
+    with database() as db:
+        return create_paper(db, body)
+
+
+@router.post("/import", status_code=201)
+def import_pdf(
+    file: UploadFile,
+    project_id: int | None = Form(None),
+    folder_id: int | None = Form(None),
+    title: str | None = Form(None, max_length=500),
+) -> dict:
+    doc = parse_pdf(file)
+    with database() as db:
+        duplicate = db.execute(
+            "SELECT paper_id FROM paper_versions WHERE sha256=?", (doc.sha256,)
+        ).fetchone()
+        if duplicate:
+            key = duplicate[0]
+        else:
+            paper = create_paper(
+                db, PaperData(title=(title or "").strip() or doc.title, authors=doc.authors)
+            )
+            key = paper["id"]
+            add_version(db, key, doc)
+        if project_id is not None:
+            associate(db, "paper", key, "project", [project_id], merge=True)
+        if folder_id is not None:
+            associate(db, "paper", key, "folder", [folder_id], merge=True)
+        return {**get_paper(db, key), "duplicate": bool(duplicate)}
+
+
+@router.get("/{key}")
+def get(key: int) -> dict:
+    with database() as db:
+        return get_paper(db, key)
+
+
+@router.patch("/{key}")
+def edit(key: int, body: PaperEdit) -> dict:
+    with database() as db:
+        return edit_paper(db, key, body)
+
+
+@router.post("/{key}/versions", status_code=201)
+def new_version(key: int, file: UploadFile) -> dict:
+    doc = parse_pdf(file)
+    with database() as db:
+        require(db, "papers", key)
+        add_version(db, key, doc)
+        return get_paper(db, key)
+
+
+@router.get(
+    "/{key}/pdf", response_class=Response, responses={200: {"content": {"application/pdf": {}}}}
+)
+def pdf(key: int, version_id: int | None = None) -> Response:
+    with database() as db:
+        data = get_pdf(db, key, version_id)
+        current = version_id or require(db, "papers", key)["version_id"]
+        filename = version_info(db, key, current)["filename"]
+    return Response(
+        data,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "inline; filename*=UTF-8''" + quote(filename, safe="")},
+    )
+
+
+@router.delete("/{key}", status_code=204)
+def delete_paper(key: int, permanent: bool = False) -> Response:
+    with database() as db:
+        paper = require(db, "papers", key)
+        if permanent:
+            if not paper["deleted_at"]:
+                raise HTTPException(409, "文献需要先移入回收站")
+            db.execute("DELETE FROM papers WHERE id=?", (key,))
+        else:
+            update(db, "papers", key, {"deleted_at": now()})
+    return Response(status_code=204)
+
+
+@router.post("/{key}/restore")
+def restore_paper(key: int) -> dict:
+    with database() as db:
+        update(db, "papers", key, {"deleted_at": None, "updated_at": now()})
+        return get_paper(db, key)

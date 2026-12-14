@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>收藏到研流</title>
+    <link rel="stylesheet" href="./popup.css" />
+    <script type="module" src="./popup.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>ResearchFlow</strong>
+      <span>文献收藏</span>
+    </header>
+    <form id="review">
+      <label>
+        标题
+        <textarea name="title" rows="2" required maxlength="500"></textarea>
+      </label>
+      <label>
+        作者
+        <small>每行一位，保留署名顺序</small>
+        <textarea name="authors" rows="2"></textarea>
+      </label>
+      <div class="pair">
+        <label>
+          期刊或会议
+          <input name="journal" />
+        </label>
+        <label>
+          年份
+          <input name="year" type="number" min="1000" max="9999" />
+        </label>
+      </div>
+      <label>
+        DOI
+        <input name="doi" spellcheck="false" />
+      </label>
+      <label>
+        arXiv 编号
+        <input name="arxiv_id" spellcheck="false" />
+      </label>
+      <label>
+        来源网址
+        <input name="url" type="url" pattern="https?://.+" spellcheck="false" />
+      </label>
+      <label>
+        摘要
+        <textarea name="abstract" rows="3"></textarea>
+      </label>
+      <p id="status" role="status">正在读取当前页面…</p>
+      <button type="submit" disabled>确认发送到本机收件箱</button>
+    </form>
+    <details id="help">
+      <summary>连接浏览器与研流</summary>
+      <p>进入研流安装目录，在 PowerShell 中运行下面的命令。只需为此扩展 ID 注册一次。</p>
+      <code id="command"></code>
+    </details>
+  </body>
+</html>

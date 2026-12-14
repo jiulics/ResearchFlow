@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, shallowRef } from 'vue'
 import { LocateFixed, X } from '@lucide/vue'
-import { api, errorText } from '../../api/runs'
+import { api } from '../../api/runs'
+import { errorText } from '../../api/http'
 import type { Run, Source } from '../../types/experiment'
 import { displayValue } from '../../utils/comparison'
 

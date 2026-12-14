@@ -1,0 +1,108 @@
+.library-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.collections {
+  padding: 14px;
+}
+.collection-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.collection-links > button,
+.category-link button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 14px;
+  color: var(--body);
+}
+.collection-links button:hover {
+  background: var(--soft);
+}
+.collection-links button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--blue);
+  font-weight: 600;
+}
+.collection-links small {
+  margin-left: auto;
+}
+.collection-links span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.collection-links i {
+  margin: 0;
+}
+.collection-links .lucide {
+  width: 17px;
+}
+.collection-group {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+}
+.collection-group h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  padding-left: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.category-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  align-items: center;
+}
+.category-link .icon {
+  width: 30px;
+  height: 30px;
+}
+.category-link .icon .lucide {
+  width: 14px;
+}
+@media (max-width: 960px) {
+  .library-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .collections {
+    max-height: 235px;
+    overflow: auto;
+  }
+  .collection-links {
+    display: flex;
+    overflow: auto;
+    gap: 5px;
+  }
+  .collection-links > button {
+    white-space: nowrap;
+    min-width: max-content;
+  }
+  .category-link {
+    grid-template-columns: auto 32px;
+  }
+  .category-link span {
+    max-width: 144px;
+  }
+  .collection-group {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-top: 7px;
+    padding-top: 6px;
+  }
+  .collection-group h3 {
+    flex: none;
+    gap: 4px;
+  }
+}

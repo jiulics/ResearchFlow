@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { FileSpreadsheet, X } from '@lucide/vue'
-import { api, errorText } from '../../api/runs'
+import { api } from '../../api/runs'
+import { errorText } from '../../api/http'
 import type { Run } from '../../types/experiment'
 
 const emit = defineEmits<{ imported: [run: Run] }>()

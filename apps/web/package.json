@@ -7,13 +7,22 @@
     "dev": "vite",
     "typecheck": "vue-tsc --noEmit",
     "build": "npm run typecheck && vite build",
-    "format": "prettier --write src index.html vite.config.ts tsconfig.json package.json",
-    "format:check": "prettier --check src index.html vite.config.ts tsconfig.json package.json"
+    "format": "prettier --write src scripts index.html vite.config.ts tsconfig.json package.json",
+    "format:check": "prettier --check src scripts index.html vite.config.ts tsconfig.json package.json"
   },
   "dependencies": {
     "@lucide/vue": "^1.91.0",
+    "@tesseract.js-data/chi_sim": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "dompurify": "^3.5.1",
     "echarts": "^6.1.0",
-    "vue": "^3.5.47"
+    "katex": "^0.19.1",
+    "marked": "^18.4.1",
+    "pdfjs-dist": "^6.5.438",
+    "pinia": "^4.1.0",
+    "tesseract.js": "^7.0.0",
+    "vue": "^3.5.47",
+    "vue-router": "^4.6.5"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
